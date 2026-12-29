@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10141b">
+  <title>Telecomando Streambox</title>
+  <link rel="stylesheet" href="/phone.css">
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" class="defs">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-2"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M4 5l9 7-9 7zM17 5v14M21 5v14"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h6M19 9v6"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l6 6M22 9l-6 6"/></symbol>
+  </svg>
+
+  <header><span id="dot"></span><span id="status" role="status">Collegamento…</span></header>
+
+  <form id="pair" hidden>
+    <h1>Collega questo telefono</h1>
+    <label for="pair-code">Scrivi il codice di 6 cifre che vedi sulla TV</label>
+    <input id="pair-code" inputmode="numeric" autocomplete="off" maxlength="7" required>
+    <button type="submit" class="main">Collega</button>
+    <p id="pair-message" role="alert"></p>
+  </form>
+
+  <main id="remote" hidden>
+    <section id="composer">
+      <label for="box" id="box-label"></label>
+      <textarea id="box" rows="2" autocomplete="off" autocorrect="on" spellcheck="true" enterkeyhint="send"></textarea>
+      <div class="row">
+        <p id="box-message" role="status"></p>
+        <button type="button" id="send" class="main"></button>
+      </div>
+    </section>
+
+    <section id="p-keys" class="panel">
+      <div id="pad">
+        <button type="button" data-key="up" data-repeat aria-label="Su"><svg><use href="#i-arrow"/></svg></button>
+        <button type="button" data-key="left" data-repeat aria-label="Sinistra"><svg class="l"><use href="#i-arrow"/></svg></button>
+        <button type="button" data-key="ok" class="main">OK</button>
+        <button type="button" data-key="right" data-repeat aria-label="Destra"><svg class="r"><use href="#i-arrow"/></svg></button>
+        <button type="button" data-key="down" data-repeat aria-label="Giù"><svg class="d"><use href="#i-arrow"/></svg></button>
+      </div>
+      <div class="keys">
+        <button type="button" data-key="back"><svg><use href="#i-back"/></svg>Indietro</button>
+        <button type="button" data-key="home"><svg><use href="#i-home"/></svg>Home</button>
+        <button type="button" data-key="playPause"><svg><use href="#i-play"/></svg>Play/pausa</button>
+        <button type="button" data-key="volumeDown" data-repeat><svg><use href="#i-down"/></svg>Volume giù</button>
+        <button type="button" data-key="mute"><svg><use href="#i-mute"/></svg>Muto</button>
+        <button type="button" data-key="volumeUp" data-repeat><svg><use href="#i-up"/></svg>Volume su</button>
+      </div>
+    </section>
+
+    <section id="p-keyboard" class="panel" hidden>
+      <div class="keys" id="pc-keys">
+        <button type="button" data-key="enter">Invio</button>
+        <button type="button" data-key="backspace" data-repeat>Cancella</button>
+        <button type="button" data-key="tab">Tab</button>
+      </div>
+      <p class="note">Quello che scrivi passa in chiaro sulla rete di casa: chi la controlla potrebbe leggerlo. Evita le password importanti su reti che non sono tue.</p>
+    </section>
+
+    <section id="p-touchpad" class="panel" hidden>
+      <div id="touchpad"><span>Scorri per muovere il mouse, tocca per fare clic</span></div>
+      <button type="button" id="click" class="main">Clic</button>
+    </section>
+
+    <nav>
+      <button type="button" data-tab="keys" aria-pressed="true">Tasti</button>
+      <button type="button" data-tab="keyboard" aria-pressed="false">Tastiera</button>
+      <button type="button" data-tab="touchpad" aria-pressed="false">Touchpad</button>
+    </nav>
+  </main>
+
+  <script src="/phone.js"></script>
+</body>
+</html>

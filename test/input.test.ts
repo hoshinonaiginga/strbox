@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { encodeKey, encodeText, INPUT_SIZE, splitText, WindowsInput } from '../src/main/input.ts';
+import { isPrivateAddress, lanAddresses } from '../src/main/network.ts';
+
+/** Ricostruisce il testo dai soli eventi "tasto giù". */
+function decode(inputs: Buffer): string {
+  let text = '';
+  for (let i = 0; i < inputs.length; i += INPUT_SIZE) {
+    assert.equal(inputs.readUInt32LE(i), 1);
+    assert.equal(inputs.readUInt16LE(i + 8), 0);
+    const flags = inputs.readUInt32LE(i + 12);
+    if (flags === 0x4) text += String.fromCharCode(inputs.readUInt16LE(i + 10));
+    else assert.equal(flags, 0x6);
+  }
+  return text;
+}
+
+const SAMPLE = 'Perché no? È così: 5 € 👍🏽 👨‍👩‍👧 日本';
+
+test('accenti ed emoji arrivano come unità UTF-16', () => {
+  assert.equal(decode(encodeText(SAMPLE)), SAMPLE);
+});
+
+test('la divisione in pezzi non spezza le coppie delle emoji', () => {
+  const text = 'a' + '😀'.repeat(100);
+  const chunks = splitText(text, 7);
+  assert.equal(chunks.join(''), text);
+  assert.ok(chunks.every((c) => c.isWellFormed()));
+});
+
+test('testi inviati insieme non si mescolano', async () => {
+  let typed = '';
+  const input = new WindowsInput((count, buffer) => { typed += decode(buffer); return count; });
+  const a = 'a'.repeat(100);
+  const b = 'b'.repeat(100);
+  assert.deepEqual(await Promise.all([input.text(a), input.text(b)]), [true, true]);
+  assert.equal(typed, a + b);
+});
+
+test('se Windows accetta meno eventi del previsto si segnala', async () => {
+  const input = new WindowsInput(() => 0);
+  assert.equal(input.key('up'), false);
+  assert.equal(await input.text('ciao'), false);
+});
+
+test('Home non è un tasto da inviare a Windows', () => {
+  assert.equal(encodeKey('home'), null);
+  assert.equal(encodeKey('up')!.length, 2 * INPUT_SIZE);
+});
+
+test('solo indirizzi di casa, con le schede vere prima di quelle virtuali', () => {
+  for (const ip of ['192.168.1.4', '10.0.0.1', '172.20.1.1', '127.0.0.1', '::ffff:192.168.1.4']) assert.ok(isPrivateAddress(ip), ip);
+  for (const ip of ['8.8.8.8', '172.32.0.1', '192.169.1.1', '', undefined, '2001:db8::1']) assert.ok(!isPrivateAddress(ip), ip);
+  const card = (address: string) => [{ address, family: 'IPv4' as const, internal: false, netmask: '', mac: '', cidr: null }];
+  assert.deepEqual(
+    lanAddresses({ 'vEthernet (WSL)': card('172.20.0.1'), 'Wi-Fi': card('192.168.1.9'), Pubblica: card('8.8.8.8') }),
+    ['192.168.1.9', '172.20.0.1'],
+  );
+});

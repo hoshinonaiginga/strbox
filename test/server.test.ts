@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, test } from 'node:test';
+import WebSocket from 'ws';
+import { DeviceStore } from '../src/main/devices.ts';
+import { Pairing } from '../src/main/pairing.ts';
+import { cleanText, parseMessage, RemoteServer } from '../src/main/server.ts';
+import type { PhoneMessage, ServerMessage } from '../src/shared/protocol.ts';
+
+let server: RemoteServer;
+let pairing: Pairing;
+let devices: DeviceStore;
+let calls: unknown[][];
+let inFront: boolean;
+const phones: Phone[] = [];
+
+class Phone {
+  ws: WebSocket;
+  inbox: ServerMessage[] = [];
+  constructor(origin = `http://127.0.0.1:${server.port}`, path = '/ws') {
+    this.ws = new WebSocket(`ws://127.0.0.1:${server.port}${path}`, { origin });
+    this.ws.on('message', (d) => this.inbox.push(JSON.parse(d.toString()) as ServerMessage));
+    this.ws.on('error', () => {});
+    phones.push(this);
+  }
+  async open() { await once(this.ws, 'open'); return this; }
+  send(m: PhoneMessage) { this.ws.send(JSON.stringify(m)); }
+  async until(type: ServerMessage['t']): Promise<ServerMessage[]> {
+    let end: number;
+    while ((end = this.inbox.findIndex((m) => m.t === type)) < 0) await once(this.ws, 'message');
+    return this.inbox.splice(0, end + 1);
+  }
+  /** Il pong arriva dopo le risposte immediate ai messaggi precedenti: niente attese a tempo. */
+  sync(): Promise<ServerMessage[]> {
+    this.send({ t: 'ping' });
+    return this.until('pong');
+  }
+}
+
+async function paired(): Promise<{ phone: Phone; token: string }> {
+  const phone = await new Phone().open();
+  phone.send({ t: 'pair', code: pairing.currentCode()! });
+  const answer = (await phone.sync()).find((m) => m.t === 'paired');
+  assert.ok(answer?.t === 'paired');
+  return { phone, token: answer.token };
+}
+
+beforeEach(async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'streambox-'));
+  writeFileSync(join(dir, 'index.html'), 'pagina');
+  calls = [];
+  inFront = true;
+  pairing = new Pairing();
+  pairing.open();
+  devices = new DeviceStore(join(dir, 'telefoni.json'));
+  const log = (name: string) => (...args: unknown[]) => { calls.push([name, ...args]); return true; };
+  server = new RemoteServer({
+    port: 0, phoneDir: dir, pairing,
+    devices,
+    tv: { isInFront: () => inFront, nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
+    input: {
+      available: true, key: log('key'), move: log('move'), click: log('click'), allowForeground: log('allow'),
+      text: async (t) => log('text')(t),
+    },
+  });
+  await server.start();
+});
+afterEach(async () => {
+  for (const p of phones.splice(0)) p.ws.terminate();
+  await server.stop();
+});
+
+const ALL_COMMANDS: PhoneMessage[] = [
+  { t: 'key', key: 'up' }, { t: 'key', key: 'home' }, { t: 'type', id: 1, text: 'x' },
+  { t: 'move', dx: 1, dy: 1 }, { t: 'click' }, { t: 'field', session: 1, seq: 1, value: 'x' },
+];
+
+test('un telefono non abbinato non comanda nulla e non riceve lo stato', async () => {
+  for (const front of [true, false]) {
+    inFront = front;
+    const phone = await new Phone().open();
+    for (const m of ALL_COMMANDS) phone.send(m);
+    phone.send({ t: 'auth', token: 'inventato' });
+    for (const m of ALL_COMMANDS) phone.send(m);
+    server.fieldChanged({ session: 1, label: 'Campo', value: 'segreto', maxLength: 10 });
+    assert.deepEqual((await phone.sync()).map((m) => m.t), ['need-pairing', 'pong']);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test('origine sbagliata, assente o percorso diverso: collegamento rifiutato', async () => {
+  for (const [origin, path] of [['http://sito-cattivo.example', '/ws'], ['', '/ws'], [`http://127.0.0.1:${server.port}`, '/altro']] as const) {
+    const phone = new Phone(origin, path);
+    const [error] = (await once(phone.ws, 'error')) as [Error];
+    assert.match(error.message, /403/);
+  }
+});
+
+test('la pagina risponde solo ai nostri indirizzi e solo per i file previsti', async () => {
+  const get = (path: string, host = `127.0.0.1:${server.port}`) => new Promise<number>((resolve, reject) => {
+    request({ host: '127.0.0.1', port: server.port, path, headers: { host } }, (res) => { res.resume(); resolve(res.statusCode!); })
+      .on('error', reject).end();
+  });
+  assert.equal(await get('/'), 200);
+  assert.equal(await get('/', 'sito-cattivo.example'), 403);
+  assert.equal(await get('/telefoni.json'), 404);
+  assert.equal(await get('/../telefoni.json'), 404);
+});
+
+test('abbinamento, ritorno con il token, revoca', async () => {
+  const { phone, token } = await paired();
+  phone.ws.close();
+
+  const again = await new Phone().open();
+  again.send({ t: 'auth', token });
+  assert.deepEqual((await again.sync()).map((m) => m.t), ['welcome', 'state', 'pong']);
+
+  server.revoke(devices.list()[0]!.id);
+  await once(again.ws, 'close');
+  assert.equal(again.inbox[0]?.t, 'need-pairing');
+  const last = await new Phone().open();
+  last.send({ t: 'auth', token });
+  assert.equal((await last.sync())[0]?.t, 'need-pairing');
+});
+
+test('i tasti vanno alla nostra app se è davanti, altrimenti a Windows', async () => {
+  const { phone } = await paired();
+  for (const key of ['up', 'ok', 'volumeUp', 'backspace'] as const) phone.send({ t: 'key', key });
+  await phone.sync();
+  assert.deepEqual(calls.splice(0), [['nav', 'up'], ['nav', 'ok'], ['key', 'volumeUp']]);
+
+  inFront = false;
+  for (const key of ['up', 'backspace', 'home'] as const) phone.send({ t: 'key', key });
+  await phone.sync();
+  assert.deepEqual(calls, [['key', 'up'], ['key', 'backspace'], ['allow'], ['front'], ['nav', 'home']]);
+});
+
+test('il testo libero si digita solo fuori dalla nostra app', async () => {
+  const { phone } = await paired();
+  phone.send({ t: 'type', id: 1, text: 'no' });
+  assert.deepEqual((await phone.sync())[0], { t: 'typed', id: 1, result: 'app-in-front' });
+  inFront = false;
+  phone.send({ t: 'type', id: 2, text: 'Perché 👍' });
+  assert.deepEqual((await phone.until('typed')).at(-1), { t: 'typed', id: 2, result: 'ok' });
+  assert.deepEqual(calls, [['text', 'Perché 👍']]);
+});
+
+test('ogni telefono riceve la conferma solo delle proprie modifiche', async () => {
+  const a = (await paired()).phone;
+  const b = (await paired()).phone;
+  const field = { session: 7, label: 'Campo', value: '', maxLength: 100 };
+  server.fieldChanged(field);
+  await Promise.all([a.sync(), b.sync()]);
+
+  a.send({ t: 'field', session: 6, seq: 1, value: 'campo vecchio' });
+  a.send({ t: 'field', session: 7, seq: 2, value: 'ciao' });
+  await a.sync();
+  const [[name, set]] = calls as [[string, { conn: number; seq: number; value: string }]];
+  assert.equal(calls.length, 1);
+  assert.equal(name, 'setField');
+  assert.equal(set.value, 'ciao');
+
+  server.fieldChanged({ ...field, value: 'ciao' }, { conn: set.conn, seq: set.seq });
+  const acks = await Promise.all([a, b].map(async (p) => {
+    const state = (await p.sync()).findLast((m) => m.t === 'state');
+    return state?.t === 'state' && [state.ack, state.field?.value];
+  }));
+  assert.deepEqual(acks, [[2, 'ciao'], [0, 'ciao']]);
+});
+
+test('messaggi malformati scartati, testo ripulito', () => {
+  for (const raw of ['', '{', 'null', '[]', '{"t":"key","key":"format"}', '{"t":"move","dx":1e9,"dy":0}',
+    '{"t":"move","dx":"1","dy":0}', `{"t":"type","id":1,"text":"${'x'.repeat(5001)}"}`]) assert.equal(parseMessage(raw), null, raw.slice(0, 40));
+  assert.equal(cleanText('a\r\nb\tc\u0007'), 'a b c');
+});

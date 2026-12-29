@@ -1,0 +1,67 @@
+:root {
+  color-scheme: dark;
+  --bg: #10141b;
+  --surface: #202836;
+  --pressed: #36425a;
+  --text: #f3f5f8;
+  --quiet: #aeb8c7;
+  --accent: #ffc24b;
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+.defs { position: absolute; }
+html { overscroll-behavior: none; }
+body {
+  position: fixed; inset: 0; height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif;
+  touch-action: manipulation; user-select: none; overflow: hidden;
+}
+header { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 14px; }
+#dot { width: 9px; height: 9px; border-radius: 50%; background: #e5795f; }
+.connected #dot { background: #63c58a; }
+
+button {
+  font: inherit; color: var(--text); background: var(--surface); border: 0; border-radius: 14px;
+  min-height: 48px; padding: 0 14px; touch-action: manipulation;
+}
+button:active { background: var(--pressed); }
+button.main { background: var(--accent); color: #17130a; font-weight: 600; }
+button.main:active { background: #e0a22d; }
+button:disabled { opacity: .45; }
+input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--text); background: var(--surface); border: 0; border-radius: 12px; padding: 10px 12px; width: 100%; user-select: text; }
+
+#pair { display: grid; gap: 16px; margin-top: 8vh; }
+#pair h1 { font-size: 24px; }
+#pair-code { font-size: 32px; letter-spacing: .2em; text-align: center; }
+#pair-message { min-height: 3em; }
+
+#remote { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+/* Altezza fissa: i tasti sotto non si spostano quando un campo si attiva. */
+#composer { flex: none; display: grid; gap: 6px; }
+#composer label { font-size: 14px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#box { display: block; resize: none; }
+.row { display: flex; align-items: center; gap: 10px; height: 48px; }
+.row p { flex: 1; font-size: 14px; line-height: 1.25; }
+#send { min-width: 96px; }
+
+.panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+#pad {
+  flex: 1; min-height: 0; display: grid; gap: 8px; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  grid-template-areas: '. up .' 'left ok right' '. down .';
+}
+#pad button { min-height: 0; font-size: 20px; }
+#pad [data-key=up] { grid-area: up; } #pad [data-key=down] { grid-area: down; }
+#pad [data-key=left] { grid-area: left; } #pad [data-key=right] { grid-area: right; } #pad [data-key=ok] { grid-area: ok; }
+svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.note { color: var(--quiet); font-size: 14px; }
+
+#touchpad { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--surface); border-radius: 18px; color: var(--quiet); touch-action: none; }
+
+nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--surface); border-radius: 14px; padding: 4px; }
+nav button { min-height: 44px; border-radius: 11px; color: var(--quiet); }
+nav button[aria-pressed=true] { background: var(--pressed); color: var(--text); font-weight: 600; }

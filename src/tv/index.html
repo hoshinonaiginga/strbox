@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+  <title>Streambox</title>
+  <link rel="stylesheet" href="tv.css">
+</head>
+<body>
+  <main id="prova" class="screen">
+    <h1>Prova del telecomando</h1>
+
+    <form id="form">
+      <label for="campo">Campo di prova</label>
+      <div class="line">
+        <input id="campo" type="text" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Scrivi dal telefono">
+        <button type="submit">Conferma</button>
+      </div>
+    </form>
+
+    <div class="line" id="tiles">
+      <button type="button">Uno</button>
+      <button type="button">Due</button>
+      <button type="button">Tre</button>
+      <button type="button">Quattro</button>
+    </div>
+
+    <p id="esito" role="status">Muoviti con le frecce e premi OK.</p>
+
+    <div class="line">
+      <button type="button" id="apri-telefoni">Telefoni</button>
+      <button type="button" id="apri-browser">Apri il browser</button>
+      <button type="button" id="chiudi">Chiudi Streambox</button>
+    </div>
+  </main>
+
+  <main id="telefoni" class="screen" hidden>
+    <h1>Collega un telefono</h1>
+    <div class="columns">
+      <section id="abbina">
+        <div id="qr-box"><img id="qr" alt="Codice QR con l'indirizzo del telecomando"></div>
+        <div id="steps">
+          <p>1. Collega il telefono al Wi-Fi di casa.</p>
+          <p>2. Inquadra il QR, oppure apri<br><strong id="url"></strong></p>
+          <p>3. Scrivi questo codice sul telefono:</p>
+          <p id="code"></p>
+          <p id="altri" class="quiet"></p>
+        </div>
+        <p id="errore" hidden></p>
+      </section>
+      <section id="abbinati">
+        <h2>Telefoni abbinati</h2>
+        <ul id="lista"></ul>
+        <p id="nessuno" class="quiet">Ancora nessuno.</p>
+      </section>
+    </div>
+    <div class="line"><button type="button" id="indietro">Indietro</button></div>
+  </main>
+
+  <script src="tv.js"></script>
+</body>
+</html>
