@@ -36,9 +36,14 @@ interface Run {
   closing: boolean;
 }
 
+/** Nomi che dicono solo che cos'è il file: il gioco è scritto sulla cartella. */
+const NAMELESS = /^(disc|disk|disco|cd|eboot|game|gioco|track|image|gdi)[\s\d]*$/i;
+
 /** "Sonic_Adventure (Europe) (En,Fr) [!].gdi" diventa "Sonic Adventure". */
-export function gameName(file: string): string {
-  const full = basename(file, extname(file)).replaceAll('_', ' ');
+export const gameName = (file: string): string => clean(basename(file, extname(file)));
+
+function clean(name: string): string {
+  const full = name.replaceAll('_', ' ');
   return full.replace(/\s*(\([^)]*\)|\[[^\]]*\])/g, '').trim() || full;
 }
 
@@ -49,7 +54,9 @@ async function filesOf(root: string, console: ConsoleId): Promise<string[]> {
   const files = entries.filter((e) => e.isFile() && CORES[console].files.includes(extname(e.name).slice(1).toLowerCase())).map((e) => join(e.parentPath, e.name));
   const parts = new Set<string>();
   for (const index of files.filter((f) => INDEXES.includes(extname(f).toLowerCase()))) {
-    const text = (await readFile(index, 'utf8').catch(() => '')).toLowerCase();
+    const bytes = await readFile(index).catch(() => Buffer.alloc(0));
+    // I file vecchi non sono in UTF-8, e un accento non si ritroverebbe.
+    const text = (bytes.toString('utf8').includes('\uFFFD') ? bytes.toString('latin1') : bytes.toString('utf8')).toLowerCase();
     for (const f of files) if (f !== index && dirname(f) === dirname(index) && text.includes(basename(f).toLowerCase())) parts.add(f);
   }
   return files.filter((f) => !parts.has(f));
@@ -84,13 +91,20 @@ export class Games {
   async list(): Promise<GamesInfo> {
     const found = await Promise.all(CONSOLE_IDS.map(async (console) => {
       const files = await filesOf(this.#root, console);
-      const names = files.map(gameName);
+      const inside = (file: string) => dirname(file) !== join(this.#root, CONSOLES[console].name);
+      const folderName = (file: string) => clean(basename(dirname(file)));
+      const names = files.map((f) => (inside(f) && NAMELESS.test(gameName(f)) ? folderName(f) : gameName(f)));
+      /** Due versioni dello stesso gioco: si vede il nome intero, altrimenti sembrerebbero uguali. Se lo è anche quello, la cartella. */
+      const distinct = (file: string, name: string) => {
+        if (names.filter((n) => n === name).length === 1) return name;
+        const same = files.filter((f) => basename(f) === basename(file)).length > 1;
+        return same && inside(file) ? basename(dirname(file)) : basename(file, extname(file));
+      };
       return files.map((file, i): GameInfo => {
         const id = file.slice(this.#root.length + 1).split(sep).join('/');
         return {
           id, console,
-          // Due versioni dello stesso gioco: si vede il nome intero, altrimenti sembrerebbero uguali.
-          name: names.filter((n) => n === names[i]).length > 1 ? basename(file, extname(file)) : names[i]!,
+          name: distinct(file, names[i]!),
           light: CORES[console].light ? this.#light.includes(id) : null,
         };
       }).sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }));
@@ -114,8 +128,14 @@ export class Games {
     const needed = CORES[game.console].bios;
     if (needed && !hasFiles(join(bios, needed))) return `Per ${console} serve il BIOS della console: mettilo in ${join(bios, needed)}`;
 
-    const args = prepareRetroArch(exe, game.console, this.#light.includes(id), file, { work: join(this.#o.dataDir, 'giochi'), bios, saves: join(this.#root, 'Salvataggi') });
-    const child = spawn(exe, args, { cwd: dirname(exe), stdio: 'ignore' });
+    // Ogni gioco salva in una cartella come la sua: due console possono avere giochi con lo stesso nome.
+    const saves = join(this.#root, 'Salvataggi', ...dirname(id).split('/'));
+    let child: ChildProcess;
+    try {
+      child = spawn(exe, prepareRetroArch(exe, game.console, this.#light.includes(id), file, { work: join(this.#o.dataDir, 'giochi'), bios, saves }), { cwd: dirname(exe), stdio: 'ignore' });
+    } catch {
+      return 'Non riesco ad avviare i giochi: controlla che sul disco del PC ci sia spazio.';
+    }
     const run: Run = { game, child, since: Date.now(), closing: false };
     this.#run = run;
     child.once('error', () => this.#gone(run, true));

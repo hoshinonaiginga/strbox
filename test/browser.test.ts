@@ -107,6 +107,21 @@ test('Firefox: YouTube ha una finestra normale, comandata lo stesso; da un sito 
   ws.terminate();
 });
 
+test('Firefox senza il componente: un altro sito lo riapre, e tornando alla pagina di avvio si chiude', { skip: windows }, async () => {
+  browser.open('https://uno.example/', 'Uno');
+  assert.equal(browser.isOpening, true);
+  const first = (await opened(1)).at(-1)!;
+  assert.equal((await fetch(`${first}/vai`, { redirect: 'manual' })).headers.get('location'), 'https://uno.example/');
+  assert.deepEqual([browser.isOpening, browser.key('ok')], [false, false], 'i tasti vanno direttamente al sito');
+  browser.open('https://due.example/', 'Due');
+  const second = (await opened(2)).at(-1)!;
+  assert.equal((await fetch(`${second}/vai`, { redirect: 'manual' })).headers.get('location'), 'https://due.example/');
+  assert.deepEqual(closed, []);
+  await fetch(second);
+  await until(() => closed.length === 1);
+  assert.deepEqual(closed, [null]);
+});
+
 test('Firefox: un sito chiesto mentre si chiude si apre subito dopo; senza la nostra copia non si apre nulla', { skip: windows }, async () => {
   browser.open('https://uno.example/', 'Uno');
   const { ws } = await component((await opened(1)).at(-1)!);

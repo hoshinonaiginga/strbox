@@ -23,7 +23,7 @@ async function play(id: string, name: string): Promise<void> {
   if (busy) return;
   busy = true;
   message.textContent = `Apro ${name}…`;
-  const problem = await tv.playGame(id);
+  const problem = await tv.playGame(id).catch(() => `Non riesco ad aprire ${name}.`);
   busy = false;
   if (problem) message.textContent = problem;
 }

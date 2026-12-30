@@ -13,6 +13,8 @@ const POLICIES = {
   // Gli aggiornamenti li fa Streambox quando nessuno guarda: Firefox per farli da solo si riavvierebbe sotto il naso.
   DisableAppUpdate: true,
   DisableDefaultBrowserAgent: true,
+  // Quello che si scrive nei siti non si conserva: niente suggerimenti con le parole di chi c'era prima.
+  DisableFormHistory: true,
   DisableTelemetry: true,
   DisableFirefoxStudies: true,
   DontCheckDefaultBrowser: true,

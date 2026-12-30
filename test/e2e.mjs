@@ -358,6 +358,43 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await phone.getByText('Collegato come S23 di prova').waitFor();
   });
 
+  await step('un minuto senza telefoni: la TV mostra il codice, e torna alla Home se se ne collega uno già abbinato', async () => {
+    const address = phone.url();
+    await tv.clock.install();
+    await tv.reload();
+    await tv.locator('#home').waitFor();
+    await phone.getByText('Collegato come').waitFor();
+    await tv.clock.runFor(61_000);
+    await tv.locator('#home').waitFor();
+    await phone.goto('about:blank');
+    await tv.reload();
+    await tv.locator('#home').waitFor();
+    await tv.clock.runFor(61_000);
+    await tv.locator('#telefoni').waitFor();
+    await tv.locator('#code').getByText(/^\d{3} \d{3}$/).waitFor();
+    await focusIs('Indietro');
+    await phone.waitForTimeout(600);
+    await shot(tv, 'tv-nessun-telefono');
+    await phone.goto(address);
+    await phone.getByText('Collegato come').waitFor();
+    await tv.locator('#home').waitFor();
+    await focusIs('TV').catch(() => tv.evaluate(() => document.querySelector('#apri-tv').focus()));
+  });
+
+  await step('TV introvabile: dopo un po\' il telefono dice che cosa fare, e al ritorno si ricollega', async () => {
+    let unreachable = true;
+    await phone.clock.install();
+    await phone.routeWebSocket(/\/ws$/, (ws) => { if (unreachable) ws.close(); else ws.connectToServer(); });
+    await phone.reload();
+    await phone.getByText('Collegamento alla TV…').waitFor();
+    await phone.clock.runFor(21_000);
+    await phone.getByText('Non trovo la TV. Riaccendi').waitFor();
+    await shot(phone, 'telefono-senza-tv');
+    unreachable = false;
+    await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await phone.getByText('Collegato come').waitFor();
+  });
+
   await step('tolta la lista non restano canali; tolto il telefono non comanda più', async () => {
     await key('ok');
     await tv.evaluate(() => document.querySelector('#apri-liste').focus());

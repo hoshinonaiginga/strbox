@@ -68,6 +68,11 @@ export class SiteBrowser {
     return this.#run !== null;
   }
 
+  /** Firefox sta partendo: davanti c'è ancora la nostra app. */
+  get isOpening(): boolean {
+    return this.#run !== null && !this.#run.arrived;
+  }
+
   /** Vero se davanti c'è YouTube: quello che si scrive dal telefono è una ricerca. */
   get onYouTube(): boolean {
     return this.#run?.link != null && this.#run.wanted.view !== 'free' && this.#run.youtube;
@@ -79,8 +84,10 @@ export class SiteBrowser {
     const run = this.#run;
     if (!run) return this.#start(wanted);
     if (run.closing) this.#next = wanted;
-    else if (run.wanted.view !== view) {
+    // Senza il componente non si può mandare Firefox a un altro indirizzo: si riapre.
+    else if (run.alone || run.wanted.view !== view) {
       this.close();
+      if (!this.isOpen) return this.#start(wanted);
       this.#next = wanted;
     } else {
       run.wanted = wanted;
@@ -178,6 +185,8 @@ export class SiteBrowser {
     const server = createServer((req, res) => {
       const known = req.headers.host === host && req.method === 'GET';
       if (known && req.url === `/${run.token}`) {
+        // Aperto senza il componente, e con Indietro si è tornati qui: è finita, e nessun altro se ne accorgerebbe.
+        if (run.alone) setImmediate(() => this.close());
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
           'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",

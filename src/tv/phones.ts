@@ -2,7 +2,11 @@
 import type { PhonesInfo } from '../shared/protocol.ts';
 import { $, nav, onShow, show, tv } from './ui.ts';
 
-onShow((screen) => tv.setPairing(screen === 'telefoni'));
+onShow((screen) => {
+  tv.setPairing(screen === 'telefoni');
+  // Non su «Rimuovi»: un OK di troppo toglierebbe il telefono che si ha in mano.
+  if (screen === 'telefoni') $('telefoni-indietro').focus();
+});
 $('telefoni-indietro').addEventListener('click', () => nav('back'));
 
 export function renderPhones(info: PhonesInfo): void {

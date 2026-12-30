@@ -73,6 +73,8 @@ async function fullScreen(): Promise<void> {
     const player = document.querySelector<HTMLElement>('.html5-video-player');
     const button = player?.querySelector<HTMLElement>('.ytp-fullscreen-button');
     if (!player || !button || !(player.querySelector('video')!.readyState > 1)) continue;
+    // Finito un video ne parte un altro, già a tutto schermo: il pulsante lo toglierebbe.
+    if (filled(player)) return;
     if (presses < 4) {
       presses++;
       button.click();
@@ -114,7 +116,11 @@ function resume(): void {
   const id = url.searchParams.get('v');
   const last = JSON.parse(sessionStorage.getItem(RESUMED) ?? 'null') as { id: string | null; at: number; tries: number } | null;
   const tries = last?.id === id && Math.abs(at - last.at) < 20 ? last.tries + 1 : 1;
-  if (tries > RESUMES) return;
+  if (tries > RESUMES) {
+    // Riaperto più tardi, quel video ha di nuovo i suoi tentativi.
+    sessionStorage.removeItem(RESUMED);
+    return;
+  }
   sessionStorage.setItem(RESUMED, JSON.stringify({ id, at, tries }));
   url.searchParams.set('t', `${at}s`);
   location.replace(url);

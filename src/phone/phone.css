@@ -19,6 +19,8 @@ body {
 }
 header { display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--quiet); font-size: 14px; }
 #status { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Senza collegamento qui c'è scritto che cosa fare: va letto tutto. */
+body:not(.connected) #status { white-space: normal; }
 #rename { min-height: 36px; background: none; color: var(--quiet); padding: 0 8px; }
 #dot { width: 9px; height: 9px; border-radius: 50%; background: #e5795f; }
 .connected #dot { background: #63c58a; }

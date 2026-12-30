@@ -90,9 +90,9 @@ export function prepareRetroArch(exe: string, console: ConsoleId, light: boolean
     core_options_path: coreOptions,
     global_core_options: 'true',
     config_save_on_exit: 'false',
-    // Una cartella di salvataggi per console. Si scrivono anche mentre si gioca: se va via la corrente si perde poco.
+    // La cartella la sceglie chi chiama. Si scrivono anche mentre si gioca: se va via la corrente si perde poco.
     sort_savefiles_enable: 'false',
-    sort_savefiles_by_content_enable: 'true',
+    sort_savefiles_by_content_enable: 'false',
     autosave_interval: '10',
     video_driver: windows ? video : 'gl',
     video_fullscreen: 'true',

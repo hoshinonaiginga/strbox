@@ -103,6 +103,19 @@ test('rete: l\'avviso esce al secondo tentativo a vuoto, distingue rete e intern
   c.close();
 });
 
+test('rete: se all\'avvio il Wi-Fi arriva dopo, si recupera anche senza che l\'avviso sia uscito', async () => {
+  const seen: NetworkState[] = [];
+  let works = false;
+  const c = new Connection((s) => seen.push(s), async () => works, () => false, 5);
+  await c.check();
+  works = true;
+  for (let i = 0; i < 100 && seen.length === 0; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(seen, ['ok']);
+  await c.check();
+  assert.deepEqual(seen, ['ok'], 'una volta sola');
+  c.close();
+});
+
 test('impostazioni: sezioni nascoste salvate, voci sconosciute ignorate', () => {
   const file = join(mkdtempSync(join(tmpdir(), 'streambox-')), 'impostazioni.json');
   writeFileSync(file, JSON.stringify({ style: 'televideo', hidden: ['sport', 'inventata', 3] }));

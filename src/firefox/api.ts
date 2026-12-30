@@ -15,7 +15,7 @@ export interface FirefoxApi {
     onActivated: Event<(info: { tabId: number }) => void>;
     onRemoved: Event<(id: number) => void>;
   };
-  windows: { getAll(): Promise<{ id: number }[]>; remove(id: number): Promise<void>; update(id: number, change: { state: 'maximized' }): Promise<unknown> };
+  windows: { getAll(): Promise<{ id: number }[]>; remove(id: number): Promise<void>; update(id: number, change: { focused: true; state?: 'maximized' }): Promise<unknown> };
   runtime: {
     sendMessage(message: FromPage): Promise<boolean>;
     onMessage: Event<(message: never, sender: { tab?: Tab; url?: string }) => Promise<unknown> | undefined>;

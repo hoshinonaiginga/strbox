@@ -72,6 +72,7 @@ function check(): void {
     send({ t: 'ping' });
   } else if (socket?.readyState !== WebSocket.CONNECTING) {
     retries = 0;
+    if (lostTimer) waitForTv();
     connect();
   }
 }
@@ -87,10 +88,23 @@ function send(msg: PhoneMessage): boolean {
   return true;
 }
 
+/** Il PC può aver cambiato indirizzo, per esempio in un'altra casa: da qui non si può sapere, ma dalla TV se ne esce. */
+const LOST_MS = 20_000;
+const LOST = 'Non trovo la TV. Riaccendi la scatoletta: dopo un minuto compare un codice da inquadrare.';
+let lostTimer = 0;
+
+/** Al risveglio si riparte da capo: mentre il telefono dormiva non si è provato niente. */
+function waitForTv(): void {
+  clearTimeout(lostTimer);
+  $('status').textContent = 'Collegamento alla TV…';
+  lostTimer = window.setTimeout(() => { if (!ready && pairForm.hidden) $('status').textContent = LOST; }, LOST_MS);
+}
+
 function setReady(value: boolean, name = ''): void {
+  if (!value && (ready || !lostTimer)) waitForTv();
   ready = value;
   document.body.classList.toggle('connected', value);
-  $('status').textContent = value ? `Collegato come ${name}` : 'Collegamento alla TV…';
+  if (value) { $('status').textContent = `Collegato come ${name}`; clearTimeout(lostTimer); lostTimer = 0; }
   $('rename').hidden = !value;
   deviceName = name;
   if (value) {

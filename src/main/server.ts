@@ -15,6 +15,8 @@ import { isPrivateAddress, lanAddresses } from './network.ts';
 import type { Pairing } from './pairing.ts';
 
 const AUTH_TIMEOUT_MS = 5 * 60_000; // tempo per leggere il codice sulla TV e scriverlo
+/** Il telefono si fa sentire ogni 5 secondi: se tace più a lungo, i tasti del controller si lasciano andare. */
+const PAD_SILENCE_MS = 8000;
 const HEARTBEAT_MS = 15_000;
 const MAX_UNPAIRED = 20;
 const NAV_KEYS = new Set<Key>(['up', 'down', 'left', 'right', 'ok', 'back', 'home']);
@@ -58,6 +60,8 @@ export interface RemoteServerOptions {
   input: InputDriver;
   onPhonesChanged?: () => void;
   onPaired?: (name: string) => void;
+  /** Per le prove: dopo quanto silenzio un telefono non tiene più giù i tasti. */
+  padSilenceMs?: number;
 }
 
 interface Client {
@@ -71,6 +75,7 @@ interface Client {
   holding: boolean;
   /** Tasti del controller che questo telefono tiene giù. */
   pad: number;
+  padTimer: NodeJS.Timeout | undefined;
   authTimer: NodeJS.Timeout;
 }
 
@@ -240,6 +245,7 @@ export class RemoteServer {
       alive: true,
       holding: false,
       pad: 0,
+      padTimer: undefined,
       authTimer: setTimeout(() => socket.close(), AUTH_TIMEOUT_MS),
     };
     this.#clients.add(client);
@@ -247,6 +253,7 @@ export class RemoteServer {
     socket.on('error', () => socket.terminate());
     socket.on('close', () => {
       clearTimeout(client.authTimer);
+      clearTimeout(client.padTimer);
       this.#clients.delete(client);
       // Telefono sparito mentre trascinava: il tasto non deve restare premuto.
       if (client.holding) this.#o.input.hold(false);
@@ -257,6 +264,7 @@ export class RemoteServer {
       const msg = isBinary ? null : parseMessage(data.toString());
       if (!msg) return;
       client.alive = true;
+      if (client.pad) this.#watchPad(client);
       if (msg.t === 'ping') this.#send(client, { t: 'pong' });
       else if (client.device) this.#command(client, msg);
       else this.#authenticate(client, msg);
@@ -288,6 +296,8 @@ export class RemoteServer {
   #welcome(client: Client, device: Device): void {
     clearTimeout(client.authTimer);
     client.device = device;
+    // Lo stesso telefono, ricollegato: il collegamento di prima può sembrare ancora vivo, ma i suoi tasti non valgono più.
+    for (const c of this.#clients) if (c !== client && c.device?.id === device.id && c.pad) this.#release(c);
     this.#send(client, { t: 'welcome', name: device.name });
     this.#sendState(client);
     this.#o.onPhonesChanged?.();
@@ -324,6 +334,7 @@ export class RemoteServer {
         break;
       case 'pad':
         client.pad = msg.held;
+        this.#watchPad(client);
         this.#pad();
         break;
       case 'open':
@@ -343,6 +354,17 @@ export class RemoteServer {
         break;
       }
     }
+  }
+
+  #watchPad(client: Client): void {
+    clearTimeout(client.padTimer);
+    if (client.pad) client.padTimer = setTimeout(() => this.#release(client), this.#o.padSilenceMs ?? PAD_SILENCE_MS);
+  }
+
+  #release(client: Client): void {
+    clearTimeout(client.padTimer);
+    client.pad = 0;
+    this.#pad();
   }
 
   /** Con due telefoni collegati i tasti si sommano. */

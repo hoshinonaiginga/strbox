@@ -133,7 +133,7 @@ async function run(): Promise<void> {
     onChange: () => server.broadcastState(),
     onClosed: (error) => {
       toTv('site-closed', error);
-      if (!games.isOpen) bringToFront();
+      if (!games.isOpen && player.channel === null) bringToFront();
     },
   });
   app.on('will-quit', () => browser.close());
@@ -231,6 +231,8 @@ async function run(): Promise<void> {
       otherKey: (key) => games.key(key) || browser.key(key),
       nav: (action) => {
         if (action === 'home') { browser.close(); games.close(); }
+        // Il sito si sta ancora aprendo: Indietro vuol dire che non lo si vuole più.
+        else if (action === 'back' && browser.isOpening) { browser.close(); return; }
         // Mentre si guarda, i tasti comandano il video; Home lo chiude e va anche al menu.
         const watching = player.channel !== null;
         player.key(action);
@@ -277,6 +279,8 @@ async function run(): Promise<void> {
   ipcMain.on('remove-list', (_e, id: string) => library.remove(id));
   ipcMain.on('toggle-favorite', (_e, id: string) => library.toggleFavorite(id));
   ipcMain.on('play', (_e, ids: string[], index: number) => {
+    // Un sito aperto poco prima resterebbe dietro al video, a suonare.
+    browser.close();
     const queue = library.find(ids);
     player.play(queue, queue.findIndex((c) => c.id === ids[index]));
   });
@@ -313,6 +317,7 @@ async function run(): Promise<void> {
     if (target?.kind === 'pagina') openSite(target.url, name);
     if (target?.kind !== 'link') return;
     film = { title, video, next };
+    browser.close();
     player.play([{
       id: video, name, logo: title.image, url: target.url, userAgent: null, referrer: null, headers: target.headers, subtitles: target.subtitles,
       ...(LIVE.has(title.type) ? {} : { kind: 'film', from: fromStart ? 0 : progress.position(video) }),

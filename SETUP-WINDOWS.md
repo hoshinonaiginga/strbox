@@ -73,7 +73,7 @@ Servono una tastiera e un mouse, solo la prima volta.
 2. In Windows: Impostazioni → Rete e Internet → Wi-Fi, scegli la rete e scrivi la password. Con il cavo di rete questo passo non serve.
 3. Apri le proprietà di quella rete e scegli **Rete privata**. Windows parte da «pubblica», e lì il telefono non riesce a collegarsi.
 4. Impostazioni → Sistema → Audio: come uscita scegli la TV.
-5. Riavvia. In Streambox apri Impostazioni → Telefoni e abbina il telefono con il codice: va rifatto anche per quelli già abbinati, perché cambia l'indirizzo.
+5. Riavvia. Dopo un minuto senza telefoni collegati la TV mostra da sola il codice: abbina il telefono. Va rifatto anche per quelli già abbinati, perché cambia l'indirizzo.
 6. Riserva l'indirizzo del SOYO nelle impostazioni del router, se si può: così non va abbinato di nuovo.
 
 Il telefono deve stare sul Wi-Fi di casa, non sui dati mobili né su una rete per ospiti.

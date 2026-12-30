@@ -41,7 +41,7 @@ async function obey(order: Order): Promise<PageReply> {
   switch (order.t) {
     case 'go':
       free = order.view === 'free';
-      if (order.view !== 'full') for (const w of await firefox.windows.getAll()) await firefox.windows.update(w.id, { state: 'maximized' });
+      for (const w of await firefox.windows.getAll()) await firefox.windows.update(w.id, { focused: true, ...(order.view === 'full' ? {} : { state: 'maximized' as const }) });
       // Navigando liberi la pagina di avvio non deve restare tra quelle a cui si può tornare.
       await firefox.tabs.update(main, { url: order.url, active: true, loadReplace: free });
       return null;

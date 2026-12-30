@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -43,6 +43,27 @@ afterEach(async () => {
 test('nomi puliti dalle sigle', () => {
   assert.equal(gameName('Sonic_Adventure (Europe) (En,Fr) [!].gdi'), 'Sonic Adventure');
   assert.equal(gameName('(prova).nes'), '(prova)');
+});
+
+test('file dal nome che non dice niente: vale la cartella; i .cue vecchi, non in UTF-8, si leggono lo stesso', async () => {
+  put('Dreamcast/Crazy Taxi v1.004 (Europe)/disc.gdi'); put('Dreamcast/Shenmue_II/disc.gdi'); put('PSP/Patapon/EBOOT.PBP'); put('PSP/EBOOT.PBP');
+  put('Super Nintendo/A/Mario.sfc'); put('Super Nintendo/B/Mario.sfc');
+  put('PlayStation/Caffè.bin');
+  writeFileSync(join(dir, 'giochi/PlayStation/Caffè.cue'), Buffer.from('FILE "Caffè.bin" BINARY', 'latin1'));
+  assert.deepEqual((await games.list()).games.map((g) => g.name).sort(), ['A', 'B', 'Caffè', 'Crazy Taxi v1.004', 'EBOOT', 'Patapon', 'Shenmue II']);
+});
+
+test('ogni gioco salva in una cartella come la sua; se le impostazioni non si scrivono lo dice e si può riprovare', async () => {
+  const config = () => readFileSync(join(dir, 'giochi/retroarch.cfg'), 'utf8');
+  put('Mega Drive/Aladdin/Aladdin.zip');
+  await names();
+  mkdirSync(join(dir, 'giochi/retroarch.cfg'));
+  assert.match(games.play('Mega Drive/Aladdin/Aladdin.zip')!, /spazio/);
+  assert.equal(games.isOpen, false);
+  rmdirSync(join(dir, 'giochi/retroarch.cfg'));
+  assert.equal(games.play('Mega Drive/Aladdin/Aladdin.zip'), null);
+  assert.ok(config().includes(`savefile_directory = "${join(dir, 'giochi/Salvataggi/Mega Drive/Aladdin')}"\n`));
+  assert.ok(existsSync(join(dir, 'giochi/Salvataggi/Mega Drive/Aladdin')));
 });
 
 test('l\'elenco: solo i file di quella console, senza i pezzi dei dischi', async () => {

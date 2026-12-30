@@ -47,10 +47,12 @@ export class Connection {
     clearTimeout(this.#timer);
     const next: NetworkState = await this.#works() ? 'ok' : this.#hasNetwork() ? 'niente-internet' : 'niente-rete';
     this.#checking = false;
+    const recovered = next === 'ok' && this.#failures > 0;
     this.#failures = next === 'ok' ? 0 : this.#failures + 1;
     if (next !== 'ok') this.#timer = setTimeout(() => void this.check(), this.#recheckMs);
     // Appena acceso il Wi-Fi ci mette un attimo: l'avviso esce solo al secondo tentativo.
-    if (next === this.state || this.#failures === 1) return;
+    // Se poi va, chi all'avvio non era riuscito a scaricare lo deve sapere anche se l'avviso non è mai uscito.
+    if (this.#failures === 1 || (next === this.state && !recovered)) return;
     this.state = next;
     this.#onChange(next);
   }

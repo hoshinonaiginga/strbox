@@ -123,6 +123,9 @@ function pages(name, res, at) {
       v.currentTime = parseInt(ask.get('t') ?? 0);
       const stop = () => { v.removeAttribute('src'); v.load(); v.insertAdjacentHTML('afterend', '<div class="ytp-error" style="width:400px;height:60px;color:#fff">Si è verificato un problema. Aggiorna o riprova più tardi.</div>'); };
       if (id === 'guasto') stop();
+      // Come la riproduzione automatica: cambia video senza ricaricare la pagina. Il titolo conta le uscite dallo schermo intero.
+      let exits = 0;
+      if (id === 'seguito') { document.title = 'uscite 0'; setTimeout(() => { history.pushState({}, '', '/watch?v=seguito2'); document.addEventListener('fullscreenchange', () => { document.title = 'uscite ' + (++exits); }); }, 4000); }
       else if (id === 'sempre' || (id === 'fermo' && !sessionStorage.fermato)) setTimeout(() => { sessionStorage.fermato = 1; stop(); }, 3500);</script>`);
   }
   return false;
@@ -547,6 +550,11 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await inSite((x) => x.path === '/watch?v=guasto', 'video che non parte');
       await phone.waitForTimeout(3000);
       assert.equal(loads('guasto').length, 1, 'non si ricarica un video mai partito');
+      await phone.evaluate(() => window.streamboxOpen('https://youtu.be/seguito'));
+      await inSite((x) => x.path === '/watch?v=seguito' && x.full, 'primo video');
+      await inSite((x) => x.path === '/watch?v=seguito2', 'parte da solo il secondo');
+      await phone.waitForTimeout(2500);
+      assert.deepEqual([seen.title, seen.full], ['uscite 0', true], 'resta a schermo intero');
       await phone.evaluate(() => window.streamboxOpen('https://youtu.be/sempre'));
       await wait(() => loads('sempre').length === 3 || loads('sempre'), 'primo tentativo e due ripetuti').catch(() => wait(() => loads('sempre').length === 3 || loads('sempre'), 'primo tentativo e due ripetuti'));
       await phone.waitForTimeout(5500);

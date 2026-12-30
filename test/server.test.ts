@@ -64,7 +64,7 @@ beforeEach(async () => {
   devices = new DeviceStore(join(dir, 'telefoni.json'));
   const log = (name: string) => (...args: unknown[]) => { calls.push([name, ...args]); return true; };
   server = new RemoteServer({
-    port: 0, phoneDir: dir, pairing,
+    port: 0, phoneDir: dir, pairing, padSilenceMs: 200,
     devices,
     tv: {
       isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
@@ -116,6 +116,21 @@ test('la pagina risponde solo ai nostri indirizzi e solo per i file previsti', a
   assert.equal(await get('/', 'sito-cattivo.example'), 403);
   assert.equal(await get('/telefoni.json'), 404);
   assert.equal(await get('/../telefoni.json'), 404);
+});
+
+test('controller: i tasti si lasciano andare se il telefono tace o si ricollega', async () => {
+  const held = () => calls.filter(([n]) => n === 'pad').map(([, v]) => v);
+  const { phone, token } = await paired();
+  phone.send({ t: 'pad', held: 128 });
+  await phone.sync();
+  const again = await new Phone().open();
+  again.send({ t: 'auth', token });
+  await again.sync();
+  assert.deepEqual(held(), [128, 0], 'il collegamento di prima sembra vivo, ma non conta più');
+  again.send({ t: 'pad', held: 64 });
+  await again.sync();
+  for (let i = 0; i < 100 && held().length < 4; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(held(), [128, 0, 64, 0], 'silenzio');
 });
 
 test('abbinamento, ritorno con il token, revoca', async () => {

@@ -15,10 +15,10 @@ export function readJson<T>(file: string, fallback: T, valid: (data: unknown) =>
   }
 }
 
-/** Scrittura su file provvisorio e poi scambio: se salta la corrente non resta a metà. */
+/** Scrittura su file provvisorio, portata fino al disco, e poi scambio: se salta la corrente resta il file di prima o quello nuovo, mai uno vuoto. */
 export function writeJson(file: string, data: unknown): void {
   const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2));
+  writeFileSync(tmp, JSON.stringify(data, null, 2), { flush: true });
   renameSync(tmp, file);
 }
 

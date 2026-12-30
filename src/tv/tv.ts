@@ -1,3 +1,4 @@
+import type { PhonesInfo } from '../shared/protocol.ts';
 import './field.ts';
 import { openSection, renderLibrary } from './channels.ts';
 import { openGames } from './games.ts';
@@ -7,7 +8,7 @@ import './power.ts';
 import { loadSettings } from './settings.ts';
 import { openSport } from './sport.ts';
 import { openTitles } from './titles.ts';
-import { $, nav, open, show, tv } from './ui.ts';
+import { $, currentScreen, nav, open, show, tv } from './ui.ts';
 import { openYouTube } from './youtube.ts';
 
 tv.onNav(nav);
@@ -44,4 +45,24 @@ void Promise.all([tv.getPhones(), tv.getLibrary(), loadSettings()]).then(([phone
   renderLibrary(library);
   renderHome(library);
   show(phones.devices.length === 0 || phones.serverError ? 'telefoni' : 'home');
+});
+
+/**
+ * Accesa da un minuto e nessun telefono si è collegato: può essere cambiata la casa, o l'indirizzo del PC. Senza tastiera al codice
+ * non ci si arriverebbe più, quindi lo si mostra. Se poi si collega un telefono già abbinato, si torna alla Home.
+ */
+const ALONE_MS = 60_000;
+let alone = false;
+let keyboard = false;
+addEventListener('keydown', () => { keyboard = true; }, { capture: true, once: true });
+const connected = (phones: PhonesInfo) => phones.devices.some((d) => d.connected);
+setTimeout(async () => {
+  if (keyboard || currentScreen() !== 'home' || connected(await tv.getPhones())) return;
+  alone = true;
+  show('telefoni');
+}, ALONE_MS);
+tv.onPhones((phones) => {
+  if (!alone || !connected(phones)) return;
+  alone = false;
+  if (currentScreen() === 'telefoni') show('home');
 });

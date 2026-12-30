@@ -73,7 +73,7 @@ Dal NES alla PlayStation 2, con il telefono come controller. I giochi si copiano
 - Aperto un gioco, sul telefono compare da solo il controller di quella console. Nell'app Android si mette in orizzontale e lo schermo resta acceso; nel browser basta girare il telefono. «Altri tasti» porta al volume e a Home, «Esci» chiude dopo una conferma.
 - Le levette sul telefono hanno otto direzioni e nessuna mezza misura: vanno bene per camminare, meno per mirare o guidare di fino. Un controller Bluetooth abbinato a Windows funziona insieme al telefono.
 - PlayStation 2: il processore del SOYO è al limite. Accanto a ogni gioco c'è «Leggero», che riduce i calcoli e la precisione per guadagnare velocità. In qualche gioco può dare difetti grafici; i titoli più pesanti andranno a scatti comunque.
-- I salvataggi fatti dentro il gioco stanno in `giochi/Salvataggi`. Chiudendo un gioco senza aver salvato si perde la partita, come spegnendo la console.
+- I salvataggi fatti dentro il gioco stanno in `giochi/Salvataggi`, divisi per console e sottocartelle come i giochi. Chiudendo un gioco senza aver salvato si perde la partita, come spegnendo la console.
 - Le impostazioni di RetroArch le riscrive Streambox a ogni avvio (`src/main/retroarch.ts`). Le sue porte di rete restano chiuse: i tasti passano solo dal telecomando abbinato. `npm run giochi` rilanciato aggiorna gli emulatori senza toccare giochi e salvataggi.
 
 ## Liste e rete
@@ -90,7 +90,7 @@ Il modo più comodo è scegliere dal telefono: nell'app di YouTube si tocca Cond
 
 Oppure si cerca dal telefono e si sceglie sulla TV con frecce e OK. Sinistra e destra spostano di 10 secondi. Chi vuole il proprio account entra una volta dal Browser.
 
-A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scrive «Si è verificato un problema. Aggiorna». Capita con qualsiasi browser, anche senza uBlock; nelle prove sul SOYO del 30/12/2026 capitava quasi sempre (13 volte su 14) con la finestra senza bordi usata per gli altri siti, molto meno (3 su 12) con una normale. Per questo YouTube si apre in una finestra normale: sopra l'elenco dei video si vede la barra di Firefox, mentre il video resta a schermo intero. Se si ferma lo stesso, Streambox ricarica da solo la pagina e riprende dallo stesso punto: si vede un'interruzione di qualche secondo, che può ripetersi. Dopo due tentativi a vuoto lascia il messaggio.
+A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scrive «Si è verificato un problema. Aggiorna». Capita con qualsiasi browser, anche senza uBlock; nelle prove sul SOYO del 30/12/2026 capitava quasi sempre (13 volte su 14) con la finestra senza bordi usata per gli altri siti, molto meno (4 su 13) con una normale. Per questo YouTube si apre in una finestra normale: sopra l'elenco dei video si vede la barra di Firefox, mentre il video resta a schermo intero. Se si ferma lo stesso, Streambox ricarica da solo la pagina e riprende dallo stesso punto: si vede un'interruzione di qualche secondo, che può ripetersi. Dopo due tentativi a vuoto lascia il messaggio.
 
 ## App per il telefono
 
