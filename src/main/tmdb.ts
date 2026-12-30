@@ -44,6 +44,26 @@ const SHELVES: Record<string, [id: string, name: string, path: string, query: Re
   ],
 };
 
+/** Numeri di TMDB per ogni categoria. Le serie ne hanno alcune accorpate. */
+const CATEGORIES: Record<string, Record<string, number>> = {
+  movie: {
+    Animazione: 16, Avventura: 12, Azione: 28, Commedia: 35, Crime: 80, Documentario: 99, Dramma: 18, Famiglia: 10751, Fantascienza: 878, Fantasy: 14,
+    Guerra: 10752, Horror: 27, Mistero: 9648, Musica: 10402, Romantico: 10749, Storia: 36, Thriller: 53, Western: 37,
+  },
+  series: {
+    Animazione: 16, Avventura: 10759, Azione: 10759, Bambini: 10762, Commedia: 35, Crime: 80, Documentario: 99, Dramma: 18, Famiglia: 10751,
+    Fantascienza: 10765, Fantasy: 10765, Guerra: 10768, Mistero: 9648, Reality: 10764, Western: 37,
+  },
+};
+
+/** Le file di una categoria. */
+const CATEGORY_SHELVES: [id: string, name: string, query: Record<string, string>][] = [
+  ['cat:popolari', 'Popolari', { sort_by: 'popularity.desc' }],
+  ['cat:votati', 'I più votati', { sort_by: 'vote_average.desc', 'vote_count.gte': '500' }],
+];
+/** Cercando in una categoria molti risultati si scartano: servono più pagine. */
+const SEARCH_PAGES = 5;
+
 function parseTitle(m: Json, type: string): Title | null {
   const name = text(m.title ?? m.name);
   if (!name || !Number.isInteger(m.id)) return null;
@@ -92,17 +112,23 @@ export class Tmdb {
     }
   }
 
-  shelves(type: string, searching: boolean): Shelf[] {
-    if (!SHELVES[type]) return [];
+  categories(type: string): string[] {
+    return Object.keys(CATEGORIES[type] ?? {});
+  }
+
+  shelves(type: string, searching: boolean, category?: string): Shelf[] {
+    if (!SHELVES[type] || (category && !CATEGORIES[type]?.[category])) return [];
     if (searching) return [{ key: `tmdb/${type}/cerca`, name: type === 'series' ? 'Serie' : 'Film' }];
-    const [first, ...others] = SHELVES[type].map(([id, name]) => ({ key: `tmdb/${type}/${id}`, name }));
+    const [first, ...others] = (category ? CATEGORY_SHELVES : SHELVES[type]).map(([id, name]) => ({ key: `tmdb/${type}/${id}`, name }));
     const services = SERVICES.filter((s) => this.#mine().includes(s.id)).map((s) => ({ key: `tmdb/${type}/su:${s.id}`, name: `Su ${s.name}` }));
     return [first!, ...services, ...others];
   }
 
-  async titles(key: string, search?: string): Promise<Title[]> {
+  async titles(key: string, search?: string, category?: string): Promise<Title[]> {
     const [, type = '', shelf = ''] = key.split('/');
     const kind = kindOf(type);
+    const genre = category ? CATEGORIES[type]?.[category] : undefined;
+    if (category && !genre) return [];
     let path: string;
     let query: Record<string, string>;
     if (search) {
@@ -113,14 +139,23 @@ export class Tmdb {
       if (!ids) return [];
       path = `discover/${kind}`;
       query = { with_watch_providers: ids, watch_region: 'IT', with_watch_monetization_types: 'flatrate|free|ads', sort_by: 'popularity.desc' };
+    } else if (genre) {
+      const found = CATEGORY_SHELVES.find(([id]) => id === shelf);
+      if (!found) return [];
+      path = `discover/${kind}`;
+      query = found[2];
     } else {
       const found = SHELVES[type]?.find(([id]) => id === shelf);
       if (!found) return [];
       [, , path, query] = found;
     }
-    const pages = await Promise.all(['1', '2'].map((page) => this.#get(path, { ...query, page })));
+    if (genre && !search) query = { ...query, with_genres: String(genre) };
+    const count = genre && search ? SEARCH_PAGES : 2;
+    const pages = await Promise.all(Array.from({ length: count }, (_, i) => this.#get(path, { ...query, page: String(i + 1) })));
     const seen = new Set<string>();
     return pages.flatMap((p) => objects(p.results)).flatMap((m) => {
+      // La ricerca di TMDB non accetta categorie: si sceglie qui.
+      if (genre && search && !(Array.isArray(m.genre_ids) && m.genre_ids.includes(genre))) return [];
       const title = parseTitle(m, type);
       if (!title || seen.has(title.id)) return [];
       seen.add(title.id);

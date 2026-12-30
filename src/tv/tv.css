@@ -110,10 +110,13 @@ input:focus { box-shadow: 0 0 0 .6vh #fff; }
 #titoli { padding-bottom: 0; gap: 2.4vh; }
 .barra { align-items: center; }
 .barra h1 { white-space: nowrap; }
-#titoli-tipi:empty { display: none; }
+#titoli-tipi:empty, #titoli-categorie:empty { display: none; }
 /* Con tanti servizi la fila scorre, e la ricerca resta usabile. */
 #titoli-tipi { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: .8vh; margin: -.8vh; }
-#titoli-tipi button { flex: none; }
+#titoli-tipi button, #titoli-categorie button { flex: none; }
+#titoli-categorie { flex: none; gap: .8vw; overflow: hidden; padding: .8vh; margin: -.8vh; }
+#titoli-categorie button { padding: 1vh 1.2vw; font-size: 1rem; scroll-margin-inline: .8vh; }
+#titoli-categorie:not(:empty) + #titoli-scelto { height: 15.5vh; }
 #titoli-testo { min-width: 16vw; }
 #titoli-scelto { height: 17vh; }
 #titoli-nome { font-size: 2.9rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

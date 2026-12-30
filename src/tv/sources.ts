@@ -36,21 +36,27 @@ function draw(): void {
   if (!known) return;
   const focused = (document.activeElement as HTMLElement | null)?.dataset.source;
   const lists = place === 'sport' ? known.library.lists.filter((l) => l.section === 'sport') : [];
+  const other = place === 'film' ? 'Sport' : 'Film e serie';
   const items = [
-    ...known.sources.filter((s) => s.place === place).map((s) => ({
-      id: s.id, name: s.name, detail: s.fixed ? 'Trame e locandine in inglese' : `${KINDS[s.kind]} · ${s.host}`, remove: s.fixed ? null : () => tv.removeSource(s.id),
+    ...known.sources.filter((s) => s.places.includes(place)).map((s) => ({
+      id: s.id, name: s.name, detail: s.fixed ? 'Trame e locandine in inglese' : `${KINDS[s.kind]} · ${s.host}${s.places.length > 1 ? ` · anche in ${other}` : ''}`,
+      label: 'Rimuovi', act: s.fixed ? null : () => tv.removeSource(s.id, place),
     })),
-    ...lists.map((l) => ({ id: l.id, name: l.name, detail: `Lista · ${l.count} canali`, remove: () => tv.removeList(l.id) })),
+    ...lists.map((l) => ({ id: l.id, name: l.name, detail: `Lista · ${l.count} canali`, label: 'Rimuovi', act: () => tv.removeList(l.id) })),
+    // Le fonti dell'altra sezione si possono usare anche qui, senza incollarle di nuovo.
+    ...known.sources.filter((s) => !s.places.includes(place) && !s.fixed && s.kind !== 'tmdb').map((s) => ({
+      id: s.id, name: s.name, detail: `${KINDS[s.kind]} · ${s.host} · ora solo in ${other}`, label: 'Usa anche qui', act: () => tv.shareSource(s.id, place),
+    })),
   ];
-  $('fonti-elenco').replaceChildren(...items.map(({ id, name, detail, remove }) => {
+  $('fonti-elenco').replaceChildren(...items.map(({ id, name, detail, label, act }) => {
     const li = document.createElement('li');
     const text = document.createElement('div');
     const small = document.createElement('small');
     small.textContent = detail;
     text.append(name, small);
     li.append(text);
-    if (remove) {
-      const b = button('Rimuovi', remove);
+    if (act) {
+      const b = button(label, act);
       b.dataset.source = id;
       li.append(b);
     }

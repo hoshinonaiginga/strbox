@@ -47,6 +47,8 @@ before(async () => {
         : { id: 5, name: 'Lunga', overview: url.searchParams.get('language') === 'en-US' ? 'English plot' : '', seasons: Array.from({ length: 24 }, (_, i) => ({ season_number: i })), vote_count: 3, vote_average: 9 };
     }
     if (url.pathname === '/find/tt7') answer = { movie_results: [], tv_results: [{ id: 5 }] };
+    if (url.pathname === '/search/movie') answer = { results: [{ id: Number(url.searchParams.get('page')), title: 'A', genre_ids: [35] }, { id: 90, title: 'B', genre_ids: [28] }] };
+    if (url.pathname === '/discover/movie') answer = { results: [{ id: 1, title: 'C' }] };
     if (url.pathname === '/configuration' && url.searchParams.get('api_key') === 'buona') answer = {};
     res.writeHead(answer ? 200 : url.pathname === '/configuration' ? 401 : 404).end(JSON.stringify(answer));
   }).listen(0, '127.0.0.1');
@@ -73,4 +75,15 @@ test('chiave provata prima di salvarla; il messaggio non la riporta', async () =
   assert.equal(await tmdb.check('buona'), null);
   assert.match((await tmdb.check('segreta'))!, /non riconosce/);
   assert.doesNotMatch((await tmdb.check('segreta'))!, /segreta/);
+});
+
+test('categorie: sfogliando le sceglie TMDB, cercando si scartano gli altri generi', async () => {
+  const tmdb = new Tmdb(() => 'eyJa.b.c', () => ['netflix'], at);
+  assert.ok(tmdb.categories('movie').includes('Commedia'));
+  assert.deepEqual(tmdb.shelves('movie', false, 'Commedia').map((s) => s.name), ['Popolari', 'Su Netflix', 'I più votati']);
+  assert.deepEqual(tmdb.shelves('movie', false, 'Calcio'), []);
+  assert.deepEqual((await tmdb.titles('tmdb/movie/cerca', 'a', 'Commedia')).map((t) => t.id), ['tmdb:1', 'tmdb:2', 'tmdb:3', 'tmdb:4', 'tmdb:5']);
+  asked.length = 0;
+  assert.equal((await tmdb.titles('tmdb/movie/cat:popolari', undefined, 'Commedia')).length, 1);
+  assert.ok(asked.every((a) => a.path.startsWith('/discover/movie') && a.path.includes('with_genres=35')));
 });
