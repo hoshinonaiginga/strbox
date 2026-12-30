@@ -1,0 +1,13 @@
+# Versioni
+
+Ogni versione con l'ultimo commit che la contiene. «Differenze» mostra tutto ciò che è cambiato dalla precedente.
+
+| Versione | Cosa porta | Commit | Differenze |
+|---|---|---|---|
+| 1.4.0 | Guida TV, telecomando per il browser (ancora da provare sul SOYO) | `main` | [1.3.1 → main](https://github.com/hoshinonaiginga/strbox/compare/b63bb6d...main) |
+| 1.3.1 | Categorie in Film e serie, fonti in comune con Sport | [`b63bb6d`](https://github.com/hoshinonaiginga/strbox/tree/b63bb6d) | [1.3.0 → 1.3.1](https://github.com/hoshinonaiginga/strbox/compare/1ba0675...b63bb6d) |
+| 1.3.0 | Stile Carosello su TV e telefono | [`1ba0675`](https://github.com/hoshinonaiginga/strbox/tree/1ba0675) | [1.2.0 → 1.3.0](https://github.com/hoshinonaiginga/strbox/compare/a39a0a3...1ba0675) |
+| 1.2.0 | Giochi, con il telefono come controller | [`a39a0a3`](https://github.com/hoshinonaiginga/strbox/tree/a39a0a3) | [1.1.0 → 1.2.0](https://github.com/hoshinonaiginga/strbox/compare/9f21891...a39a0a3) |
+| 1.1.0 | Firefox con uBlock, YouTube scelto dal telefono | [`9f21891`](https://github.com/hoshinonaiginga/strbox/tree/9f21891) | [1.0.0 → 1.1.0](https://github.com/hoshinonaiginga/strbox/compare/af7d4ec...9f21891) |
+| 1.0.0 | TV, Home, radio, film, sport, YouTube, app Android | [`af7d4ec`](https://github.com/hoshinonaiginga/strbox/tree/af7d4ec) | [0.1.0 → 1.0.0](https://github.com/hoshinonaiginga/strbox/compare/59f9116...af7d4ec) |
+| 0.1.0 | Telecomando e tastiera dal telefono | [`59f9116`](https://github.com/hoshinonaiginga/strbox/tree/59f9116) | |
