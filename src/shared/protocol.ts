@@ -160,7 +160,8 @@ export interface SourceInfo {
   id: string;
   name: string;
   host: string;
-  place: Place;
+  /** Le sezioni in cui compare: anche tutte e due. */
+  places: Place[];
   /** `tmdb`: la chiave per avere trame e locandine in italiano. */
   kind: 'add-on' | 'sito' | 'tmdb';
   /** Cinemeta: dà le schede e non si toglie. */
@@ -334,12 +335,17 @@ export interface TvApi {
   onSources(cb: (sources: SourceInfo[]) => void): void;
   /** Riconosce da sé se è un add-on, una lista di canali o un sito. */
   addSource(url: string, place: Place): Promise<string | null>;
-  removeSource(id: string): void;
+  /** Usa anche in `place` una fonte che c'è già nell'altra sezione. */
+  shareSource(id: string, place: Place): void;
+  /** Toglie la fonte solo da `place`: se sta anche nell'altra sezione, lì resta. */
+  removeSource(id: string, place: Place): void;
   openSite(id: string): void;
   getTypes(place: Place): Promise<{ type: string; name: string }[]>;
-  getShelves(place: Place, type: string, searching: boolean): Promise<Shelf[]>;
+  /** Le categorie di un tipo, unite da tutte le fonti della sezione. */
+  getCategories(place: Place, type: string): Promise<string[]>;
+  getShelves(place: Place, type: string, searching: boolean, category?: string): Promise<Shelf[]>;
   /** null se l'add-on non ha risposto. */
-  getTitles(shelf: string, search?: string): Promise<Title[] | null>;
+  getTitles(shelf: string, search?: string, category?: string): Promise<Title[] | null>;
   getResume(): Promise<Resume[]>;
   getDetail(type: string, id: string): Promise<TitleDetail | null>;
   getStreams(type: string, video: string): Promise<Streams>;

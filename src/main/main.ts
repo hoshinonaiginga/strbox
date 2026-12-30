@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import QRCode from 'qrcode';
 import type { Applied, Field, MenuId, NavAction, PhonesInfo, Place, Section, SettingsInfo, SourceInfo, Style, Title, TitleDetail } from '../shared/protocol.ts';
 import { Addons } from './addons.ts';
+import { categoryList } from './categories.ts';
 import { SiteBrowser } from './browser.ts';
 import { Connection } from './connection.ts';
 import { DeviceStore } from './devices.ts';
@@ -100,7 +101,7 @@ async function run(): Promise<void> {
   const addons = new Addons(join(dataDir, 'fonti.json'), () => toTv('sources', sourcesInfo()), process.env.STREAMBOX_CINEMETA);
   const tmdb = new Tmdb(() => settings.tmdb, () => settings.services);
   const sourcesInfo = (): SourceInfo[] => [
-    ...(tmdb.active ? [{ id: 'tmdb', name: 'TMDB', host: 'themoviedb.org', place: 'film' as const, kind: 'tmdb' as const, fixed: false }] : []), ...addons.info(),
+    ...(tmdb.active ? [{ id: 'tmdb', name: 'TMDB', host: 'themoviedb.org', places: ['film' as const], kind: 'tmdb' as const, fixed: false }] : []), ...addons.info(),
   ];
   const progress = new Progress(join(dataDir, 'film.json'));
   const fixtures = new Fixtures(join(dataDir, 'partite.json'), () => settings.teams, () => toTv('sport', fixtures.info()));
@@ -286,8 +287,9 @@ async function run(): Promise<void> {
   });
   ipcMain.handle('get-sources', sourcesInfo);
   ipcMain.handle('add-source', (_e, text: string, place: Place) => addSource(text, place));
-  ipcMain.on('remove-source', (_e, id: string) => {
-    if (id !== 'tmdb') { addons.remove(id); return; }
+  ipcMain.on('share-source', (_e, id: string, place: Place) => addons.share(id, place));
+  ipcMain.on('remove-source', (_e, id: string, place: Place) => {
+    if (id !== 'tmdb') { addons.remove(id, place); return; }
     settings.tmdb = null;
     toTv('sources', sourcesInfo());
   });
@@ -299,10 +301,13 @@ async function run(): Promise<void> {
     if (!italian(place)) return types;
     return [{ type: 'movie', name: 'Film' }, { type: 'series', name: 'Serie' }, ...types.filter((t) => t.type !== 'movie' && t.type !== 'series')];
   });
-  ipcMain.handle('get-shelves', (_e, place: Place, type: string, searching: boolean) => [
-    ...(italian(place) ? tmdb.shelves(type, searching) : []), ...addons.shelves(place, type, searching, !italian(place)),
+  ipcMain.handle('get-categories', (_e, place: Place, type: string) => categoryList([
+    ...(italian(place) ? tmdb.categories(type) : []), ...addons.categories(place, type, !italian(place)),
+  ]));
+  ipcMain.handle('get-shelves', (_e, place: Place, type: string, searching: boolean, category?: string) => [
+    ...(italian(place) ? tmdb.shelves(type, searching, category) : []), ...addons.shelves(place, type, searching, !italian(place), category),
   ]);
-  ipcMain.handle('get-titles', (_e, shelf: string, search?: string) => (shelf.startsWith('tmdb/') ? tmdb : addons).titles(shelf, search).catch(() => null));
+  ipcMain.handle('get-titles', (_e, shelf: string, search?: string, category?: string) => (shelf.startsWith('tmdb/') ? tmdb : addons).titles(shelf, search, category).catch(() => null));
   ipcMain.handle('get-resume', () => progress.list());
   ipcMain.handle('get-detail', async (_e, type: string, id: string): Promise<TitleDetail | null> => {
     const known = tmdb.active && /^(tmdb:|tt)/.test(id) ? await tmdb.detail(type, id).catch(() => null) : null;

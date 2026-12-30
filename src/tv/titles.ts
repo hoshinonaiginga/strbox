@@ -27,6 +27,7 @@ const SEARCH_MS = 450;
 const form = $<HTMLFormElement>('titoli-form');
 const search = $<HTMLInputElement>('titoli-testo');
 const typesBox = $('titoli-tipi');
+const categoriesBox = $('titoli-categorie');
 const shelves = $('scaffali');
 const mover = $('scaffali-file');
 const ring = $('scaffali-anello');
@@ -35,6 +36,8 @@ const note = $('titoli-nota');
 
 let place: Place = 'film';
 let type = '';
+/** Vuota: tutte. */
+let category = '';
 let rows: Row[] = [];
 let active = 0;
 let failed = 0;
@@ -106,7 +109,7 @@ function fetchNear(): void {
 
 async function fetchRow(r: Row, mine: number): Promise<void> {
   r.state = 'caricamento';
-  const titles = await tv.getTitles(r.key!, search.value.trim() || undefined);
+  const titles = await tv.getTitles(r.key!, search.value.trim() || undefined, category || undefined);
   if (mine !== request) return;
   r.state = 'pronta';
   if (titles === null) failed++;
@@ -136,7 +139,8 @@ function describe(): void {
   else if (rows.some((x) => x.state !== 'pronta')) note.textContent = 'Carico…';
   else if (rows.length > 0) note.textContent = '';
   else if (failed > 0) note.textContent = 'Gli add-on non rispondono. Controlla che internet funzioni.';
-  else if (search.value.trim()) note.textContent = 'Nessun titolo con questo nome.';
+  else if (search.value.trim()) note.textContent = category ? `Nessun titolo con questo nome in «${category}».` : 'Nessun titolo con questo nome.';
+  else if (category) note.textContent = `Nessun titolo in «${category}».`;
   else if (type) note.textContent = 'Questi cataloghi sono vuoti.';
   else if (typesBox.childElementCount === 0) {
     note.textContent = place === 'sport' ? 'Per lo sport serve la tua fonte: premi OK su Fonti e incolla l\'indirizzo dal telefono.' : 'Nessun catalogo: premi OK su Fonti.';
@@ -152,10 +156,14 @@ async function load(): Promise<void> {
   const [types, sources, library] = await Promise.all([tv.getTypes(place), tv.getSources(), tv.getLibrary()]);
   if (mine !== request) return;
   if (!types.some((t) => t.type === type)) type = types[0]?.type ?? '';
-  drawTypes(types, sources.filter((s) => s.place === place && s.kind === 'sito'), place === 'sport' && library.lists.some((l) => l.section === 'sport'));
+  drawTypes(types, sources.filter((s) => s.places.includes(place) && s.kind === 'sito'), place === 'sport' && library.lists.some((l) => l.section === 'sport'));
+  const categories = type ? await tv.getCategories(place, type) : [];
+  if (mine !== request) return;
+  if (!categories.includes(category)) category = '';
+  drawCategories(categories);
   const [found, resume] = await Promise.all([
-    type ? tv.getShelves(place, type, text !== '') : [],
-    place === 'film' && !text ? tv.getResume() : [],
+    type ? tv.getShelves(place, type, text !== '', category || undefined) : [],
+    place === 'film' && !text && !category ? tv.getResume() : [],
   ]);
   if (mine !== request) return;
   const started = resume.filter((r) => r.type === type);
@@ -191,17 +199,37 @@ function drawTypes(types: { type: string; name: string }[], sites: SourceInfo[],
   if (currentScreen() !== 'titoli') return;
   const all = [...typesBox.querySelectorAll('button')];
   if (focused) (all.find((b) => b.textContent === focused) ?? all[0] ?? search).focus();
-  else if (arriving) (all.find((b) => b.classList.contains('scelta')) ?? all[0] ?? $('titoli-fonti')).focus();
+  else if (arriving && !categoriesBox.contains(document.activeElement)) (all.find((b) => b.classList.contains('scelta')) ?? all[0] ?? $('titoli-fonti')).focus();
+}
+
+/** Le categorie valgono sia per sfogliare sia per cercare. */
+function drawCategories(names: string[]): void {
+  const focused = categoriesBox.contains(document.activeElement);
+  categoriesBox.replaceChildren(...(names.length > 0 ? ['', ...names] : []).map((name) => {
+    const b = button(name || 'Tutte', () => {
+      if (name === category) return;
+      category = name;
+      arriving = true;
+      void load();
+    });
+    b.classList.toggle('scelta', name === category);
+    return b;
+  }));
+  const chosen = categoriesBox.querySelector<HTMLElement>('.scelta');
+  if (focused && currentScreen() === 'titoli') (chosen ?? typesBox.querySelector<HTMLElement>('.scelta') ?? search).focus();
+  else chosen?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 export function openTitles(next: Place): void {
   if (next !== place) type = '';
+  category = '';
   place = next;
   form.reset();
   $('titoli-titolo').textContent = place === 'film' ? 'Film e serie' : 'Sport';
   rows = [];
   mover.replaceChildren();
   typesBox.replaceChildren();
+  categoriesBox.replaceChildren();
   arriving = true;
   open('titoli');
   tint(null);
@@ -230,7 +258,17 @@ onMove((from, dir) => {
   arriving = false;
   const r = rows[active];
   if (from.dataset.tile === undefined) {
+    const inCategories = categoriesBox.contains(from);
+    if (inCategories && dir === 'up') {
+      (typesBox.querySelector<HTMLElement>('.scelta') ?? search).focus();
+      return true;
+    }
     if (dir !== 'down') return false;
+    const chosen = categoriesBox.querySelector<HTMLElement>('.scelta');
+    if (!inCategories && chosen) {
+      chosen.focus();
+      return true;
+    }
     if (r && r.titles.length > 0) focusTile(active, r.index);
     return true;
   }
@@ -240,7 +278,7 @@ onMove((from, dir) => {
   else if (dir === 'down') {
     if (rows[active + 1]?.titles.length) focusTile(active + 1, rows[active + 1]!.index);
   } else if (active > 0) focusTile(active - 1, rows[active - 1]!.index);
-  else (typesBox.querySelector<HTMLElement>('.scelta') ?? search).focus();
+  else (categoriesBox.querySelector<HTMLElement>('.scelta') ?? typesBox.querySelector<HTMLElement>('.scelta') ?? search).focus();
   return true;
 });
 
@@ -266,7 +304,7 @@ window.addEventListener('resize', () => { if (currentScreen() === 'titoli') sett
 
 // Tornando da un film la fila "Continua a guardare" può essere cambiata.
 onShow((screen) => {
-  if (screen !== 'titoli' || arriving || place !== 'film' || search.value) return;
+  if (screen !== 'titoli' || arriving || place !== 'film' || search.value || category) return;
   void tv.getResume().then((resume) => {
     if (currentScreen() !== 'titoli') return;
     const started = resume.filter((r) => r.type === type);

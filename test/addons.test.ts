@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { Addons, parseDetail, parseManifest, parseStreams } from '../src/main/addons.ts';
+import { categoryList } from '../src/main/categories.ts';
 import { Progress } from '../src/main/progress.ts';
 
 const file = (name: string) => join(mkdtempSync(join(tmpdir(), 'streambox-')), name);
@@ -71,9 +72,54 @@ test('aggiunta: con o senza manifest.json, doppioni, indirizzi che non sono add-
   assert.deepEqual(addons.target(streams[0]!.key), { kind: 'link', url: 'https://x/a.mp4', headers: {}, subtitles: [] });
   assert.equal(addons.target('inventata'), null);
 
-  for (const s of addons.info()) addons.remove(s.id);
+  for (const s of addons.info()) addons.remove(s.id, 'film');
   assert.deepEqual(addons.info().map((s) => s.name), ['Cine']);
   assert.equal(JSON.parse(readFileSync(saved, 'utf8')).length, 1);
+});
+
+test('fonte in tutte e due le sezioni: si divide per tipo, si toglie da una sola, e i file della 1.2 restano validi', async () => {
+  const manifest = { name: 'Mista', types: ['movie', 'tv'], resources: ['catalog'], catalogs: [{ type: 'movie', id: 'a' }, { type: 'tv', id: 'b' }] };
+  answers = { '/cine/manifest.json': { ...manifest, name: 'Cine', catalogs: [] }, '/m/manifest.json': manifest };
+  const saved = file('fonti.json');
+  writeFileSync(saved, JSON.stringify([{ id: 'm', place: 'film', kind: 'add-on', url: `${at}/m/manifest.json`, name: 'Mista' }]));
+  const addons = new Addons(saved, () => {}, `${at}/cine/manifest.json`);
+  await addons.refresh();
+  const types = (place: 'film' | 'sport') => addons.types(place).map((t) => t.type);
+  assert.deepEqual([types('film'), types('sport')], [['movie', 'tv'], []]);
+  assert.equal(await addons.add(`${at}/m/manifest.json`, 'sport'), true);
+  await assert.rejects(addons.add(`${at}/m/manifest.json`, 'sport'), /c'è già/);
+  assert.deepEqual([types('film'), types('sport')], [['movie'], ['tv']]);
+  assert.deepEqual(new Addons(saved).info().find((s) => s.id === 'm')!.places, ['film', 'sport']);
+  addons.remove('m', 'film');
+  assert.deepEqual([types('film'), types('sport')], [[], ['movie', 'tv']]);
+  addons.share('m', 'film');
+  addons.remove('m', 'film');
+  addons.remove('m', 'sport');
+  assert.deepEqual(addons.info().map((s) => s.name), ['Cine']);
+});
+
+test('categorie: nomi in italiano, sfogliate e cercate; senza generi nella risposta si guarda la scheda', async () => {
+  const film = (id: string, name: string, genres?: string[]) => ({ id, name, genres });
+  answers = {
+    '/cine/manifest.json': { name: 'Cine', types: ['movie'], resources: ['catalog', 'meta'], catalogs: [
+      { type: 'movie', id: 'top', extra: [{ name: 'search' }, { name: 'genre', options: ['Comedy', 'Action'] }] },
+      { type: 'movie', id: 'anno', extra: [{ name: 'genre', isRequired: true, options: ['2026', 'Comedy'] }] },
+    ] },
+    '/cine/catalog/movie/top/genre=Comedy.json': { metas: [film('1', 'Città che ride'), film('2', 'Altro')] },
+    '/cine/catalog/movie/top/search=citta.json': { metas: [film('1', 'Città che ride'), film('3', 'Città buia', ['Action']), film('4', 'La citta'), film('5', 'Citta ignota')] },
+    '/cine/catalog/movie/anno/genre=Comedy.json': { metas: [film('6', 'Una città')] },
+    '/cine/meta/movie/1.json': { meta: film('1', 'x', ['Comedy']) }, '/cine/meta/movie/4.json': { meta: film('4', 'x', ['Comedy', 'Drama']) },
+  };
+  const addons = new Addons(file('fonti.json'), () => {}, `${at}/cine/manifest.json`);
+  await addons.refresh();
+  assert.deepEqual(categoryList(addons.categories('film', 'movie')), ['Azione', 'Commedia']);
+  const keys = (searching: boolean, category?: string) => addons.shelves('film', 'movie', searching, true, category).map((s) => s.key);
+  assert.deepEqual([keys(false), keys(true)], [['cinemeta/0'], ['cinemeta/0']]);
+  assert.deepEqual([keys(false, 'Azione'), keys(true, 'Commedia')], [['cinemeta/0'], ['cinemeta/0', 'cinemeta/1']]);
+  const ids = async (key: string, search?: string) => (await addons.titles(key, search, 'Commedia')).map((t) => t.id);
+  assert.deepEqual(await ids('cinemeta/0'), ['1', '2']);
+  assert.deepEqual(await ids('cinemeta/0', 'citta'), ['1', '4']);
+  assert.deepEqual(await ids('cinemeta/1', 'citta'), ['6']);
 });
 
 test('ripresa: né i primi istanti né i titoli di coda; di una serie vale l\'ultimo episodio', () => {
