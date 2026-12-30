@@ -13,6 +13,10 @@ export const KEYS = [
 ] as const;
 export type Key = (typeof KEYS)[number];
 
+/** Comandi del browser, come i tasti di una tastiera: Ricarica è F5, Schermo intero è F. */
+export const BROWSER_ACTIONS = ['reload', 'fullscreen', 'back', 'forward', 'zoomIn', 'zoomOut', 'pageUp', 'pageDown', 'close'] as const;
+export type BrowserAction = (typeof BROWSER_ACTIONS)[number];
+
 /** Azioni che la schermata TV sa eseguire. */
 export type NavAction = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'home';
 
@@ -51,7 +55,8 @@ export type PhoneMessage =
   | { t: 'pad'; held: number }
   | { t: 'rename'; name: string }
   /** Un indirizzo web da aprire sulla TV, per esempio un video condiviso dall'app di YouTube. */
-  | { t: 'open'; url: string };
+  | { t: 'open'; url: string }
+  | { t: 'browser'; action: BrowserAction };
 
 export type MouseButton = 'left' | 'right';
 
@@ -66,9 +71,10 @@ export type ServerMessage =
   | { t: 'pong' }
   /**
    * `ack` è l'ultima modifica di questo telefono già applicata sulla TV; `watching` ciò che è in onda;
-   * `page` il nome del sito aperto in cui quello che si scrive è una ricerca (YouTube); `game` il gioco aperto.
+   * `page` il nome del sito aperto in cui quello che si scrive è una ricerca (YouTube); `game` il gioco aperto;
+   * `browser` vero se davanti c'è il nostro Firefox e ne accetta i comandi.
    */
-  | { t: 'state'; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; game: Playing | null; ack: number; canControlPc: boolean }
+  | { t: 'state'; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; browser: boolean; game: Playing | null; ack: number; canControlPc: boolean }
   | { t: 'typed'; id: number; result: TypeResult }
   | { t: 'input-failed' };
 
@@ -113,6 +119,19 @@ export interface ChannelInfo {
   group: string;
   logo: string | null;
 }
+
+/** Un programma del palinsesto. Orari in millisecondi, come Date.now(). */
+export interface Programme {
+  start: number;
+  end: number;
+  title: string;
+  /** Episodio o genere; può essere vuoto. */
+  note: string;
+  description: string;
+}
+
+/** Per ogni canale di cui si conosce il palinsesto, i programmi da quello in onda in poi, in ordine. */
+export type Guide = Record<string, Programme[]>;
 
 export interface ListInfo {
   id: string;
@@ -361,6 +380,9 @@ export interface TvApi {
   playerKey(action: NavAction | 'playPause'): void;
   /** Apre i risultati, o direttamente il video se il testo è il suo collegamento. */
   searchYouTube(text: string): void;
+  getGuide(): Promise<Guide>;
+  /** Palinsesto scaricato, o lista dei canali cambiata. */
+  onGuide(cb: (guide: Guide) => void): void;
   getSettings(): Promise<SettingsInfo>;
   setStyle(style: Style): void;
   setHidden(hidden: MenuId[]): void;

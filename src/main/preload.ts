@@ -37,6 +37,8 @@ const api: TvApi = {
   getPosition: (video) => ipcRenderer.invoke('get-position', video),
   playStream: (key, title, video, name, fromStart, next) => ipcRenderer.send('play-stream', key, title, video, name, fromStart, next),
   searchYouTube: (text) => ipcRenderer.send('search-youtube', text),
+  getGuide: () => ipcRenderer.invoke('get-guide'),
+  onGuide: on('guide'),
   getSettings: () => ipcRenderer.invoke('get-settings'),
   setStyle: (style) => ipcRenderer.send('set-style', style),
   setHidden: (hidden) => ipcRenderer.send('set-hidden', hidden),
