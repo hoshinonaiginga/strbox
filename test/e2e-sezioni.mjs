@@ -63,7 +63,7 @@ function pages(name, res, at) {
     case 'manifest.json': return json(res, {
       id: 'c', name: 'Catalogo', types: ['movie', 'series'], idPrefixes: ['tt'], resources: ['catalog', 'meta'],
       catalogs: [
-        { type: 'movie', id: 'top', name: 'Top', extra: [{ name: 'search' }, { name: 'genre' }] },
+        { type: 'movie', id: 'top', name: 'Top', extra: [{ name: 'search' }, { name: 'genre', options: ['Comedy', 'Action'] }] },
         { type: 'movie', id: 'vuoto', name: 'Vuoto' },
         { type: 'movie', id: 'anno', name: 'Anno', extra: [{ name: 'genre', isRequired: true }] },
         { type: 'movie', id: 'altri', name: 'Altri' },
@@ -74,6 +74,8 @@ function pages(name, res, at) {
     case 'catalog/movie/altri.json': return json(res, { metas: metas('movie', 3) });
     case 'catalog/movie/vuoto.json': return json(res, { metas: [] });
     case 'catalog/movie/top/search=citt%C3%A0%201.json': return json(res, { metas: [{ id: 'tt77', type: 'movie', name: 'Città 1' }] });
+    case 'catalog/movie/top/genre=Comedy.json': return json(res, { metas: metas('movie', 4) });
+    case 'catalog/movie/top/search=film%202.json': return json(res, { metas: [{ id: 'tt88', type: 'movie', name: 'Film 2 d\'azione', genres: ['Action'] }] });
     case 'catalog/series/top.json': return json(res, { metas: metas('series', 2) });
     case 'meta/movie/ttmovie1.json': return json(res, { meta: { ...metas('movie', 1)[0], description: 'La trama.', runtime: '90 min', genres: ['Commedia'], background: `${at}/sfondo.svg` } });
     case 'sfondo.svg': res.writeHead(200, { 'Content-Type': 'image/svg+xml' }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9" width="1280" height="720"><rect width="16" height="9" fill="#357"/><circle cx="11" cy="4" r="3" fill="#fc8"/></svg>');
@@ -173,6 +175,30 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await focusIs('riquadro Città 1');
     });
 
+    await step('film: categorie con le frecce, e ricerca dentro la categoria', async () => {
+      await goTo('apri-film');
+      await focusIs('riquadro Film 1');
+      await key('up');
+      await focusIs('Tutte');
+      assert.deepEqual(await tv.locator('#titoli-categorie button').allInnerTexts(), ['Tutte', 'Azione', 'Commedia']);
+      for (const k of ['right', 'right']) await key(k);
+      await focusIs('Commedia');
+      await key('ok');
+      await focusIs('riquadro Film 1');
+      await wait(async () => (await tv.locator('.locandina').count()) === 4, 'solo la categoria');
+      await shot(tv, 'tv-categorie');
+      await key('up');
+      await focusIs('Commedia');
+      await key('up');
+      await focusIs('Film');
+      await focusOn('#titoli-testo');
+      await phone.getByText('Scrivi sulla TV: Cerca un titolo').waitFor();
+      await phone.locator('#box').fill('film 2');
+      await wait(async () => (await tv.locator('.locandina').count()) === 1 || await tv.locator('.locandina').count(), 'il film d\'azione resta fuori');
+      await phone.locator('#box').press('Enter');
+      await focusIs('riquadro Film 2');
+    });
+
     await step('senza add-on che diano i link lo si dice; aggiunto dal telefono, il suo indirizzo non arriva alla TV', async () => {
       await goTo('apri-film');
       await focusIs('riquadro Film 1');
@@ -196,6 +222,26 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       assert.doesNotMatch(await tv.evaluate(async () => JSON.stringify([await window.streambox.getSources(), document.body.innerHTML])), /chiave-segreta/);
       await shot(tv, 'tv-fonti');
       await key('back');
+    });
+
+    await step('la stessa fonte anche in Sport, senza incollarla di nuovo; tolta da lì resta nei film', async () => {
+      const share = (label) => tv.evaluate((l) => [...document.querySelectorAll('#fonti-elenco button')].find((b) => b.textContent === l).focus(), label);
+      await goTo('apri-sport');
+      await tv.locator('#partite').waitFor();
+      await tv.evaluate(() => [...document.querySelectorAll('#partite-altro button')].find((b) => b.textContent === 'La tua fonte').focus());
+      await key('ok');
+      await focusIs('Fonti');
+      await key('ok');
+      await tv.locator('#fonti-elenco').getByText('ora solo in Film e serie').waitFor();
+      await share('Usa anche qui');
+      await key('ok');
+      await tv.locator('#fonti-elenco').getByText('anche in Film e serie').waitFor();
+      await focusIs('Rimuovi');
+      await shot(tv, 'tv-fonti-sport');
+      await key('ok');
+      await focusIs('Usa anche qui');
+      await goTo('apri-film');
+      await focusIs('riquadro Film 1');
     });
 
     await step('film: torrent esclusi e contati, si guarda, si va avanti e si riparte da lì', async () => {

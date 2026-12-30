@@ -51,6 +51,20 @@ Per toglierla del tutto:
 Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name Streambox
 ```
 
+Il 30/12/2026 alle 17:30 la voce non c'era più, senza che si sappia il motivo. Rimessa lo stesso giorno, identica.
+
+## Applicate il 30/12/2026
+
+### EasyProxy si apre da solo
+
+All'ingresso in Windows con l'utente `tvgen` parte anche EasyProxy, ridotto a icona, da una voce «EasyProxy» nello stesso avvio automatico, senza permessi di amministratore. Si avvia da `C:\Users\tvgen\Downloads\EasyProxy-windows-amd64`: se la cartella si sposta o si cancella, la voce va rifatta.
+
+Per sospenderla da Windows: Impostazioni → App → Avvio. Per toglierla del tutto:
+
+```powershell
+Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name EasyProxy
+```
+
 ## Da fare: entrare in Windows senza password
 
 Deciso da Riccardo il 29/12/2026, non ancora fatto. Chiunque accenda il SOYO entrerà nel suo account Microsoft. Windows conserva la password in un'area protetta del PC, che un amministratore può leggere.

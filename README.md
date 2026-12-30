@@ -2,7 +2,7 @@
 
 App a schermo intero per il mini PC della TV, comandata dal telefono. Requisiti, regole e tappe sono in [CLAUDE.md](CLAUDE.md).
 
-**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. La 1.2, con i Giochi, è sul SOYO dallo stesso giorno: lì nove console su dieci fanno partire un gioco libero a velocità piena, i tasti arrivano e la chiusura è pulita. La PlayStation 2 aspetta il BIOS di Riccardo e non è mai stata provata; con il telefono in mano vanno fatte le prove da 23 a 27. La 1.3, con lo stile Carosello su TV e telefono, è installata lì dallo stesso giorno: si avvia e dà al telefono la pagina nuova, ma il resto è provato solo sul PC di sviluppo e vanno fatte le prove da 28 a 31. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
+**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. La 1.2, con i Giochi, è sul SOYO dallo stesso giorno: lì nove console su dieci fanno partire un gioco libero a velocità piena, i tasti arrivano e la chiusura è pulita. La PlayStation 2 aspetta il BIOS di Riccardo e non è mai stata provata; con il telefono in mano vanno fatte le prove da 23 a 27. La 1.3, con lo stile Carosello su TV e telefono, è installata lì dallo stesso giorno: si avvia e dà al telefono la pagina nuova, ma il resto è provato solo sul PC di sviluppo e vanno fatte le prove da 28 a 31. La 1.3.1 aggiunge le categorie e le fonti in comune tra Sport e Film e serie: è installata lì dallo stesso giorno, si avvia, ha convertito le fonti salvate e dà al telefono la pagina nuova; il resto è provato solo sul PC di sviluppo e vanno fatte le prove 32 e 33. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
 
 ## Avvio sul SOYO
 
@@ -34,6 +34,7 @@ Alcuni canali si aprono solo se il programma si presenta in un certo modo. Le li
 Senza chiave TMDB il catalogo è Cinemeta, in inglese. Con la chiave, gratuita per uso personale (themoviedb.org → Impostazioni → API), catalogo e trame sono in italiano e ogni scheda dice su quali servizi si vede il titolo in Italia. La chiave si incolla dal telefono in Film e serie → Fonti e resta in `impostazioni.json`, nella cartella dati.
 
 - I link diretti li danno gli add-on di Stremio, aggiunti dalla stessa casella. L'indirizzo può contenere chiavi personali, quindi resta in `fonti.json` e non compare sulla TV né nel registro. I torrent vengono scartati, e la TV dice quanti erano.
+- Sotto Film e Serie ci sono le categorie (Azione, Commedia…), con nomi uguali per tutte le fonti: valgono sia per sfogliare sia per cercare. Le dichiarano TMDB e gli add-on; se una fonte non ne ha, la riga non compare.
 - Finito un episodio parte quello dopo, con lo stesso tipo di link, dopo 8 secondi. Dopo quattro di fila serve un OK.
 - I film lasciati a metà sono in Continua a guardare e, i tre più recenti, sulla Home.
 
@@ -57,6 +58,8 @@ Netflix, Prime Video, RaiPlay e Apple TV si aprono già sul titolo cercato; gli 
 Le partite dei prossimi 14 giorni arrivano da TheSportsDB, con la sua chiave pubblica: Serie A, B e C, Coppa Italia, Champions ed Europa League, Formula 1, MotoGP, basket. Si aggiornano ogni sei ore e restano su disco. Con la stella si seguono le squadre, che vanno in un gruppo in cima.
 
 «Dove si vede» è una tabella scritta a mano in `src/main/fixtures.ts` per la stagione 2026-27: va ricontrollata ogni estate. La tua fonte (lista m3u, add-on o sito) si aggiunge da Sport → La tua fonte.
+
+Una fonte può stare sia in Sport sia in Film e serie: nella schermata Fonti dell'altra sezione compare con «Usa anche qui». Allora si divide per tipo, film e serie da una parte e il resto dall'altra; se per una sezione non c'è nulla di adatto, lì si vede tutto. Rimuovi la toglie solo dalla sezione in cui si è. Le liste m3u restano solo in Sport.
 
 ## Giochi
 
@@ -131,6 +134,8 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 29 | Home: gira tra sezioni, canali e locandine | La cornice gialla si vede sempre, da qualunque punto del divano |
 | 30 | Apri un film da Film e serie | L'immagine del film riempie lo schermo e il testo si legge |
 | 31 | Telefono, scheda Tasti: usa la croce senza guardarla | Le quattro frecce e OK si prendono al primo colpo |
+| 32 | Film e serie: su dalle locandine, scegli una categoria, poi cerca un titolo | Solo titoli di quella categoria |
+| 33 | Sport → La tua fonte → Fonti: su una fonte dei film premi «Usa anche qui» | Compare in tutte e due le sezioni; Rimuovi la toglie solo da lì |
 
 ## Sviluppo
 

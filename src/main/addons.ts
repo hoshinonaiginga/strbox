@@ -2,6 +2,7 @@
 // Gli indirizzi degli add-on possono contenere chiavi personali: non vanno mai scritti nel registro né mandati alla TV.
 import { createHash, randomUUID } from 'node:crypto';
 import type { Place, Shelf, SourceInfo, StreamInfo, Streams, Title, TitleDetail } from '../shared/protocol.ts';
+import { categoryName } from './categories.ts';
 import { isObject, readJson, writeJson } from './settings.ts';
 import { cleanSource, download, SourceError } from './source.ts';
 
@@ -10,6 +11,8 @@ const TIMEOUT_MS = 15_000;
 const MAX_BYTES = 20 * 1024 * 1024;
 const CACHE_MS = 10 * 60_000;
 const MAX_TITLES = 100;
+/** Titoli trovati senza categoria di cui si va a leggere la scheda per saperla. */
+const MAX_LOOKUPS = 30;
 
 type Json = Record<string, unknown>;
 
@@ -20,6 +23,8 @@ interface Catalog {
   /** Parametri accettati e, tra questi, quelli obbligatori. */
   extra: string[];
   required: string[];
+  /** Valori ammessi per `genre`. Manca nei manifesti salvati fino alla 1.3.0. */
+  genres?: string[];
 }
 
 interface Resource {
@@ -37,7 +42,8 @@ interface Manifest {
 
 interface Saved {
   id: string;
-  place: Place;
+  /** Sempre almeno una sezione. */
+  places: Place[];
   kind: 'add-on' | 'sito';
   url: string;
   name: string;
@@ -57,6 +63,20 @@ const strings = (v: unknown) => list(v).filter((x) => typeof x === 'string');
 const web = (v: unknown) => (typeof v === 'string' && /^https?:\/\//i.test(v) && URL.canParse(v) ? v : null);
 
 const TYPE_NAMES: Record<string, string> = { movie: 'Film', series: 'Serie', tv: 'TV', channel: 'Canali', events: 'Eventi', anime: 'Anime' };
+/** Una fonte usata in tutte e due le sezioni si divide: film e serie da una parte, il resto dall'altra. */
+const FILM_TYPES = ['movie', 'series', 'anime'];
+const belongs = (type: string, place: Place) => FILM_TYPES.includes(type.toLowerCase()) === (place === 'film');
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Vero se il nome contiene tutte le parole cercate. */
+const named = (name: string, search: string) => plain(search).split(/\s+/).every((word) => plain(name).includes(word));
+
+/** Nei file salvati fino alla 1.3.0 ogni fonte sta in una sola sezione, `place`. */
+function parseSaved(s: Saved & { place?: Place }): Saved {
+  const { place, ...rest } = s;
+  return { ...rest, places: Array.isArray(s.places) && s.places.length > 0 ? s.places : [place ?? 'film'] };
+}
+
 const typeName = (type: string) => TYPE_NAMES[type.toLowerCase()] ?? type.charAt(0).toUpperCase() + type.slice(1);
 
 export function parseManifest(data: unknown): Manifest | null {
@@ -84,10 +104,17 @@ export function parseManifest(data: unknown): Manifest | null {
         name: text(c.name, 60),
         extra: [...extra.map((e) => text(e.name)), ...strings(c.extraSupported)],
         required: [...extra.filter((e) => e.isRequired === true).map((e) => text(e.name)), ...strings(c.extraRequired)],
+        genres: [...new Set([...extra.filter((e) => e.name === 'genre').flatMap((e) => strings(e.options)), ...strings(c.genres)])],
       }];
     }),
   };
 }
+
+const genresOf = (m: Json) => strings(m.genres ?? m.genre);
+const searchable = (c: Catalog) => c.extra.includes('search') && c.required.every((r) => r === 'search');
+const browsable = (c: Catalog) => c.required.every((r) => r === 'genre');
+/** Come il catalogo chiama una nostra categoria, se la sa sfogliare. */
+const genreOf = (c: Catalog, category: string) => (browsable(c) ? c.genres?.find((g) => categoryName(g) === category) : undefined);
 
 function parseTitle(m: Json, type: string): Title | null {
   const id = text(m.id, 500);
@@ -106,7 +133,7 @@ export function parseDetail(data: unknown, type: string): Omit<TitleDetail, 'lin
   const meta = isObject(data) && isObject(data.meta) ? data.meta : null;
   const title = meta && parseTitle(meta, type);
   if (!meta || !title) return null;
-  const genres = strings(meta.genres ?? meta.genre).slice(0, 3).join(', ');
+  const genres = genresOf(meta).slice(0, 3).join(', ');
   const now = Date.now();
   // Gli episodi annunciati ma non ancora usciti non hanno nulla da far vedere.
   const videos = objects(meta.videos).filter((v) => text(v.id, 500) && !(Date.parse(text(v.released)) > now));
@@ -185,17 +212,17 @@ export class Addons {
     this.#file = file;
     this.#onChange = onChange;
     this.#cinemeta = cinemeta;
-    this.#saved = readJson(file, [], Array.isArray);
+    this.#saved = readJson<Saved[]>(file, [], Array.isArray).map(parseSaved);
   }
 
   info(): SourceInfo[] {
-    return this.#saved.map(({ id, name, place, kind, url }) => ({ id, name, place, kind, host: new URL(url).hostname, fixed: url === this.#cinemeta }));
+    return this.#saved.map(({ id, name, places, kind, url }) => ({ id, name, places, kind, host: new URL(url).hostname, fixed: url === this.#cinemeta }));
   }
 
   /** All'avvio: Cinemeta sempre presente, manifesti aggiornati. Se non rispondono valgono quelli salvati. */
   async refresh(): Promise<void> {
     if (!this.#saved.some((s) => s.url === this.#cinemeta)) {
-      this.#saved = [{ id: 'cinemeta', place: 'film', kind: 'add-on', url: this.#cinemeta, name: 'Cinemeta' }, ...this.#saved];
+      this.#saved = [{ id: 'cinemeta', places: ['film'], kind: 'add-on', url: this.#cinemeta, name: 'Cinemeta' }, ...this.#saved];
     }
     await Promise.all(this.#saved.map(async (s) => {
       if (s.kind !== 'add-on') return;
@@ -205,12 +232,17 @@ export class Addons {
     this.#save();
   }
 
-  /** Vero se era un add-on ed è stato aggiunto; falso se quell'indirizzo è un'altra cosa. */
+  /** Vero se era un add-on ed è stato aggiunto, o se la fonte c'era già nell'altra sezione; falso se quell'indirizzo è un'altra cosa. */
   async add(input: string, place: Place): Promise<boolean> {
     const base = cleanSource(input.trim().replace(/^stremio:\/\//i, 'https://'));
     if (!URL.canParse(base)) throw new SourceError('Questo indirizzo non è valido.');
     const url = /\/manifest\.json$/i.test(new URL(base).pathname) ? base : `${base.replace(/\/(configure)?\/?$/, '')}/manifest.json`;
-    if (this.#saved.some((s) => s.url === url)) throw new SourceError('Questo add-on c\'è già.');
+    const known = this.#saved.find((s) => s.url === url || s.url === base);
+    if (known) {
+      if (known.places.includes(place) || known.url === this.#cinemeta) throw new SourceError(known.kind === 'sito' ? 'Questo sito c\'è già.' : 'Questo add-on c\'è già.');
+      this.share(known.id, place);
+      return true;
+    }
     let manifest: Manifest | null;
     try {
       manifest = parseManifest(await this.#json(url));
@@ -222,19 +254,26 @@ export class Addons {
       if (url === base) throw new SourceError('Questo indirizzo non è di un add-on di Stremio.');
       return false;
     }
-    this.#saved = [...this.#saved, { id: randomUUID().slice(0, 8), place, kind: 'add-on', url, name: manifest.name, manifest }];
+    this.#saved = [...this.#saved, { id: randomUUID().slice(0, 8), places: [place], kind: 'add-on', url, name: manifest.name, manifest }];
     this.#save();
     return true;
   }
 
   addSite(url: string, name: string, place: Place): void {
     if (this.#saved.some((s) => s.url === url)) throw new SourceError('Questo sito c\'è già.');
-    this.#saved = [...this.#saved, { id: randomUUID().slice(0, 8), place, kind: 'sito', url, name: name.slice(0, 60) || new URL(url).hostname }];
+    this.#saved = [...this.#saved, { id: randomUUID().slice(0, 8), places: [place], kind: 'sito', url, name: name.slice(0, 60) || new URL(url).hostname }];
     this.#save();
   }
 
-  remove(id: string): void {
-    this.#saved = this.#saved.filter((s) => s.id !== id || s.url === this.#cinemeta);
+  /** Usa la fonte anche in un'altra sezione. */
+  share(id: string, place: Place): void {
+    this.#saved = this.#saved.map((s) => (s.id === id && s.url !== this.#cinemeta && !s.places.includes(place) ? { ...s, places: [...s.places, place] } : s));
+    this.#save();
+  }
+
+  /** Tolta dall'ultima sezione in cui stava, la fonte sparisce. */
+  remove(id: string, place: Place): void {
+    this.#saved = this.#saved.map((s) => (s.id === id && s.url !== this.#cinemeta ? { ...s, places: s.places.filter((p) => p !== place) } : s)).filter((s) => s.places.length > 0);
     this.#save();
   }
 
@@ -244,11 +283,26 @@ export class Addons {
 
   // --- Cataloghi ---
 
-  #catalogs(place: Place, searching = false): { key: string; addon: Saved; catalog: Catalog }[] {
-    return this.#saved.filter((s) => s.place === place).flatMap((addon) => (addon.manifest?.catalogs ?? []).flatMap((catalog, i) => {
-      const usable = searching ? catalog.extra.includes('search') : catalog.required.length === 0;
-      return usable && catalog.required.every((r) => r === 'search') ? [{ key: `${addon.id}/${i}`, addon, catalog }] : [];
-    }));
+  /** I cataloghi di una sezione, con quello che ci si può fare o no. */
+  #all(place: Place): { key: string; addon: Saved; catalog: Catalog }[] {
+    return this.#saved.filter((s) => s.places.includes(place)).flatMap((addon) => {
+      const catalogs = (addon.manifest?.catalogs ?? []).map((catalog, i) => ({ key: `${addon.id}/${i}`, addon, catalog }));
+      if (addon.places.length < 2) return catalogs;
+      const own = catalogs.filter((c) => belongs(c.catalog.type, place));
+      // Se per questa sezione non c'è nulla di adatto, meglio mostrare tutto che niente.
+      return own.length > 0 ? own : catalogs;
+    });
+  }
+
+  /** Con una categoria si può cercare anche in un catalogo che sa solo sfogliarla: si scelgono i nomi giusti qui. */
+  #catalogs(place: Place, searching = false, category?: string): { key: string; addon: Saved; catalog: Catalog }[] {
+    return this.#all(place).filter(({ catalog }) => (searching && searchable(catalog))
+      || (category ? genreOf(catalog, category) !== undefined : !searching && catalog.required.length === 0));
+  }
+
+  /** Nomi delle categorie, così come li danno gli add-on. */
+  categories(place: Place, type: string, english = true): string[] {
+    return this.#all(place).filter((c) => c.catalog.type === type && (english || c.addon.url !== this.#cinemeta) && browsable(c.catalog)).flatMap((c) => c.catalog.genres ?? []);
   }
 
   types(place: Place): { type: string; name: string }[] {
@@ -257,8 +311,8 @@ export class Addons {
   }
 
   /** Con TMDB attivo il catalogo in inglese non serve più. */
-  shelves(place: Place, type: string, searching: boolean, english = true): Shelf[] {
-    const found = this.#catalogs(place, searching).filter((c) => c.catalog.type === type && (english || c.addon.url !== this.#cinemeta));
+  shelves(place: Place, type: string, searching: boolean, english = true, category?: string): Shelf[] {
+    const found = this.#catalogs(place, searching, category).filter((c) => c.catalog.type === type && (english || c.addon.url !== this.#cinemeta));
     const several = new Set(found.map((c) => c.addon.id)).size > 1;
     return found.map(({ key, addon, catalog }) => {
       const known = addon.url === this.#cinemeta ? CINEMETA_SHELVES[catalog.id] : undefined;
@@ -267,20 +321,50 @@ export class Addons {
     });
   }
 
-  async titles(key: string, search?: string): Promise<Title[]> {
+  async titles(key: string, search?: string, category?: string): Promise<Title[]> {
     const [addonId, index] = key.split('/');
     const addon = this.#saved.find((s) => s.id === addonId);
     const catalog = addon?.manifest?.catalogs[Number(index)];
     if (!addon || !catalog) return [];
-    const extra = search ? `search=${encodeURIComponent(search)}` : '';
-    const data = await this.#ask(addon, ['catalog', catalog.type, catalog.id], extra);
+    const ask = async (extra = '') => {
+      const data = await this.#ask(addon, ['catalog', catalog.type, catalog.id], extra);
+      return objects(isObject(data) ? data.metas : null);
+    };
+    const genre = category && genreOf(catalog, category);
+    const searches = search !== undefined && searchable(catalog);
+    let found: Json[];
+    if (category) {
+      // Pochi add-on accettano insieme parole e categoria: si chiedono a parte e si incrociano qui.
+      const answers = await Promise.allSettled([
+        searches ? ask(`search=${encodeURIComponent(search)}`).then((metas) => this.#inCategory(addon, catalog.type, metas, category)) : [],
+        genre ? ask(`genre=${encodeURIComponent(genre)}`).then((metas) => metas.filter((m) => !search || named(text(m.name), search))) : [],
+      ]);
+      const failed = answers.find((a) => a.status === 'rejected');
+      found = answers.flatMap((a) => (a.status === 'fulfilled' ? a.value : []));
+      if (failed && found.length === 0) throw failed.reason;
+    } else found = await ask(searches ? `search=${encodeURIComponent(search)}` : '');
     const seen = new Set<string>();
-    return objects(isObject(data) ? data.metas : null).flatMap((m) => {
+    return found.flatMap((m) => {
       const title = parseTitle(m, catalog.type);
       if (!title || seen.has(title.id)) return [];
       seen.add(title.id);
       return [title];
     }).slice(0, MAX_TITLES);
+  }
+
+  /** Tiene solo i titoli della categoria. Se la risposta non la dice, si guarda nella scheda. */
+  async #inCategory(addon: Saved, type: string, metas: Json[], category: string): Promise<Json[]> {
+    let lookups = 0;
+    const keep = await Promise.all(metas.map(async (m) => {
+      let genres = genresOf(m);
+      const id = text(m.id, 500);
+      if (genres.length === 0 && this.#able('meta', type, id).includes(addon) && lookups++ < MAX_LOOKUPS) {
+        const data = await this.#ask(addon, ['meta', type, id]).catch(() => null);
+        if (isObject(data) && isObject(data.meta)) genres = genresOf(data.meta);
+      }
+      return genres.some((g) => categoryName(g) === category);
+    }));
+    return metas.filter((_, i) => keep[i]);
   }
 
   // --- Schede e link ---
@@ -343,7 +427,7 @@ export class Addons {
       }
     });
     if (cache) {
-      if (this.#cache.size > 200) this.#cache.clear();
+      if (this.#cache.size > 400) this.#cache.clear();
       this.#cache.set(url, { at: Date.now(), data });
       data.catch(() => this.#cache.delete(url));
     }
