@@ -3,6 +3,7 @@ import './field.ts';
 import { openSection, renderLibrary } from './channels.ts';
 import { openGames } from './games.ts';
 import { renderHome } from './home.ts';
+import { openListings, renderListings } from './listings.ts';
 import { renderPhones } from './phones.ts';
 import './power.ts';
 import { loadSettings } from './settings.ts';
@@ -26,11 +27,13 @@ tv.onNetwork(renderNetwork);
 void tv.getNetwork().then(renderNetwork);
 
 tv.onLibrary((library) => {
+  renderListings(library);
   renderLibrary(library);
   renderHome(library);
 });
 
 $('apri-tv').addEventListener('click', () => openSection('tv'));
+$('apri-guida').addEventListener('click', openListings);
 $('apri-film').addEventListener('click', () => openTitles('film'));
 $('apri-sport').addEventListener('click', openSport);
 $('apri-youtube').addEventListener('click', openYouTube);
@@ -42,6 +45,7 @@ $('apri-impostazioni').addEventListener('click', () => open('impostazioni'));
 
 void Promise.all([tv.getPhones(), tv.getLibrary(), loadSettings()]).then(([phones, library]) => {
   renderPhones(phones);
+  renderListings(library);
   renderLibrary(library);
   renderHome(library);
   show(phones.devices.length === 0 || phones.serverError ? 'telefoni' : 'home');

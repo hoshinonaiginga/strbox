@@ -42,10 +42,15 @@
         <h1 id="canali-titolo">TV</h1>
         <label for="cerca" class="nascosta">Cerca un canale</label>
         <input id="cerca" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Cerca un canale">
+        <button type="button" id="apri-guida" hidden>Guida</button>
         <button type="button" id="scegli-preferiti">Scegli preferiti</button>
         <button type="button" id="apri-liste">Liste</button>
       </form>
       <p id="canali-messaggio" role="status"></p>
+      <div id="canali-adesso" hidden>
+        <div><p id="adesso-nome"></p><p id="adesso-ora"><span id="adesso-inizio"></span><progress id="adesso-punto"></progress><span id="adesso-fine"></span></p></div>
+        <div id="adesso-dopo"><p id="dopo-ora"></p><p id="dopo-nome"></p></div>
+      </div>
       <div class="due">
         <div id="categorie"></div>
         <div id="elenco">
@@ -59,6 +64,16 @@
       <p id="canali-nessuna-testo">Per vedere i canali serve una lista m3u.</p>
       <button type="button" id="vuoto-liste">Aggiungi una lista</button>
     </div>
+  </main>
+
+  <main id="guida" class="screen" hidden>
+    <div class="line barra"><h1>Guida TV</h1><p id="guida-messaggio" role="status"></p><p id="guida-ora"></p></div>
+    <div id="guida-scelto">
+      <h2 id="guida-nome"></h2>
+      <p id="guida-nota" class="stato"></p>
+      <p id="guida-trama"></p>
+    </div>
+    <div id="guida-elenco"><div id="guida-righe"></div></div>
   </main>
 
   <main id="liste" class="screen" hidden>
