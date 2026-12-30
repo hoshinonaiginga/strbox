@@ -1,4 +1,5 @@
 // Tastiera e mouse fuori dalla nostra app, con l'API Windows SendInput.
+import type { PadKey } from '../shared/consoles.ts';
 import type { Key, MouseButton } from '../shared/protocol.ts';
 
 /** I tasti del telecomando, più la barra spaziatrice: è la pausa di quasi tutti i siti. */
@@ -7,6 +8,8 @@ export type InputKey = Key | 'space';
 export interface InputDriver {
   readonly available: boolean;
   key(key: InputKey): boolean;
+  /** Tasto del controller, dato a RetroArch come tasto della tastiera: giù o su. */
+  pad(key: PadKey, down: boolean): boolean;
   text(text: string): Promise<boolean>;
   move(dx: number, dy: number): boolean;
   click(button: MouseButton): boolean;
@@ -62,6 +65,16 @@ const VIRTUAL_KEYS: Partial<Record<InputKey, VirtualKey>> = {
   volumeDown: { vk: 0xae, extended: true },
   volumeUp: { vk: 0xaf, extended: true },
   playPause: { vk: 0xb3, extended: true },
+};
+
+/** Gli stessi tasti scritti nelle impostazioni di RetroArch (retroarch.ts). */
+const PAD_KEYS: Record<PadKey, VirtualKey> = {
+  b: { vk: 0x5a, scan: 0x2c }, a: { vk: 0x58, scan: 0x2d }, y: { vk: 0x41, scan: 0x1e }, x: { vk: 0x53, scan: 0x1f }, // Z X A S
+  l: { vk: 0x51, scan: 0x10 }, r: { vk: 0x57, scan: 0x11 }, l2: { vk: 0x45, scan: 0x12 }, r2: { vk: 0x52, scan: 0x13 }, // Q W E R
+  l3: { vk: 0x44, scan: 0x20 }, r3: { vk: 0x46, scan: 0x21 }, // D F
+  select: VIRTUAL_KEYS.space!, start: VIRTUAL_KEYS.enter!, up: VIRTUAL_KEYS.up!, down: VIRTUAL_KEYS.down!, left: VIRTUAL_KEYS.left!, right: VIRTUAL_KEYS.right!,
+  lUp: { vk: 0x49, scan: 0x17 }, lDown: { vk: 0x4b, scan: 0x25 }, lLeft: { vk: 0x4a, scan: 0x24 }, lRight: { vk: 0x4c, scan: 0x26 }, // I K J L
+  rUp: { vk: 0x31, scan: 0x02 }, rDown: { vk: 0x32, scan: 0x03 }, rLeft: { vk: 0x33, scan: 0x04 }, rRight: { vk: 0x34, scan: 0x05 }, // 1 2 3 4
 };
 
 function keyboardInput(vk: number, scan: number, flags: number): Buffer {
@@ -145,6 +158,11 @@ export class WindowsInput implements InputDriver {
     return inputs !== null && this.#send(inputs);
   }
 
+  pad(key: PadKey, down: boolean): boolean {
+    const { vk, scan = 0, extended } = PAD_KEYS[key];
+    return this.#send(keyboardInput(vk, scan, (extended ? KEYEVENTF_EXTENDEDKEY : 0) | (down ? 0 : KEYEVENTF_KEYUP)));
+  }
+
   /** Testi lunghi a pezzi, uno alla volta: in un colpo solo alcuni programmi perdono caratteri. */
   text(text: string): Promise<boolean> {
     const run = async () => {
@@ -203,6 +221,7 @@ export class WindowsInput implements InputDriver {
 class NoInput implements InputDriver {
   readonly available = false;
   key() { return false; }
+  pad() { return false; }
   text() { return Promise.resolve(false); }
   move() { return false; }
   click() { return false; }

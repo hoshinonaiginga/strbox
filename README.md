@@ -2,7 +2,7 @@
 
 App a schermo intero per il mini PC della TV, comandata dal telefono. Requisiti, regole e tappe sono in [CLAUDE.md](CLAUDE.md).
 
-**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
+**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. La 1.2 aggiunge i Giochi: nel container girano tutte le console tranne la PlayStation 2, che aspetta il BIOS di Riccardo; sul SOYO vanno fatte le prove da 23 a 27. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
 
 ## Avvio sul SOYO
 
@@ -11,10 +11,11 @@ Servono Node 22.18 o successivo e mpv (`winget install --id mpv-player.mpv`), ce
 ```powershell
 npm install
 npm run firefox
+npm run giochi
 npm start
 ```
 
-`npm run firefox` scarica Firefox nella cartella `firefox` di Streambox, senza installarlo in Windows. Se manca, i siti si aprono nel browser normale del PC, da usare col touchpad.
+`npm run firefox` scarica Firefox nella cartella `firefox` di Streambox, senza installarlo in Windows. Se manca, i siti si aprono nel browser normale del PC, da usare col touchpad. `npm run giochi` fa lo stesso con RetroArch ed emulatori: serve solo per la sezione Giochi.
 
 La TV mostra QR e codice. L'app usa la porta 8787; per cambiarla si imposta la variabile `STREAMBOX_PORT`.
 
@@ -57,6 +58,24 @@ Le partite dei prossimi 14 giorni arrivano da TheSportsDB, con la sua chiave pub
 
 «Dove si vede» è una tabella scritta a mano in `src/main/fixtures.ts` per la stagione 2026-27: va ricontrollata ogni estate. La tua fonte (lista m3u, add-on o sito) si aggiunge da Sport → La tua fonte.
 
+## Giochi
+
+Dal NES alla PlayStation 2, con il telefono come controller. I giochi si copiano in `giochi`, ognuno nella cartella della sua console, e compaiono da soli. Streambox non li scarica e non li cerca: giochi e BIOS li mette Riccardo, dai suoi.
+
+| Console | Tipi di file | BIOS |
+|---|---|---|
+| NES, Super Nintendo, Mega Drive, Game Boy (anche Color), Game Boy Advance, Nintendo 64 | quelli soliti, anche dentro uno .zip | non serve |
+| PlayStation | .chd, .cue con i suoi .bin, .pbp, .iso | consigliato, in `giochi/BIOS` |
+| Dreamcast | .chd, .gdi, .cdi, .cue | consigliato, in `giochi/BIOS/dc` |
+| PSP | .iso, .cso, .chd, .pbp | non serve |
+| PlayStation 2 | .iso, .chd, .cso | **obbligatorio**, in `giochi/BIOS/pcsx2/bios` |
+
+- Aperto un gioco, sul telefono compare da solo il controller di quella console. Nell'app Android si mette in orizzontale e lo schermo resta acceso; nel browser basta girare il telefono. «Altri tasti» porta al volume e a Home, «Esci» chiude dopo una conferma.
+- Le levette sul telefono hanno otto direzioni e nessuna mezza misura: vanno bene per camminare, meno per mirare o guidare di fino. Un controller Bluetooth abbinato a Windows funziona insieme al telefono.
+- PlayStation 2: il processore del SOYO è al limite. Accanto a ogni gioco c'è «Leggero», che riduce i calcoli e la precisione per guadagnare velocità. In qualche gioco può dare difetti grafici; i titoli più pesanti andranno a scatti comunque.
+- I salvataggi fatti dentro il gioco stanno in `giochi/Salvataggi`. Chiudendo un gioco senza aver salvato si perde la partita, come spegnendo la console.
+- Le impostazioni di RetroArch le riscrive Streambox a ogni avvio (`src/main/retroarch.ts`). Le sue porte di rete restano chiuse: i tasti passano solo dal telecomando abbinato. `npm run giochi` rilanciato aggiorna gli emulatori senza toccare giochi e salvataggi.
+
 ## Liste e rete
 
 Streambox rifà da solo le liste create dagli strumenti: dopo tre giorni se la TV è ferma, dopo dieci anche mentre si guarda, più piano. Se le nuove sono molto più corte tiene le vecchie. Quando manca la rete o internet la TV lo dice, con cosa fare.
@@ -73,7 +92,7 @@ Oppure si cerca dal telefono e si sceglie sulla TV con frecce e OK. Sinistra e d
 
 ## App per il telefono
 
-`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume del telefono per il volume della TV e apre sulla TV i collegamenti condivisi dalle altre app. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
+`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller e apre sulla TV i collegamenti condivisi dalle altre app. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
 
 ## Prove pratiche
 
@@ -101,18 +120,25 @@ Oppure si cerca dal telefono e si sceglie sulla TV con frecce e OK. Sinistra e d
 | 20 | Mentre va, condividine un altro; poi Indietro due volte | Parte il secondo; Indietro torna al primo, poi a Streambox |
 | 21 | Condividi un video con Streambox chiuso sul telefono da un po' | L'app si apre, si collega e il video parte |
 | 22 | Guarda la TV mentre usi le frecce su un sito | Il puntatore del mouse non si vede; ricompare col touchpad |
+| 23 | Copia un gioco in `giochi`, poi aprilo da Giochi | Parte a schermo intero e sul telefono compare il controller |
+| 24 | Gioca: croce, tasti, due dita insieme, poi levetta | Il gioco risponde subito e nessun tasto resta incastrato |
+| 25 | Salva nel gioco, Esci, Sicuro?, riaprilo | Si torna alla lista; il salvataggio c'è ancora |
+| 26 | Durante un gioco blocca e sblocca il telefono | Il personaggio si ferma; il controller torna da solo |
+| 27 | Metti BIOS e un gioco PlayStation 2, provalo normale e con Leggero | Parte; con Leggero va più fluido |
 
 ## Sviluppo
 
 - `npm run typecheck` controlla i tipi, `npm test` esegue i test veloci.
+- `test/e2e-giochi.mjs` prova la sezione Giochi con RetroArch vero e giochi liberi; come si lancia è scritto nel file.
 - `npm run test:e2e` prova l'app vera con mpv, un telefono simulato e canali, add-on e siti finti creati al momento; richiede Playwright, mpv, ffmpeg e Firefox ESR (`STREAMBOX_BROWSER` dice dov'è), che non sono tra le dipendenze.
 
 | Cartella | Contenuto |
 |---|---|
-| `src/main` | Finestra, server del telecomando, abbinamento, tastiera e mouse di Windows, liste canali, mpv, add-on, TMDB, avvio di Firefox, partite |
+| `src/main` | Finestra, server del telecomando, abbinamento, tastiera e mouse di Windows, liste canali, mpv, add-on, TMDB, avvio di Firefox e RetroArch, partite |
 | `src/firefox` | Componente per Firefox: cornice sui siti e su YouTube, comandi del telecomando |
+| `retroarch`, `giochi` | Emulatori, e giochi con BIOS e salvataggi: non vanno in git |
 | `src/tv` | Schermate sulla TV. Animazioni: solo trasparenza e posizione, niente che giri a schermo fermo |
 | `src/phone` | Pagina del telefono |
 | `src/shared` | Messaggi scambiati tra le parti |
 | `android` | App per il telefono |
-| `strumenti` | Preparazione delle liste di canali e radio, scaricamento di Firefox |
+| `strumenti` | Preparazione delle liste di canali e radio, scaricamento di Firefox e degli emulatori |

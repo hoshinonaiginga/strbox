@@ -1,4 +1,5 @@
-import { MAX_NAME, MAX_TEXT, type Key, type MouseButton, type PhoneMessage, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
+import { Controller } from './pad.ts';
+import { MAX_NAME, MAX_TEXT, type Key, type MouseButton, type PhoneMessage, type Playing, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const box = $<HTMLTextAreaElement>('box');
@@ -10,6 +11,7 @@ const pairCode = $<HTMLInputElement>('pair-code');
 const pairMessage = $('pair-message');
 
 const TOKEN_KEY = 'streambox-token';
+const controller = new Controller($('p-pad'), (held) => ready && send({ t: 'pad', held }), () => openTab('keys'), () => pressKey('back'));
 
 // --- Collegamento ---
 
@@ -95,6 +97,7 @@ function setReady(value: boolean, name = ''): void {
     retries = 0;
     pairForm.hidden = true;
     $('remote').hidden = false;
+    controller.resend();
   } else {
     stopRepeat();
     release();
@@ -204,8 +207,8 @@ hideButton.addEventListener('click', () => {
 });
 secret.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
 
-/** Solo nell'app Android: nel browser serve un tocco, qui la tastiera si apre e si chiude da sola. */
-const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void } }).StreamboxApp;
+/** Solo nell'app Android: la tastiera si apre e si chiude da sola, e per giocare lo schermo si mette in orizzontale e resta acceso. */
+const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void; game?(on: boolean): void } }).StreamboxApp;
 
 function nativeKeyboard(show: boolean): void {
   if (!nativeApp) return;
@@ -234,7 +237,8 @@ Object.assign(window, {
 });
 
 function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
-  const next: Mode = s.field ? 'field' : s.appInFront ? 'none' : 'pc';
+  setGame(s.game);
+  const next: Mode = s.field ? 'field' : s.appInFront || s.game ? 'none' : 'pc';
   if (next !== 'pc') setHidden(false);
   let opened = false;
   canControlPc = s.canControlPc;
@@ -267,7 +271,8 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
   if (mode === 'pc') boxLabel.textContent = s.page ? `Cerca su ${s.page}, o incolla un collegamento` : 'Scrivi nella finestra aperta sul PC';
   hideButton.hidden = mode !== 'pc' || s.page !== null;
   if (mode === 'none') {
-    boxLabel.textContent = !s.watching ? 'Seleziona un campo sulla TV per scrivere'
+    boxLabel.textContent = s.game ? 'Indietro chiude il gioco'
+      : !s.watching ? 'Seleziona un campo sulla TV per scrivere'
       : s.watching.kind === 'diretta' ? `${s.watching.name}: su e giù cambiano canale`
         : `${s.watching.name}: sinistra e destra spostano di 10 secondi, su cambia lingua, giù i sottotitoli`;
   }
@@ -487,14 +492,33 @@ $('name-form').addEventListener('submit', () => send({ t: 'rename', name: nameBo
 // --- Schede ---
 
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
-for (const tab of tabs) {
-  tab.addEventListener('click', () => {
-    stopRepeat();
-    for (const t of tabs) {
-      t.setAttribute('aria-pressed', String(t === tab));
-      $(`p-${t.dataset.tab}`).hidden = t !== tab;
-    }
-  });
+function openTab(name: string): void {
+  stopRepeat();
+  controller.release();
+  for (const t of tabs) {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-pressed', String(on));
+    $(`p-${t.dataset.tab}`).hidden = !on;
+  }
+  // Il controller prende tutto lo schermo.
+  document.body.classList.toggle('gioco', name === 'pad');
+  nativeApp?.game?.(name === 'pad');
+}
+for (const tab of tabs) tab.addEventListener('click', () => openTab(tab.dataset.tab!));
+
+// --- Controller ---
+
+const padTab = document.querySelector<HTMLElement>('[data-tab=pad]')!;
+/** Aperto un gioco compare il suo controller; chiuso, si torna ai tasti. */
+function setGame(game: Playing | null): void {
+  if (game) controller.show(game);
+  if (padTab.hidden === !game) return;
+  padTab.hidden = !game;
+  if (game) openTab('pad');
+  else {
+    if (document.body.classList.contains('gioco')) openTab('keys');
+    controller.hide();
+  }
 }
 
 connect();

@@ -1,5 +1,6 @@
 import './field.ts';
 import { openSection, renderLibrary } from './channels.ts';
+import { openGames } from './games.ts';
 import { renderHome } from './home.ts';
 import { renderPhones } from './phones.ts';
 import './power.ts';
@@ -33,6 +34,8 @@ $('apri-film').addEventListener('click', () => openTitles('film'));
 $('apri-sport').addEventListener('click', openSport);
 $('apri-youtube').addEventListener('click', openYouTube);
 $('apri-radio').addEventListener('click', () => openSection('radio'));
+$('apri-giochi').addEventListener('click', () => void openGames());
+$('giochi-indietro').addEventListener('click', () => nav('back'));
 $('apri-browser').addEventListener('click', () => tv.openBrowser());
 $('apri-impostazioni').addEventListener('click', () => open('impostazioni'));
 

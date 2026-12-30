@@ -1,0 +1,190 @@
+// Giochi: l'elenco dei file nella cartella "giochi" e RetroArch che li apre. Giochi e BIOS li mette Riccardo.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, sep } from 'node:path';
+import { CONSOLE_IDS, CONSOLES, PAD, padBit, type ConsoleId, type PadKey } from '../shared/consoles.ts';
+import type { GameInfo, GamesInfo, Key, Playing } from '../shared/protocol.ts';
+import type { InputDriver } from './input.ts';
+import { CORES, corePath, findRetroArch, prepareRetroArch } from './retroarch.ts';
+import { isObject, readJson, writeJson } from './settings.ts';
+
+/** Quanto si aspetta che RetroArch si chiuda da solo, scrivendo i salvataggi, prima di chiuderlo noi. */
+const CLOSE_MS = 8000;
+/** Chiuso da sé entro questo tempo, il gioco non è mai partito. */
+const START_MS = 10_000;
+/** Un tocco dal telecomando dura quanto basta perché il gioco lo veda. */
+const TAP_MS = 80;
+
+/** Dischi in più file: questi elencano gli altri, che da soli non si aprono. */
+const INDEXES = ['.m3u', '.cue', '.gdi'];
+const ARROWS = new Set<Key>(['up', 'down', 'left', 'right']);
+
+export interface GamesOptions {
+  appDir: string;
+  dataDir: string;
+  input: Pick<InputDriver, 'pad'>;
+  /** Un gioco si è aperto o chiuso. */
+  onChange: () => void;
+  onClosed: (error: string | null) => void;
+}
+
+interface Run {
+  game: GameInfo;
+  child: ChildProcess;
+  since: number;
+  closing: boolean;
+}
+
+/** "Sonic_Adventure (Europe) (En,Fr) [!].gdi" diventa "Sonic Adventure". */
+export function gameName(file: string): string {
+  const full = basename(file, extname(file)).replaceAll('_', ' ');
+  return full.replace(/\s*(\([^)]*\)|\[[^\]]*\])/g, '').trim() || full;
+}
+
+/** I file di una console che sono giochi, senza i pezzi dei dischi. */
+async function filesOf(root: string, console: ConsoleId): Promise<string[]> {
+  const folder = join(root, CONSOLES[console].name);
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
+  const files = entries.filter((e) => e.isFile() && CORES[console].files.includes(extname(e.name).slice(1).toLowerCase())).map((e) => join(e.parentPath, e.name));
+  const parts = new Set<string>();
+  for (const index of files.filter((f) => INDEXES.includes(extname(f).toLowerCase()))) {
+    const text = (await readFile(index, 'utf8').catch(() => '')).toLowerCase();
+    for (const f of files) if (f !== index && dirname(f) === dirname(index) && text.includes(basename(f).toLowerCase())) parts.add(f);
+  }
+  return files.filter((f) => !parts.has(f));
+}
+
+export class Games {
+  #o: GamesOptions;
+  #root: string;
+  #lightFile: string;
+  #light: string[];
+  #games = new Map<string, GameInfo>();
+  #run: Run | null = null;
+  #held = 0;
+
+  constructor(options: GamesOptions) {
+    this.#o = options;
+    // `STREAMBOX_GAMES` serve alle prove.
+    this.#root = process.env.STREAMBOX_GAMES || join(options.appDir, 'giochi');
+    this.#lightFile = join(options.dataDir, 'giochi.json');
+    this.#light = readJson<{ light: string[] }>(this.#lightFile, { light: [] }, (d) => isObject(d) && Array.isArray(d.light)).light;
+  }
+
+  get isOpen(): boolean {
+    return this.#run !== null;
+  }
+
+  /** Il gioco aperto, da cui il telefono sceglie il controller. */
+  get playing(): Playing | null {
+    return this.#run && !this.#run.closing ? { name: this.#run.game.name, console: this.#run.game.console } : null;
+  }
+
+  async list(): Promise<GamesInfo> {
+    const found = await Promise.all(CONSOLE_IDS.map(async (console) => {
+      const files = await filesOf(this.#root, console);
+      const names = files.map(gameName);
+      return files.map((file, i): GameInfo => {
+        const id = file.slice(this.#root.length + 1).split(sep).join('/');
+        return {
+          id, console,
+          // Due versioni dello stesso gioco: si vede il nome intero, altrimenti sembrerebbero uguali.
+          name: names.filter((n) => n === names[i]).length > 1 ? basename(file, extname(file)) : names[i]!,
+          light: CORES[console].light ? this.#light.includes(id) : null,
+        };
+      }).sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }));
+    }));
+    const games = found.flat();
+    this.#games = new Map(games.map((g) => [g.id, g]));
+    return { ready: findRetroArch(this.#o.appDir) !== null, folder: this.#root, games };
+  }
+
+  /** Restituisce il motivo per cui il gioco non si può aprire, o null. */
+  play(id: string): string | null {
+    const game = this.#games.get(id);
+    if (!game) return 'Questo gioco non c\'è più.';
+    if (this.#run) return 'Aspetta che si chiuda il gioco di prima.';
+    const exe = findRetroArch(this.#o.appDir);
+    const console = CONSOLES[game.console].name;
+    if (!exe || !existsSync(corePath(exe, game.console))) return `Manca il programma che fa girare i giochi per ${console}.`;
+    const file = join(this.#root, ...id.split('/'));
+    if (!existsSync(file)) return 'Questo gioco non c\'è più.';
+    const bios = join(this.#root, 'BIOS');
+    const needed = CORES[game.console].bios;
+    if (needed && !hasFiles(join(bios, needed))) return `Per ${console} serve il BIOS della console: mettilo in ${join(bios, needed)}`;
+
+    const args = prepareRetroArch(exe, game.console, this.#light.includes(id), file, { work: join(this.#o.dataDir, 'giochi'), bios, saves: join(this.#root, 'Salvataggi') });
+    const child = spawn(exe, args, { cwd: dirname(exe), stdio: 'ignore' });
+    const run: Run = { game, child, since: Date.now(), closing: false };
+    this.#run = run;
+    child.once('error', () => this.#gone(run, true));
+    child.once('exit', (code) => this.#gone(run, !run.closing && (code !== 0 || Date.now() - run.since < START_MS)));
+    this.#o.onChange();
+    return null;
+  }
+
+  close(): void {
+    const run = this.#run;
+    if (!run || run.closing) return;
+    this.pad(0);
+    run.closing = true;
+    this.#o.onChange();
+    this.#end(run, false);
+    setTimeout(() => { if (this.#run === run) this.#end(run, true); }, CLOSE_MS).unref();
+  }
+
+  /** Tasti del controller tenuti giù in questo momento, un bit ciascuno. */
+  pad(held: number): void {
+    if (!this.playing) return;
+    for (const key of PAD) {
+      const bit = padBit(key);
+      if ((held & bit) !== (this.#held & bit)) this.#o.input.pad(key, (held & bit) !== 0);
+    }
+    this.#held = held;
+  }
+
+  /** Tasti del telecomando. Falso per quelli che non riguardano il gioco, come il volume. */
+  key(key: Key): boolean {
+    if (!this.#run || key.startsWith('volume') || key === 'mute') return false;
+    if (key === 'back') this.close();
+    else if (ARROWS.has(key)) this.#tap(key as PadKey);
+    else if (key === 'ok') this.#tap(CONSOLES[this.#run.game.console].pad.ok);
+    else if (key === 'playPause') this.#tap('start');
+    return true;
+  }
+
+  toggleLight(id: string): void {
+    this.#light = this.#light.includes(id) ? this.#light.filter((l) => l !== id) : [...this.#light, id];
+    writeJson(this.#lightFile, { light: this.#light });
+  }
+
+  #tap(key: PadKey): void {
+    if (!this.playing || this.#held & padBit(key)) return;
+    this.#o.input.pad(key, true);
+    setTimeout(() => { if (!(this.#held & padBit(key))) this.#o.input.pad(key, false); }, TAP_MS);
+  }
+
+  #end(run: Run, force: boolean): void {
+    // Senza /F Windows chiede alla finestra di chiudersi, come cliccando sulla X.
+    if (process.platform === 'win32') spawn('taskkill', ['/PID', String(run.child.pid), ...(force ? ['/T', '/F'] : [])], { stdio: 'ignore', windowsHide: true }).on('error', () => {});
+    else run.child.kill(force ? 'SIGKILL' : 'SIGTERM');
+  }
+
+  #gone(run: Run, failed: boolean): void {
+    if (this.#run !== run) return;
+    this.pad(0);
+    this.#run = null;
+    this.#held = 0;
+    this.#o.onChange();
+    this.#o.onClosed(failed ? `«${run.game.name}» non parte. Il file può essere rovinato, o di un tipo che l'emulatore non legge.` : null);
+  }
+}
+
+function hasFiles(dir: string): boolean {
+  try {
+    return readdirSync(dir).length > 0;
+  } catch {
+    return false;
+  }
+}

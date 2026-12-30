@@ -172,6 +172,16 @@ input:focus { box-shadow: 0 0 0 .6vh #fff; }
 #partita-squadre { margin-top: 0 !important; }
 #partita-dove { font-size: 1.15rem; max-width: 62vw; }
 
+#giochi { gap: 1.5vh; }
+#giochi-pieno { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vh; }
+#giochi-messaggio { min-height: 1.35em; font-weight: 600; }
+#giochi-elenco { overflow: hidden; display: flex; flex-direction: column; gap: 1vh; }
+#giochi-elenco .line { flex: none; gap: 1vw; }
+.gioco { flex: 1; min-width: 0; text-align: left; font-size: 1.15rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leggero { min-width: 0; }
+.leggero:not(.scelta, :focus) { color: var(--quiet); }
+#giochi-nessuno { display: grid; gap: 4vh; justify-items: start; padding-top: 2vh; font-size: 1.15rem; }
+
 #youtube-messaggio { font-size: 1.05rem; }
 #impostazioni { gap: 3vh; }
 #impostazioni-voci { display: grid; gap: 1.8vh; }

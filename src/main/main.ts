@@ -7,6 +7,7 @@ import { SiteBrowser } from './browser.ts';
 import { Connection } from './connection.ts';
 import { DeviceStore } from './devices.ts';
 import { Fixtures } from './fixtures.ts';
+import { Games } from './games.ts';
 import { createInput } from './input.ts';
 import { Library } from './library.ts';
 import { Mpv } from './mpv.ts';
@@ -135,8 +136,20 @@ async function run(): Promise<void> {
     },
   });
   app.on('will-quit', () => browser.close());
+  const games = new Games({
+    appDir: app.getAppPath(), dataDir, input,
+    onChange: () => server.broadcastState(),
+    onClosed: (error) => {
+      stayAwake(false);
+      toTv('game-closed', error);
+      bringToFront();
+    },
+  });
+  app.on('will-quit', () => games.close());
+
   const openSite = (url: string, name: string, free = false) => {
     player.stop();
+    games.close();
     input.allowForeground();
     if (!browser.open(url, name, free)) void shell.openExternal(url);
   };
@@ -153,7 +166,7 @@ async function run(): Promise<void> {
   const upkeep = new Upkeep({
     // La data di questo file, in cui Firefox scrive la sua versione, è quella dell'ultimo controllo.
     lists: () => [...library.sources(), { id: 'firefox', source: join(app.getAppPath(), 'firefox', 'application.ini') }],
-    busy: () => player.channel !== null || browser.isOpen, refresh: async (id) => { if (id !== 'firefox') await library.refresh(id); },
+    busy: () => player.channel !== null || browser.isOpen || games.isOpen, refresh: async (id) => { if (id !== 'firefox') await library.refresh(id); },
     start: startTool(join(__dirname, 'strumenti')),
   });
   const upkeepTimer = setInterval(() => {
@@ -199,7 +212,7 @@ async function run(): Promise<void> {
     pairing,
     input,
     tv: {
-      isInFront: () => !w.isDestroyed() && (isInFront() || player.channel !== null || Date.now() < returning),
+      isInFront: () => !w.isDestroyed() && !games.isOpen && (isInFront() || player.channel !== null || Date.now() < returning),
       watching: () => player.channel && { name: player.channel.name, kind: player.channel.kind ?? 'diretta' },
       page: () => (browser.onYouTube ? 'YouTube' : null),
       pageText: searchYouTube,
@@ -209,9 +222,11 @@ async function run(): Promise<void> {
         player.key('playPause');
         return watching;
       },
-      siteKey: (key) => browser.key(key),
+      game: () => games.playing,
+      pad: (held) => games.pad(held),
+      otherKey: (key) => games.key(key) || browser.key(key),
       nav: (action) => {
-        if (action === 'home') browser.close();
+        if (action === 'home') { browser.close(); games.close(); }
         // Mentre si guarda, i tasti comandano il video; Home lo chiude e va anche al menu.
         const watching = player.channel !== null;
         player.key(action);
@@ -304,6 +319,16 @@ async function run(): Promise<void> {
   ipcMain.on('set-style', (_e, style: Style) => { settings.style = style; });
   ipcMain.on('set-hidden', (_e, hidden: MenuId[]) => { settings.hidden = hidden; });
   ipcMain.on('set-services', (_e, mine: string[]) => { settings.services = mine; });
+  ipcMain.handle('get-games', () => games.list());
+  ipcMain.handle('play-game', (_e, id: string) => {
+    player.stop();
+    browser.close();
+    input.allowForeground();
+    const problem = games.play(id);
+    if (!problem) stayAwake(true);
+    return problem;
+  });
+  ipcMain.on('toggle-light', (_e, id: string) => games.toggleLight(id));
   ipcMain.handle('get-sport', () => fixtures.info());
   ipcMain.on('toggle-team', (_e, id: string) => {
     const { teams } = settings;

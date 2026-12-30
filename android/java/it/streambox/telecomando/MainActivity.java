@@ -4,12 +4,14 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -31,8 +33,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * La stessa pagina del telecomando che si apre nel browser, con quattro cose che il browser non permette:
- * trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume,
+ * La stessa pagina del telecomando che si apre nel browser, con cinque cose che il browser non permette:
+ * trova da sola la TV, si mette in orizzontale quando fa da controller, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume,
  * riceve i collegamenti condivisi dalle altre app e li apre sulla TV.
  */
 public class MainActivity extends Activity {
@@ -164,6 +166,7 @@ public class MainActivity extends Activity {
 
   private void find() {
     ready = false;
+    game(false);
     setup.setVisibility(View.VISIBLE);
     web.setVisibility(View.GONE);
     search.setEnabled(false);
@@ -225,12 +228,24 @@ public class MainActivity extends Activity {
     } else input.hideSoftInputFromWindow(web.getWindowToken(), 0);
   }
 
-  /** Quello che la pagina può chiedere all'app: solo aprire e chiudere la tastiera. */
+  /** Controller: schermo in orizzontale, da un verso o dall'altro, che resta acceso anche durante i filmati. */
+  private void game(boolean on) {
+    setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+    if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  }
+
+  /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, e mettersi in posizione per giocare. */
   private class Bridge {
     @JavascriptInterface
     public void keyboard(boolean show) {
       // Il campo della pagina deve prima avere il focus: un istante dopo la tastiera sa dove scrivere.
       web.postDelayed(() -> MainActivity.this.keyboard(show), 50);
+    }
+
+    @JavascriptInterface
+    public void game(boolean on) {
+      runOnUiThread(() -> MainActivity.this.game(on));
     }
   }
 

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { encodeKey, encodeText, INPUT_SIZE, splitText, WindowsInput } from '../src/main/input.ts';
 import { isPrivateAddress, lanAddresses } from '../src/main/network.ts';
+import { prepareRetroArch } from '../src/main/retroarch.ts';
+import { PAD } from '../src/shared/consoles.ts';
 
 /** Ricostruisce il testo dai soli eventi "tasto giù". */
 function decode(inputs: Buffer): string {
@@ -47,6 +52,25 @@ test('se Windows accetta meno eventi del previsto si segnala', async () => {
 test('Home non è un tasto da inviare a Windows', () => {
   assert.equal(encodeKey('home'), null);
   assert.equal(encodeKey('up')!.length, 2 * INPUT_SIZE);
+});
+
+test('il controller preme proprio i tasti che RetroArch si aspetta', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'streambox-'));
+  prepareRetroArch(join(dir, 'retroarch'), 'nes', false, 'x.nes', { work: dir, bios: join(dir, 'b'), saves: join(dir, 's') });
+  const config = readFileSync(join(dir, 'retroarch.cfg'), 'utf8');
+  const sent: Buffer[] = [];
+  const input = new WindowsInput((count, buffer) => { sent.push(Buffer.from(buffer)); return count; });
+  const analog: Record<string, string> = { Up: 'y_minus', Down: 'y_plus', Left: 'x_minus', Right: 'x_plus' };
+  const special: Record<string, number> = { enter: 0x0d, space: 0x20, left: 0x25, up: 0x26, right: 0x27, down: 0x28 };
+  for (const key of PAD) {
+    const [, side, way] = /^([lr])([A-Z]\w+)$/.exec(key) ?? [];
+    const name = config.match(new RegExp(`^input_player1_${way ? `${side}_${analog[way]}` : key} = "(.+)"$`, 'm'))![1]!;
+    sent.length = 0;
+    assert.ok(input.pad(key, true) && input.pad(key, false));
+    const expected = special[name] ?? name.replace('num', '').toUpperCase().charCodeAt(0);
+    const extended = name in special && name !== 'enter' && name !== 'space' ? 1 : 0;
+    assert.deepEqual(sent.map((b) => [b.readUInt16LE(8), b.readUInt32LE(12)]), [[expected, extended], [expected, extended | 2]], key);
+  }
 });
 
 test('solo indirizzi di casa, con le schede vere prima di quelle virtuali', () => {

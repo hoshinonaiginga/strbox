@@ -9,7 +9,7 @@ let settings: SettingsInfo;
 /** Cresce a ogni scelta: una lettura partita prima non deve rimettere il valore vecchio. */
 let changes = 0;
 
-const MENU: [MenuId, string][] = [['tv', 'TV'], ['film', 'Film e serie'], ['sport', 'Sport'], ['youtube', 'YouTube'], ['radio', 'Radio'], ['browser', 'Browser']];
+const MENU: [MenuId, string][] = [['tv', 'TV'], ['film', 'Film e serie'], ['sport', 'Sport'], ['youtube', 'YouTube'], ['radio', 'Radio'], ['giochi', 'Giochi'], ['browser', 'Browser']];
 const STYLES: [Style, string][] = [['primo-piano', 'Primo piano'], ['televideo', 'Televideo']];
 
 function applyStyle(style: Style): void {

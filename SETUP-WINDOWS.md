@@ -96,6 +96,10 @@ Alla prima installazione mancavano le librerie Visual C++ e l'installatore di El
 
 `npm run firefox` lo scarica dal sito di Mozilla nella cartella `firefox` di Streambox. Non è un'installazione: niente voce tra i programmi, niente collegamenti, il browser predefinito resta quello di prima. Per toglierlo si cancella la cartella. La prima volta che si apre mostra le condizioni d'uso di Firefox, da leggere e accettare col touchpad.
 
+### RetroArch e giochi (dalla 1.2)
+
+`npm run giochi` scarica RetroArch e gli emulatori dal sito ufficiale nella cartella `retroarch` di Streambox, e prepara la cartella `giochi`. Non è un'installazione e non cambia nulla in Windows: niente voce tra i programmi, niente regole nel firewall. Per toglierlo si cancella `retroarch`. Prima di cancellare `giochi` attenzione: dentro ci sono anche i salvataggi.
+
 ### Aggiornamenti
 
 Windows 11 26H2 si è installato la notte del 29/12/2026. Ricontrollati la mattina dopo: rete privata, regola del firewall, avvio di Streambox, decodifica video con la scheda grafica. Il tasto di accensione spegne il PC.

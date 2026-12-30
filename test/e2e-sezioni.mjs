@@ -378,7 +378,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       const flip = () => tv.evaluate(() => [...document.querySelectorAll('#impostazioni-voci button')].find((b) => b.textContent === 'Browser').click());
       await flip();
       await tv.reload();
-      await wait(async () => (await names()).join() === 'TV,Film e serie,Sport,YouTube,Radio,Impostazioni,Spegni' || names(), 'menu senza Browser');
+      await wait(async () => (await names()).join() === 'TV,Film e serie,Sport,YouTube,Radio,Giochi,Impostazioni,Spegni' || names(), 'menu senza Browser');
       await goTo('apri-impostazioni');
       await flip();
       await shot(tv, 'tv-impostazioni');

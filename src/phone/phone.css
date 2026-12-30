@@ -74,6 +74,68 @@ dialog { margin: 20vh auto auto; width: calc(100vw - 40px); max-width: 420px; ba
 dialog::backdrop { background: rgb(0 0 0 / .6); }
 #name-form { display: grid; gap: 12px; }
 
-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--surface); border-radius: 14px; padding: 4px; }
+nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 4px; background: var(--surface); border-radius: 14px; padding: 4px; }
 nav button { min-height: 44px; border-radius: 11px; color: var(--quiet); }
 nav button[aria-pressed=true] { background: var(--pressed); color: var(--text); font-weight: 600; }
+
+/* Con la scheda del controller diventano quattro. */
+nav button { min-width: 0; }
+nav:has([data-tab=pad]:not([hidden])) button { font-size: 15px; padding-inline: 4px; }
+
+/* Controller. In piedi: dorsali, croce e tasti, levette, tasti centrali. In orizzontale come un controller vero. */
+.gioco header, .gioco #composer, .gioco nav { display: none; }
+#p-pad {
+  display: grid; gap: 10px; touch-action: none; --lato: min(44vw, 100%);
+  grid-template: 'ds dd' 54px 'croce tasti' 1fr 'centro centro' auto / 1fr 1fr;
+}
+#p-pad:not([data-levette='0']) { grid-template: 'ds dd' 54px 'croce tasti' 1fr 'leva destra' 1fr 'centro centro' auto / 1fr 1fr; }
+.zona { touch-action: none; }
+.tasto { display: grid; place-items: center; background: var(--surface); border-radius: 14px; font-weight: 700; pointer-events: none; }
+.tasto.giu { background: var(--accent); color: #17130a; }
+
+.dorsali { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.dorsali.sinistri { grid-area: ds; } .dorsali.destri { grid-area: dd; }
+.dorsali .tasto { font-size: 18px; }
+
+.croce, .levetta, .frontali { place-self: center; position: relative; width: var(--lato); aspect-ratio: 1; }
+.croce { grid-area: croce; }
+.levetta { grid-area: leva; border-radius: 50%; background: var(--surface); }
+.levetta ~ .levetta, .frontali.c { grid-area: destra; }
+.braccio { position: absolute; background: var(--surface); border-radius: 14px; pointer-events: none; }
+.braccio.v { inset: 0 33%; } .braccio.o { inset: 33% 0; }
+.croce::after { content: ''; position: absolute; inset: 42%; border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; }
+.croce[data-verso]:not([data-verso='']) .braccio { background: var(--pressed); }
+.croce[data-verso]:not([data-verso=''])::after { opacity: 1; }
+.croce[data-verso~=up]::after { translate: 0 -200%; } .croce[data-verso~=down]::after { translate: 0 200%; }
+.croce[data-verso~=left]::after { translate: -200% 0; } .croce[data-verso~=right]::after { translate: 200% 0; }
+.croce[data-verso='up left']::after { translate: -140% -140%; } .croce[data-verso='up right']::after { translate: 140% -140%; }
+.croce[data-verso='down left']::after { translate: -140% 140%; } .croce[data-verso='down right']::after { translate: 140% 140%; }
+.pomello { position: absolute; inset: 25%; border-radius: 50%; background: var(--pressed); border: 2px solid var(--quiet); pointer-events: none; }
+
+.frontali { grid-area: tasti; }
+.frontali .tasto { position: absolute; width: 38%; height: 38%; border-radius: 50%; font-size: 24px; }
+.n4 .t1 { left: 31%; top: 0; } .n4 .t2 { left: 0; top: 31%; } .n4 .t3 { right: 0; top: 31%; } .n4 .t4 { left: 31%; bottom: 0; }
+.n2 .tasto { width: 46%; height: 46%; } .n2 .t1 { left: 0; bottom: 10%; } .n2 .t2 { right: 0; top: 10%; }
+.n6 .tasto { width: 31%; height: 31%; font-size: 20px; }
+.n6 .t1 { left: 0; top: 24%; } .n6 .t2 { left: 34.5%; top: 14%; } .n6 .t3 { right: 0; top: 4%; }
+.n6 .t4 { left: 0; bottom: 4%; } .n6 .t5 { left: 34.5%; bottom: 14%; } .n6 .t6 { right: 0; bottom: 24%; }
+.c .tasto { font-size: 18px; color: var(--accent); } .c .tasto.giu { color: #17130a; }
+
+.centro { grid-area: centro; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; }
+.piccoli { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; min-height: 46px; }
+.piccoli .tasto { min-height: 44px; font-size: 14px; border-radius: 23px; }
+.centro button { font-size: 14px; color: var(--quiet); padding: 0 6px; }
+.centro button.sicuro { background: #e5795f; color: #17130a; font-weight: 700; }
+
+@media (orientation: landscape) {
+  #p-pad {
+    --lato: min(70vh, 100%);
+    grid-template: 'ds . dd' 48px 'croce centro tasti' minmax(0, 1fr) / 1fr 168px 1fr;
+  }
+  #p-pad:not([data-levette='0']) {
+    --lato: min(43vh, 100%); gap: 6px 10px;
+    grid-template: 'ds ds . dd dd' 48px 'croce . centro . tasti' minmax(0, 1fr) '. leva centro destra .' minmax(0, 1fr) / 1fr 1fr 168px 1fr 1fr;
+  }
+  .piccoli { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .piccoli .tasto:only-child { grid-column: 1 / -1; }
+}

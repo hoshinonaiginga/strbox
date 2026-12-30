@@ -67,10 +67,10 @@ beforeEach(async () => {
     port: 0, phoneDir: dir, pairing,
     devices,
     tv: {
-      isInFront: () => inFront, watching: () => watching, page: () => page, siteKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
+      isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
       nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
     input: {
-      available: true, key: log('key'), move: log('move'), click: log('click'), clickAt: log('clickAt'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null,
+      available: true, key: log('key'), pad: log('tasto'), move: log('move'), click: log('click'), clickAt: log('clickAt'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null,
       text: async (t) => log('text')(t),
     },
   });

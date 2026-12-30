@@ -1,4 +1,5 @@
 // Messaggi tra telefono, processo principale e schermata TV.
+import type { ConsoleId } from './consoles.ts';
 
 export const MAX_TEXT = 5000;
 export const MAX_NAME = 40;
@@ -46,6 +47,8 @@ export type PhoneMessage =
   /** Tasto sinistro tenuto giù o rilasciato, per trascinare. */
   | { t: 'hold'; down: boolean }
   | { t: 'scroll'; dx: number; dy: number }
+  /** Tasti del controller tenuti giù in questo momento: un bit ciascuno, nell'ordine di `PAD`. */
+  | { t: 'pad'; held: number }
   | { t: 'rename'; name: string }
   /** Un indirizzo web da aprire sulla TV, per esempio un video condiviso dall'app di YouTube. */
   | { t: 'open'; url: string };
@@ -63,9 +66,9 @@ export type ServerMessage =
   | { t: 'pong' }
   /**
    * `ack` è l'ultima modifica di questo telefono già applicata sulla TV; `watching` ciò che è in onda;
-   * `page` il nome del sito aperto in cui quello che si scrive è una ricerca (YouTube).
+   * `page` il nome del sito aperto in cui quello che si scrive è una ricerca (YouTube); `game` il gioco aperto.
    */
-  | { t: 'state'; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; ack: number; canControlPc: boolean }
+  | { t: 'state'; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; game: Playing | null; ack: number; canControlPc: boolean }
   | { t: 'typed'; id: number; result: TypeResult }
   | { t: 'input-failed' };
 
@@ -73,6 +76,11 @@ export type ServerMessage =
 export interface Watching {
   name: string;
   kind: 'diretta' | 'film';
+}
+
+export interface Playing {
+  name: string;
+  console: ConsoleId;
 }
 
 export interface DeviceInfo {
@@ -229,10 +237,26 @@ export interface Resume extends Title {
   progress: number;
 }
 
+export interface GameInfo {
+  id: string;
+  name: string;
+  console: ConsoleId;
+  /** Impostazioni più leggere, per chi va a scatti; null per le console che non ne hanno bisogno. */
+  light: boolean | null;
+}
+
+export interface GamesInfo {
+  /** Falso se manca RetroArch. */
+  ready: boolean;
+  /** Cartella dei giochi su questo PC. */
+  folder: string;
+  games: GameInfo[];
+}
+
 export type Style = 'primo-piano' | 'televideo';
 
 /** Voci della Home che si possono nascondere. */
-export const MENU_IDS = ['tv', 'film', 'sport', 'youtube', 'radio', 'browser'] as const;
+export const MENU_IDS = ['tv', 'film', 'sport', 'youtube', 'radio', 'giochi', 'browser'] as const;
 export type MenuId = (typeof MENU_IDS)[number];
 
 export type NetworkState = 'ok' | 'niente-rete' | 'niente-internet';
@@ -337,6 +361,13 @@ export interface TvApi {
   openService(id: string, title?: string): void;
   /** Browser chiuso: si torna qui. Con un messaggio se non si è aperto. */
   onSiteClosed(cb: (error: string | null) => void): void;
+  /** Rilegge ogni volta la cartella dei giochi. */
+  getGames(): Promise<GamesInfo>;
+  /** Restituisce il motivo per cui il gioco non si può aprire, o null. */
+  playGame(id: string): Promise<string | null>;
+  toggleLight(id: string): void;
+  /** Gioco chiuso: si torna qui. Con un messaggio se non è partito. */
+  onGameClosed(cb: (error: string | null) => void): void;
   getSport(): Promise<SportInfo>;
   onSport(cb: (info: SportInfo) => void): void;
   /** Segue una squadra, o smette. */

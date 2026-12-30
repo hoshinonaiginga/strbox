@@ -16,6 +16,8 @@ venv/
 dist/
 /firefox*/
 /firefox-scaricato.exe
+/retroarch*/
+/giochi/
 build/
 
 # Ambiente
