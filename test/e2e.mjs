@@ -8,10 +8,13 @@ function pages(name, res, at) {
   if (name === 'lista.m3u') {
     const line = (n, group, url, logo = '') => `#EXTINF:-1 tvg-logo="${logo}" group-title="${group}",${n}\n${url}`;
     res.end(['#EXTM3U',
-      line('Prova Uno', 'Nazionali', `${at}/uno.m3u8`, `${at}/logo.svg`), line('Prova Due', 'Nazionali', `${at}/due.m3u8`),
+      line('Prova Uno', 'Nazionali', `${at}/uno.m3u8`, `${at}/logo.svg`), line('Prova Due', 'Nazionali', `#EXTHTTP:{"Origin":"https://tv.example"}\n${at}/due.m3u8|Cookie=giro%3D1`),
       line('Guasto', 'Nazionali', `${at}/manca.m3u8`), line('Però Città', 'Locali', `${at}/uno.m3u8`, `${at}/manca.png`),
       ...Array.from({ length: 3000 }, (_, i) => line(`Riempitivo ${i + 1}`, `Gruppo ${i % 30}`, `${at}/manca.m3u8`)),
     ].join('\n'));
+  } else if (name.startsWith('due') && (res.req.headers.origin !== 'https://tv.example' || res.req.headers.cookie !== 'giro=1')) {
+    // Canale che risponde solo a chi manda le intestazioni scritte nella lista, anche per ogni pezzo di video.
+    res.writeHead(403).end();
   } else if (name === 'logo.svg') {
     // Al primo tentativo manca, come quando il Wi-Fi non è ancora pronto.
     if (logoRequests++ === 0) return res.writeHead(503).end();

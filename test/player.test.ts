@@ -5,7 +5,7 @@ import { MpvMissing, type MpvEvent, type MpvLike } from '../src/main/mpv.ts';
 import { Player } from '../src/main/player.ts';
 import type { PlayerInfo } from '../src/shared/protocol.ts';
 
-const channel = (name: string): Channel => ({ id: name, name, group: '', logo: null, url: `http://x/${name}`, userAgent: null, referrer: null });
+const channel = (name: string): Channel => ({ id: name, name, group: '', logo: null, url: `http://x/${name}`, userAgent: null, referrer: null, headers: {} });
 const queue = ['uno', 'due', 'tre'].map(channel);
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 

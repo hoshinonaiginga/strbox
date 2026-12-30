@@ -10,6 +10,8 @@ export interface Channel {
   url: string;
   userAgent: string | null;
   referrer: string | null;
+  /** Le altre intestazioni che il canale pretende, come Origin o Cookie. */
+  headers: Record<string, string>;
 }
 
 /**
@@ -36,32 +38,48 @@ function splitInfo(line: string): { attrs: Map<string, string>; name: string } {
   return { attrs: attributes(line), name: '' };
 }
 
+/** Le intestazioni scritte in una lista, in uno dei tre modi in uso. Quello che non è un'intestazione valida si ignora. */
+class Headers {
+  userAgent: string | null = null;
+  referrer: string | null = null;
+  headers: Record<string, string> = {};
+
+  set(name: string, value: unknown): void {
+    if (typeof value !== 'string' || !value || !/^[\w-]+$/.test(name) || /[\r\n]/.test(value)) return;
+    if (/^user-agent$/i.test(name)) this.userAgent = value;
+    else if (/^referr?er$/i.test(name)) this.referrer = value;
+    else this.headers[name] = value;
+  }
+
+  setJson(text: string): void {
+    try {
+      for (const [name, value] of Object.entries(JSON.parse(text) as object ?? {})) this.set(name, value);
+    } catch { /* scritta male: il canale si prova senza */ }
+  }
+}
+
 export function parseM3u(text: string, listId: string): Channel[] {
   const channels: Channel[] = [];
   const seen = new Map<string, number>();
   let info: ReturnType<typeof splitInfo> | null = null;
   let group = '';
-  let userAgent: string | null = null;
-  let referrer: string | null = null;
+  let extra = new Headers();
 
   for (const raw of text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)) {
     const line = raw.trim();
     if (!line) continue;
     if (line.startsWith('#')) {
-      const option = /^#EXTVLCOPT:\s*http-(user-agent|referrer)\s*=\s*(.+)$/i.exec(line);
+      const option = /^#EXTVLCOPT:\s*http-(user-agent|referrer|origin|cookie)\s*=\s*(.+)$/i.exec(line);
       if (/^#EXTINF:/i.test(line)) info = splitInfo(line.slice(8));
       else if (/^#EXTGRP:/i.test(line)) group = line.slice(8).trim();
-      else if (option?.[1]?.toLowerCase() === 'user-agent') userAgent = option[2]!;
-      else if (option) referrer = option[2]!;
+      else if (/^#EXTHTTP:/i.test(line)) extra.setJson(line.slice(9));
+      else if (option) extra.set(option[1]!, option[2]!);
       continue;
     }
 
     // Alcune liste aggiungono le intestazioni dopo l'indirizzo: url|User-Agent=...&Referer=...
-    const [url = '', extra = ''] = line.split('|', 2);
-    for (const [key, value] of new URLSearchParams(extra)) {
-      if (/^user-agent$/i.test(key)) userAgent = value;
-      if (/^referr?er$/i.test(key)) referrer = value;
-    }
+    const [url = '', after = ''] = line.split('|', 2);
+    for (const [name, value] of new URLSearchParams(after)) extra.set(name, value);
 
     if (STREAM.test(url)) {
       const name = info?.name || info?.attrs.get('tvg-name') || `Canale ${channels.length + 1}`;
@@ -75,12 +93,12 @@ export function parseM3u(text: string, listId: string): Channel[] {
         group: (info?.attrs.get('group-title') || group).split(';')[0]!.trim() || 'Altri',
         logo: WEB.test(logo) ? logo : null,
         url,
-        userAgent,
-        referrer,
+        ...extra,
       });
     }
     // Il gruppo di #EXTGRP vale invece anche per i canali seguenti.
-    info = userAgent = referrer = null;
+    info = null;
+    extra = new Headers();
   }
   return channels;
 }

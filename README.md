@@ -22,6 +22,8 @@ La TV mostra QR e codice. L'app usa la porta 8787; per cambiarla si imposta la v
 
 `node strumenti/canali.mjs italia` (o `mondo`) scarica due raccolte pubbliche, Free-TV e iptv-org, scarta canali a pagamento e ripetitori non ufficiali, prova ogni canale con mpv da questo PC e scrive quelli che si aprono in `canali/Italia.m3u` e `canali/Mondo.m3u`. Va lanciato dal SOYO, perché molti canali rispondono solo dall'Italia; richiede qualche minuto. Gli indirizzi cambiano nel tempo: quando troppi canali smettono di funzionare si rilancia, e Streambox legge la lista nuova al riavvio o con «Aggiorna». I preferiti restano.
 
+Alcuni canali si aprono solo se il programma si presenta in un certo modo. Le liste lo scrivono con `#EXTVLCOPT:http-…`, con `#EXTHTTP:{…}` o dopo l'indirizzo (`|Referer=…&Origin=…`): Streambox manda tutte queste intestazioni, senza bisogno di un proxy.
+
 ## Radio
 
 `node strumenti/radio.mjs` prende dal catalogo pubblico radio-browser.info le radio italiane più ascoltate e alcune dal mondo, le prova con mpv e scrive `canali/Radio.m3u`. Sulla TV si aggiunge da Radio → Aggiungi una lista.

@@ -45,6 +45,26 @@ test('legge nomi, gruppi, loghi e intestazioni; scarta ciò che non è un flusso
   assert.equal(new Set(c.map((x) => x.id)).size, 5);
 });
 
+test('altre intestazioni, nei tre modi in cui le liste le scrivono; valgono solo per il loro canale', () => {
+  const c = parseM3u(`#EXTM3U
+#EXTINF:-1,Uno
+#EXTHTTP:{"Origin":"https://tv.example","user-agent":"Prova/2.0","Male:":"x","Vuota":"","Numero":3,"Spezzata":"a\\r\\nHost: altro"}
+#EXTVLCOPT:http-cookie=a=1; b=2
+https://canali.example/uno.m3u8|X-Chiave=due+tre&Referer=https://x.example/
+#EXTINF:-1,Due
+#EXTHTTP:non è json
+#EXTVLCOPT:http-reconnect=true
+https://canali.example/due.m3u8
+#EXTINF:-1,Tre
+#EXTHTTP:null
+https://canali.example/tre.m3u8`, 'l');
+  assert.deepEqual(c.map((x) => [x.name, x.userAgent, x.referrer, x.headers]), [
+    ['Uno', 'Prova/2.0', 'https://x.example/', { Origin: 'https://tv.example', cookie: 'a=1; b=2', 'X-Chiave': 'due tre' }],
+    ['Due', null, null, {}],
+    ['Tre', null, null, {}],
+  ]);
+});
+
 test('se cambia l\'indirizzo del canale il suo identificativo resta', () => {
   const ids = (text: string) => parseM3u(text, 'l').map((c) => c.id);
   assert.deepEqual(ids(LIST.replaceAll('canali.example', 'nuovo.example')), ids(LIST));
