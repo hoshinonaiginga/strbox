@@ -16,11 +16,12 @@ b { font-weight: 760; }
 .tel { background: #fff3da; color: #3b1408; border: .5mm solid #0b4a4c; border-radius: 8mm; padding: 5mm 4.5mm 4mm; display: grid; gap: 2.6mm; align-content: start; font-size: 9.6pt; font-weight: 600; }
 .stato { display: flex; align-items: center; gap: 2mm; color: #75452f; }
 .stato i { width: 3mm; height: 3mm; border-radius: 50%; background: #1f9254; }
-.croce { position: relative; justify-self: center; width: 52mm; height: 52mm; margin: 4.5mm; border-radius: 50%; background: #d9480f; color: #fff3da; box-shadow: 0 0 0 1.2mm #fff3da, 0 0 0 2.4mm #f7b733, 0 0 0 3.6mm #0b4a4c; }
-.croce svg { position: absolute; inset: 0; margin: auto; width: 9mm; height: 9mm; }
-.croce svg:nth-child(1) { bottom: auto; top: 3mm; } .croce svg:nth-child(2) { right: auto; left: 3mm; } .croce svg:nth-child(3) { left: auto; right: 3mm; } .croce svg:nth-child(4) { top: auto; bottom: 3mm; }
+.croce { display: grid; grid-template: repeat(3, 17.6mm) / repeat(3, 1fr); gap: 2mm; margin: 1.6mm 0; }
+.croce .k { background: #d9480f; } .croce .k:nth-child(1) { grid-area: 1 / 2; } .croce .k:nth-child(5) { grid-area: 3 / 2; }
+.croce .k:nth-child(2) { grid-area: 2 / 1; } .croce .k:nth-child(3) { grid-area: 2 / 2; } .croce .k:nth-child(4) { grid-area: 2 / 3; }
+.croce svg { width: 9mm; height: 9mm; }
 .k { background: #0b4a4c; color: #fff3da; border-radius: 3.4mm; display: grid; place-items: center; text-align: center; align-content: center; gap: .8mm; }
-.ok { position: absolute; inset: 29%; border-radius: 50%; background: #fff3da; color: #8c2a12; font-size: 17pt; }
+.croce .ok { background: #8c2a12; font-size: 17pt; }
 svg { width: 7mm; height: 7mm; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tasti { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; }
 .tasti .k { height: 19mm; }
@@ -49,8 +50,9 @@ svg { width: 7mm; height: 7mm; fill: none; stroke: currentColor; stroke-width: 2
   <div class="tel" aria-hidden="true">
     <div class="stato"><i></i>Collegato</div>
     <div class="croce">
-      <svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>
-      <div class="k ok">OK</div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div class="k ok">OK</div><div class="k"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></div>
     </div>
     <div class="tasti">
       <div class="k"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-2"/></svg>Indietro</div>
