@@ -56,6 +56,17 @@ export function findFirefox(appDir: string, env = process.env): string | null {
   return existsSync(path) ? path : null;
 }
 
+/** La versione scritta accanto al programma, o null se Firefox non c'è. */
+export function firefoxVersion(appDir: string): string | null {
+  const exe = findFirefox(appDir);
+  if (!exe) return null;
+  try {
+    return `Firefox ${/^Version=(.+)$/m.exec(readFileSync(join(dirname(exe), 'application.ini'), 'utf8'))![1]!.trim()}`;
+  } catch {
+    return 'Firefox';
+  }
+}
+
 /** Scrive solo ciò che è cambiato: Firefox reinstalla il componente quando vede il file nuovo. */
 function put(file: string, content: Buffer): void {
   if (existsSync(file) && readFileSync(file).equals(content)) return;

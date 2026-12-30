@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { delimiter, join } from 'node:path';
+import { log } from './log.ts';
 
 const START_TIMEOUT_MS = 8000;
 
@@ -52,6 +53,8 @@ export class Mpv implements MpvLike {
   #starting: Promise<void> | null = null;
   #replies = new Map<number, { resolve: (data: unknown) => void; reject: (e: Error) => void; onReply?: (data: unknown) => void }>();
   #nextId = 1;
+  /** Lo si sta chiudendo noi. */
+  #leaving = false;
 
   constructor(dataDir: string, extraArgs: string[] = []) {
     this.#dataDir = dataDir;
@@ -67,6 +70,7 @@ export class Mpv implements MpvLike {
   }
 
   quit(): void {
+    this.#leaving = true;
     this.#child?.kill();
   }
 
@@ -108,13 +112,20 @@ export class Mpv implements MpvLike {
       child.once('exit', () => reject(new Error('mpv si è chiuso')));
     });
     exited.catch(() => {});
-    child.once('exit', () => this.#gone(child));
+    child.once('exit', (code, signal) => {
+      // Con Alt+F4 si chiude da solo, e va bene così.
+      if (!this.#leaving) log('video', `mpv si è chiuso (${signal ?? `codice ${code}`})`, code !== 0);
+      this.#gone(child);
+    });
     try {
       this.#attach(await Promise.race([this.#connect(pipe), exited]));
+      await this.#request(['request_log_messages', 'warn']);
       await this.#request(['observe_property', 1, 'paused-for-cache']);
       await this.#request(['observe_property', 2, 'metadata/by-key/icy-title']);
     } catch (error) {
+      this.#leaving = true;
       child.kill();
+      this.#leaving = false;
       throw error;
     }
   }

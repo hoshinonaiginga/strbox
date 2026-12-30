@@ -10,6 +10,7 @@ import type { Order, PageAction, PageReply, Report, View } from '../firefox/api.
 import type { BrowserAction, Key } from '../shared/protocol.ts';
 import { findFirefox, prepareFirefox } from './firefox.ts';
 import type { InputDriver, InputKey } from './input.ts';
+import { describe, log } from './log.ts';
 
 const SITE_KEYS = new Set<Key>(['up', 'down', 'left', 'right', 'ok', 'back', 'playPause']);
 /** Senza il componente si premono i tasti che Firefox ha per le stesse cose. */
@@ -57,6 +58,9 @@ export interface SiteBrowserOptions {
   onChange: () => void;
   onClosed: (error: string | null) => void;
 }
+
+/** Un servizio si scrive per nome, l'indirizzo di un sito no. */
+const label = ({ name }: Wanted) => (/\.\w+$/.test(name) ? 'un sito' : name);
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -157,7 +161,11 @@ export class SiteBrowser {
       arrived: false, alone: false, closing: false, youtube: false, replies: new Map(),
     };
     this.#run = run;
-    void this.#launch(run, exe).catch(() => this.#gone(run, true));
+    log('browser', `${label(wanted)}: si apre`);
+    void this.#launch(run, exe).catch((error: unknown) => {
+      log('browser', `Firefox non parte: ${describe(error)}`, true);
+      this.#gone(run, true);
+    });
     return true;
   }
 
@@ -170,9 +178,13 @@ export class SiteBrowser {
       ...(process.platform === 'win32' ? ['--wait-for-browser'] : []), `http://127.0.0.1:${port}/${run.token}`,
     ], { stdio: 'ignore' });
     run.child = child;
-    child.once('error', () => this.#gone(run, true));
-    child.once('exit', () => {
+    child.once('error', (error) => {
+      log('browser', `Firefox non parte: ${describe(error)}`, true);
+      this.#gone(run, true);
+    });
+    child.once('exit', (code, signal) => {
       run.child = null;
+      if (!run.closing) log('browser', `Firefox si è chiuso (${signal ?? `codice ${code}`})`, code !== 0);
       if (run.link) return;
       if (run.arrived || run.closing) this.#gone(run, false);
       else setTimeout(() => { if (!run.link && !run.arrived) this.#gone(run, !run.closing); }, LOST_MS).unref();
@@ -198,6 +210,7 @@ export class SiteBrowser {
     this.#next = null;
     if (next && !failed) { this.open(next.url, next.name, next.view); return; }
     this.#o.onChange();
+    if (failed) log('browser', `${label(run.wanted)}: non si è aperto`, true);
     this.#o.onClosed(failed ? `Non riesco ad aprire ${run.wanted.name}.` : null);
   }
 
@@ -219,6 +232,7 @@ export class SiteBrowser {
           <p>${run.arrived ? '' : `Apro ${escapeHtml(run.wanted.name)}…`}</p>`);
       } else if (known && req.url === `/${run.token}/vai`) {
         run.arrived = run.alone = true;
+        log('browser', 'Il componente di Streambox non risponde: Firefox si comanda solo con tastiera e touchpad', true);
         res.writeHead(302, { Location: run.wanted.url, 'Referrer-Policy': 'no-referrer' }).end();
         this.#o.onChange();
       } else res.writeHead(404).end();

@@ -91,6 +91,17 @@ Dal NES alla PlayStation 2, con il telefono come controller. I giochi si copiano
 
 Streambox rifà da solo le liste create dagli strumenti: dopo tre giorni se la TV è ferma, dopo dieci anche mentre si guarda, più piano. Se le nuove sono molto più corte tiene le vecchie. Quando manca la rete o internet la TV lo dice, con cosa fare.
 
+## Se qualcosa non va
+
+**Impostazioni → Diagnosi** controlla internet, telefono, video, browser, giochi, liste, guida, disco e i canali che non si sono aperti negli ultimi sette giorni, e scrive in italiano cosa non va. Accanto c'è un QR con lo stesso riassunto e gli ultimi errori: chi guarda la TV fa una foto allo schermo e la manda, chi aiuta inquadra il QR nella foto e legge il testo. Se nessun telefono si può collegare perché manca la rete, lo stesso QR compare da solo nella schermata Telefoni.
+
+**Registro**, dalla stessa schermata, elenca errori e avvenimenti. È anche un file, `registro/registro.txt` nella cartella di Streambox: al massimo circa 4 MB, poi il più vecchio si cancella. Se la volta prima Streambox si era chiuso di colpo, lo scrive all'avvio dopo.
+
+- Non ci finiscono mai testi digitati, codici, chiavi e indirizzi. Ci sono i nomi dei canali aperti; dei film solo «Film».
+- Non esce niente dal PC da solo.
+- Un errore imprevisto del programma ora si scrive lì, invece di aprire una finestra che dal divano non si può chiudere.
+- Prove: `test/e2e-diagnosi.mjs`.
+
 ## Foglio per chi la usa
 
 `foglio/Streambox-istruzioni.pdf`, una pagina A4 da stampare, nasce da `foglio/foglio.html`.
@@ -148,6 +159,10 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 35 | Mentre guardi Rai 1 premi OK | Sopra il video, il programma di adesso e quello dopo |
 | 36 | Apri Browser: usa Ricarica, Zoom, Pagina giù, Pagina indietro dalla scheda Browser | Fanno quello che dicono; Chiudi torna a Streambox |
 | 37 | YouTube: apri un video, premi Schermo intero due volte, poi lascialo andare tre minuti | Si riduce e si ingrandisce; non si ferma |
+| 38 | Impostazioni → Diagnosi | Tutto verde, o un motivo comprensibile per ciò che non lo è |
+| 39 | Fotografa la Diagnosi da circa due metri, mandati la foto su WhatsApp e inquadra il QR da lì | Compare il riassunto in testo |
+| 40 | Apri un canale che non va, poi Diagnosi → Registro | C'è il canale, con il motivo |
+| 41 | Spegni il SOYO da Home → Spegni, riaccendilo e apri il Registro su Tutto | «Chiuso», senza l'errore «si è chiuso di colpo» |
 
 ## Sviluppo
 

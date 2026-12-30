@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 import type { ChannelInfo, Guide, Programme } from '../shared/protocol.ts';
 import { isObject, readJson, writeJson } from './settings.ts';
-import { download } from './source.ts';
+import { download, logUnexpected } from './source.ts';
 
 /** In ordine di preferenza: la seconda riempie i canali che mancano nella prima, e la sostituisce se non risponde. */
 export const GUIDES = ['https://iptv-epg.org/files/epg-it.xml.gz', 'https://epgshare01.online/epgshare01/epg_ripper_IT1.xml.gz'];
@@ -162,6 +162,12 @@ export class TvGuide {
     return guide;
   }
 
+  /** Quanti canali ce l'hanno e di quando è; null se nessun canale lo può avere. */
+  status(): { channels: number; at: number } | null {
+    const channels = italian(this.#channels());
+    return channels.length ? { channels: channels.filter((c) => this.#saved.listings[c.key]).length, at: this.#saved.at } : null;
+  }
+
   /** Adesso e dopo, da scrivere sopra il video. */
   line(id: string, now = Date.now()): string | null {
     const key = italian(this.#channels()).find((c) => c.id === id)?.key;
@@ -191,7 +197,7 @@ export class TvGuide {
     const fresh = now - this.#saved.at < FRESH && now >= this.#saved.at && [...wanted].every((k) => asked.has(k));
     if (wanted.size === 0 || fresh || (!force && now - this.#triedAt < RETRY)) return Promise.resolve();
     this.#triedAt = now;
-    this.#running = this.#load(wanted, now).catch(() => {}).finally(() => { this.#running = null; });
+    this.#running = this.#load(wanted, now).catch((error: unknown) => logUnexpected('guida', error)).finally(() => { this.#running = null; });
     return this.#running;
   }
 
@@ -202,7 +208,10 @@ export class TvGuide {
       if (missing.size === 0) break;
       try {
         Object.assign(found, await parseGuide(await fetchXml(url), missing, now, now + KEPT));
-      } catch { /* si prova l'altra; se manca anche quella resta la copia */ }
+      } catch (error) {
+        // Si prova l'altra; se manca anche quella resta la copia.
+        logUnexpected('guida', error);
+      }
     }
     if (Object.keys(found).length === 0) return;
     // Di un canale sparito dal file nuovo resta quello che si sapeva, finché vale.

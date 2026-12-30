@@ -56,6 +56,7 @@ function draw(): void {
     row('Fonti', button('Film e serie', () => openSources('film')), button('Sport', () => openSources('sport'))),
     row('Abbonamenti', button('Scegli i servizi', () => show('servizi'))),
     row('Telefoni', button('Collega o rimuovi', () => show('telefoni'))),
+    row('Problemi', button('Diagnosi', () => show('diagnosi'))),
     row('Windows',
       ...(settings.openAtLogin === null ? [] : [choice("Apri Streambox all'accensione", settings.openAtLogin, startup(!settings.openAtLogin))]),
       button('Chiudi Streambox', () => tv.quit())),

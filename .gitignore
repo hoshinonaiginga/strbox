@@ -25,6 +25,9 @@ build/
 .env.*
 *.log
 
+# Registro degli errori
+/registro/
+
 # Liste generate da strumenti/canali.mjs
 /canali/
 

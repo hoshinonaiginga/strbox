@@ -6,6 +6,7 @@ import { basename, dirname, extname, join, sep } from 'node:path';
 import { CONSOLE_IDS, CONSOLES, PAD, padBit, type ConsoleId, type PadKey } from '../shared/consoles.ts';
 import type { GameInfo, GamesInfo, Key, Playing } from '../shared/protocol.ts';
 import type { InputDriver } from './input.ts';
+import { describe, log } from './log.ts';
 import { CORES, corePath, findRetroArch, prepareRetroArch } from './retroarch.ts';
 import { isObject, readJson, writeJson } from './settings.ts';
 
@@ -133,13 +134,22 @@ export class Games {
     let child: ChildProcess;
     try {
       child = spawn(exe, prepareRetroArch(exe, game.console, this.#light.includes(id), file, { work: join(this.#o.dataDir, 'giochi'), bios, saves }), { cwd: dirname(exe), stdio: 'ignore' });
-    } catch {
+    } catch (error) {
+      log('giochi', `RetroArch non parte: ${describe(error)}`, true);
       return 'Non riesco ad avviare i giochi: controlla che sul disco del PC ci sia spazio.';
     }
     const run: Run = { game, child, since: Date.now(), closing: false };
     this.#run = run;
-    child.once('error', () => this.#gone(run, true));
-    child.once('exit', (code) => this.#gone(run, !run.closing && (code !== 0 || Date.now() - run.since < START_MS)));
+    log('giochi', `${game.name}, ${console}: si apre`);
+    child.once('error', (error) => {
+      log('giochi', `RetroArch non parte: ${describe(error)}`, true);
+      this.#gone(run, true);
+    });
+    child.once('exit', (code, signal) => {
+      const failed = !run.closing && (code !== 0 || Date.now() - run.since < START_MS);
+      log('giochi', `${game.name}: ${failed ? `si è chiuso da solo dopo ${Math.round((Date.now() - run.since) / 1000)} secondi (${signal ?? `codice ${code}`})` : 'chiuso'}`, failed);
+      this.#gone(run, failed);
+    });
     this.#o.onChange();
     return null;
   }

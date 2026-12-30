@@ -1,6 +1,7 @@
 import type { PhonesInfo } from '../shared/protocol.ts';
 import './field.ts';
 import { openSection, renderLibrary } from './channels.ts';
+import './diagnosis.ts';
 import { openGames } from './games.ts';
 import { renderHome } from './home.ts';
 import { openListings, renderListings } from './listings.ts';

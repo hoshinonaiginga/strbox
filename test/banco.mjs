@@ -66,12 +66,11 @@ export async function bench({ port, pages, env = () => ({}) }, run) {
     executablePath: require('electron'),
     args: [...(linux ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'dati')}`, '.'],
     // Il catalogo vero non si chiama mai: se la prova non ne dà uno finto, non risponde nessuno.
-    env: { ...process.env, NODE_OPTIONS: '', STREAMBOX_PORT: String(port), STREAMBOX_MPV: mpvPath, STREAMBOX_CINEMETA: `${site}/manifest.json`, STREAMBOX_PROBE: `${site}/uno.m3u8`, STREAMBOX_TMDB: `${site}/3`, STREAMBOX_SITES: `${site}/sito`, STREAMBOX_SPORTSDB: `${site}/calendario`, STREAMBOX_GUIDE: `${site}/palinsesto`, STREAMBOX_SHUTDOWN: shutdown,
+    env: { ...process.env, NODE_OPTIONS: '', STREAMBOX_PORT: String(port), STREAMBOX_MPV: mpvPath, STREAMBOX_CINEMETA: `${site}/manifest.json`, STREAMBOX_PROBE: `${site}/uno.m3u8`, STREAMBOX_TMDB: `${site}/3`, STREAMBOX_SITES: `${site}/sito`, STREAMBOX_SPORTSDB: `${site}/calendario`, STREAMBOX_GUIDE: `${site}/palinsesto`, STREAMBOX_SHUTDOWN: shutdown, STREAMBOX_LOG: join(work, 'registro'),
       // Profilo usa e getta: niente avvisi di primo avvio, e solo i siti finti serviti da qui.
       STREAMBOX_BROWSER_PREFS: JSON.stringify({ 'browser.preonboarding.enabled': false, 'termsofuse.bypassNotification': true, 'datareporting.policy.dataSubmissionPolicyBypassNotification': true, 'network.proxy.type': 0 }), ...env(site) },
   });
-  let output = '';
-  app.process().stdout.on('data', (d) => { output += d; });
+  const output = () => readFileSync(join(work, 'registro', 'registro.txt'), 'utf8');
   const browser = await chromium.launch({ args: ['--no-proxy-server'] });
   /** Fotografa tutto lo schermo, finestre degli altri programmi comprese. */
   const screenshot = (name) => {
@@ -161,7 +160,7 @@ export async function bench({ port, pages, env = () => ({}) }, run) {
       const now = await tv.locator('#video').innerText().catch(() => '');
       return (now.includes(name) && now.includes(status)) || now;
     }, `in onda ${name}`);
-    await run({ app, tv, phone, context, step, wait, shot, screenshot, focused, focusIs, key, tab, front, pair, windowOpen, onAir, site, work, errors, output: () => output,
+    await run({ app, tv, phone, context, step, wait, shot, screenshot, focused, focusIs, key, tab, front, pair, windowOpen, onAir, site, work, errors, output,
       spent: () => (existsSync(off) ? readFileSync(off, 'utf8').trim().split('\n') : []) });
   } finally {
     await browser.close();

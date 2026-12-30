@@ -1,6 +1,6 @@
 {
   "name": "streambox",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "App a schermo intero per il mini PC della TV, comandata dal telefono",
   "main": "dist/main.cjs",

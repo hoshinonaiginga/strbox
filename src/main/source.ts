@@ -1,10 +1,16 @@
 // Indirizzi scritti da chi usa la TV: pulizia, scaricamento ed errori da mostrare.
+import { describe, log, logSeldom } from './log.ts';
 
 const MAX_BYTES = 40 * 1024 * 1024;
 const TIMEOUT_MS = 20_000;
 
 /** Errore con un messaggio da mostrare sulla TV. */
 export class SourceError extends Error {}
+
+/** Gli errori con un messaggio sono previsti, e se vengono dalla rete li ha già scritti `download`. */
+export function logUnexpected(area: string, error: unknown): void {
+  if (!(error instanceof SourceError)) log(area, describe(error), true);
+}
 
 export const UNREACHABLE = 'Indirizzo non raggiungibile. Controlla che sia scritto giusto e che internet funzioni.';
 
@@ -29,12 +35,21 @@ export async function reachable(url: string): Promise<boolean> {
 }
 
 /** Scarica al massimo `maxBytes`. `what` è ciò che si sta scaricando, per i messaggi. */
-export async function download(url: string, what = 'della lista', maxBytes = MAX_BYTES, timeoutMs = TIMEOUT_MS, headers: Record<string, string> = {}): Promise<Uint8Array> {
+export async function download(url: string, what?: string, maxBytes?: number, timeoutMs?: number, headers?: Record<string, string>): Promise<Uint8Array> {
+  try {
+    return await fetchBytes(url, what, maxBytes, timeoutMs, headers);
+  } catch (error) {
+    logSeldom('internet', `Scaricamento ${what ?? 'della lista'}: ${error instanceof Error && error.cause ? describe(error.cause) : (error as Error).message}`, true);
+    throw error;
+  }
+}
+
+async function fetchBytes(url: string, what = 'della lista', maxBytes = MAX_BYTES, timeoutMs = TIMEOUT_MS, headers: Record<string, string> = {}): Promise<Uint8Array> {
   let response: Response;
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers });
-  } catch {
-    throw new SourceError(UNREACHABLE);
+  } catch (cause) {
+    throw new SourceError(UNREACHABLE, { cause });
   }
   if (!response.ok) throw new SourceError(`Il sito ${what} ha risposto con un errore (${response.status}).`);
   const chunks: Uint8Array[] = [];
@@ -46,7 +61,7 @@ export async function download(url: string, what = 'della lista', maxBytes = MAX
       chunks.push(chunk);
     }
   } catch (error) {
-    throw error instanceof SourceError ? error : new SourceError(`Lo scaricamento ${what} si è interrotto. Riprova.`);
+    throw error instanceof SourceError ? error : new SourceError(`Lo scaricamento ${what} si è interrotto. Riprova.`, { cause: error });
   }
   return Buffer.concat(chunks);
 }

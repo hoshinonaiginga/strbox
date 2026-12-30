@@ -4,6 +4,7 @@
 import { fork } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
+import { log } from './log.ts';
 
 const TOOLS: Record<string, string[]> = { 'italia.m3u': ['canali', 'italia'], 'mondo.m3u': ['canali', 'mondo'], 'radio.m3u': ['radio'], 'application.ini': ['firefox'] };
 const HOUR = 3_600_000;
@@ -82,12 +83,22 @@ export class Upkeep {
 export function startTool(dir: string): UpkeepOptions['start'] {
   return (tool, args) => {
     const child = fork(join(dir, `${tool}.mjs`), args, {
-      execPath: process.execPath, execArgv: [], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      execPath: process.execPath, execArgv: [], env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
+    const name = [tool, ...args.filter((a) => !a.startsWith('--'))].join(' ');
+    /** L'ultima cosa che ha detto: se non riesce, è il motivo. */
+    let said = '';
+    for (const output of [child.stdout, child.stderr]) output?.setEncoding('utf8').on('data', (text: string) => { said = `${said}${text}`.slice(-400); });
+    let stopped = false;
+    log('strumenti', `${name}: comincia`);
     const done = new Promise<boolean>((resolve) => {
       child.once('error', () => resolve(false));
-      child.once('exit', (code) => resolve(code === 0));
+      child.once('exit', (code) => {
+        if (stopped) log('strumenti', `${name}: interrotto, si sta usando la TV`);
+        else log('strumenti', code === 0 ? `${name}: fatto` : `${name}: non riuscito. ${said.trim().split('\n').at(-1)}`, code !== 0);
+        resolve(code === 0);
+      });
     });
-    return { done, stop: () => { if (child.connected) child.disconnect(); } };
+    return { done, stop: () => { stopped = true; if (child.connected) child.disconnect(); } };
   };
 }

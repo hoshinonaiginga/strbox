@@ -1,27 +1,33 @@
-import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, powerMonitor, powerSaveBlocker, shell } from 'electron';
+import { statSync } from 'node:fs';
+import { release } from 'node:os';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
 import type { Applied, Field, MenuId, NavAction, PhonesInfo, Place, Section, SettingsInfo, SourceInfo, Style, Title, TitleDetail } from '../shared/protocol.ts';
 import { Addons } from './addons.ts';
 import { categoryList } from './categories.ts';
 import { SiteBrowser } from './browser.ts';
-import { Connection } from './connection.ts';
+import { Connection, internetWorks } from './connection.ts';
 import { DeviceStore } from './devices.ts';
+import { diagnose } from './diagnosis.ts';
+import { firefoxVersion } from './firefox.ts';
 import { Fixtures } from './fixtures.ts';
 import { Games } from './games.ts';
 import { TvGuide } from './guide.ts';
 import { createInput } from './input.ts';
 import { Library } from './library.ts';
+import { closeLog, describe, log, logSeldom, openLog, where } from './log.ts';
 import { Mpv } from './mpv.ts';
 import { lanAddresses } from './network.ts';
 import { Pairing } from './pairing.ts';
 import { Player } from './player.ts';
 import { powerOff } from './power.ts';
 import { Progress } from './progress.ts';
+import { findRetroArch } from './retroarch.ts';
 import { RemoteServer } from './server.ts';
 import { findService, serviceList, serviceUrl } from './services.ts';
 import { Settings } from './settings.ts';
-import { cleanSource, isFile, reachable, SourceError, UNREACHABLE } from './source.ts';
+import { cleanSource, isFile, logUnexpected, reachable, SourceError, UNREACHABLE } from './source.ts';
 import { isTmdbKey, Tmdb } from './tmdb.ts';
 import { startTool, Upkeep } from './upkeep.ts';
 import type { View } from '../firefox/api.ts';
@@ -61,8 +67,17 @@ function createWindow(): BrowserWindow {
     done({ responseHeaders: { ...Object.fromEntries(kept), 'Access-Control-Allow-Origin': ['*'] } });
   });
   w.webContents.on('render-process-gone', (_event, details) => {
-    if (details.reason !== 'clean-exit') w.webContents.reload();
+    if (details.reason === 'clean-exit') return;
+    log('schermata', `La schermata si è chiusa (${details.reason}, codice ${details.exitCode}) e si ricarica`, true);
+    w.webContents.reload();
   });
+  w.webContents.on('console-message', ({ level, message, lineNumber }) => {
+    // Loghi e locandine che mancano sono normali.
+    if (level === 'error' && !message.startsWith('Failed to load resource')) logSeldom('schermata', `${message} (riga ${lineNumber})`, true);
+  });
+  w.on('unresponsive', () => log('schermata', 'La schermata non risponde', true));
+  w.on('responsive', () => log('schermata', 'La schermata risponde di nuovo'));
+  w.on('session-end', () => closeLog('Windows si spegne'));
   return w;
 }
 
@@ -110,6 +125,7 @@ async function run(): Promise<void> {
   const fixtures = new Fixtures(join(dataDir, 'partite.json'), () => settings.teams, () => toTv('sport', fixtures.info()));
   const wantsSport = () => !settings.hidden.includes('sport');
   const connection = new Connection((state) => {
+    log('internet', { ok: 'Funziona di nuovo', 'niente-internet': 'Internet non funziona', 'niente-rete': 'Il PC non è collegato alla rete' }[state], state !== 'ok');
     toTv('network', state);
     // Tornato internet, si recupera quello che all'avvio non si era potuto scaricare.
     if (state === 'ok') { void library.refreshAll(); void addons.refresh(); if (wantsSport()) void fixtures.retryNow(); refreshGuide(true); }
@@ -209,6 +225,7 @@ async function run(): Promise<void> {
       addons.addSite(url, new URL(url).hostname.replace(/^www\./, ''), place);
       return null;
     } catch (error) {
+      logUnexpected('fonti', error);
       return error instanceof SourceError ? error.message : 'Non riesco a salvare questa fonte su questo PC.';
     }
   }
@@ -365,7 +382,31 @@ async function run(): Promise<void> {
   ipcMain.on('player-key', (_e, action: NavAction | 'playPause') => player.key(action));
   ipcMain.on('open-browser', () => openSite(FIRST_PAGE, 'il browser', 'free'));
   ipcMain.on('quit', () => app.quit());
-  ipcMain.handle('power-off', powerOff);
+  ipcMain.handle('power-off', async () => {
+    log('avvio', 'Dalla TV è stato chiesto di spegnere il PC');
+    const accepted = await powerOff();
+    if (!accepted) log('avvio', 'Windows non ha accettato lo spegnimento', true);
+    return accepted;
+  });
+  ipcMain.handle('get-diagnosis', () => diagnose({
+    version: app.getVersion(),
+    network: async () => (await internetWorks() ? 'ok' : lanAddresses().length > 0 ? 'niente-internet' : 'niente-rete'),
+    phones: () => {
+      const paired = devices.list();
+      return { paired: paired.length, connected: paired.filter((d) => server.isConnected(d.id)).length, error: serverError };
+    },
+    mpv: () => mpv.command(['get_property', 'mpv-version']),
+    lastVideo: () => player.lastVideo,
+    firefox: () => firefoxVersion(app.getAppPath()),
+    games: () => (settings.hidden.includes('giochi') ? null : findRetroArch(app.getAppPath()) !== null),
+    lists: () => {
+      const { lists, channels } = library.info();
+      const files = new Map(library.sources().map(({ id, source }) => [id, isFile(source) ? statSync(source, { throwIfNoEntry: false })?.mtimeMs : undefined]));
+      return { lists: lists.length, channels: channels.length, oldest: Math.min(...lists.map((l) => files.get(l.id) ?? Date.parse(l.updatedAt))) };
+    },
+    guide: () => (settings.hidden.includes('tv') ? null : guide.status()),
+    folder: dataDir,
+  }));
   ipcMain.handle('get-phones', phonesInfo);
 
   // Con la schermata aperta si tiene aggiornato il codice (scade) e l'indirizzo (può cambiare).
@@ -385,6 +426,7 @@ async function run(): Promise<void> {
     await server.start();
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
+    log('telefono', `Il collegamento con il telefono non è partito: ${describe(error)}`, true);
     serverError = code === 'EADDRINUSE'
       ? `La porta ${PORT} è già usata da un altro programma: il telefono non può collegarsi.`
       : `Il collegamento con il telefono non è partito (${code ?? 'errore sconosciuto'}).`;
@@ -401,9 +443,23 @@ async function run(): Promise<void> {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  // `STREAMBOX_LOG` serve alle prove.
+  openLog(process.env.STREAMBOX_LOG || join(app.getAppPath(), 'registro'));
+  log('avvio', `Streambox ${app.getVersion()}, ${process.platform} ${release()}`);
+  // Senza questo Electron mostrerebbe una finestra d'errore, che dal divano non si può chiudere.
+  process.on('uncaughtException', (error) => log('programma', `${describe(error)} ${where(error)}`, true));
+  process.on('unhandledRejection', (error) => log('programma', `${describe(error)} ${where(error)}`, true));
+  app.on('child-process-gone', (_e, { type, reason, exitCode }) => {
+    if (reason !== 'clean-exit') log('programma', `Una parte di Electron si è chiusa: ${type} (${reason}, codice ${exitCode})`, true);
+  });
   app.on('window-all-closed', () => app.quit());
-  void app.whenReady().then(run).catch((error: unknown) => {
-    console.error('Avvio non riuscito:', error);
+  app.on('quit', () => closeLog());
+  void app.whenReady().then(() => {
+    powerMonitor.on('suspend', () => log('avvio', 'Il PC va in sospensione'));
+    powerMonitor.on('resume', () => log('avvio', 'Il PC si è risvegliato'));
+    return run();
+  }).catch((error: unknown) => {
+    log('avvio', `Avvio non riuscito: ${describe(error)} ${where(error)}`, true);
     app.exit(1);
   });
 }

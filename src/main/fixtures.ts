@@ -1,7 +1,7 @@
 // Partite di oggi e dei prossimi giorni, da TheSportsDB (chiave pubblica gratuita). Si tengono su disco: si vedono subito e anche senza internet.
 import type { Fixture, League, SportInfo } from '../shared/protocol.ts';
 import { isObject, readJson, writeJson } from './settings.ts';
-import { download } from './source.ts';
+import { download, logUnexpected } from './source.ts';
 
 const API = process.env.STREAMBOX_SPORTSDB || 'https://www.thesportsdb.com/api/v1/json/123';
 const TIMEOUT_MS = 15_000;
@@ -137,7 +137,8 @@ export class Fixtures {
         this.#saved[league.id] = { at: now, list: await this.#league(league) };
         writeJson(this.#file, this.#saved);
         this.#onChange();
-      } catch {
+      } catch (error) {
+        logUnexpected('sport', error);
         this.#stuck = league.id;
         // Se il servizio ha detto basta, insistere peggiora: si tiene quello che si sapeva e si riprova più tardi.
         break;

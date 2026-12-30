@@ -1,6 +1,8 @@
 // Scelte fatte nella schermata Impostazioni.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { MENU_IDS, type MenuId, type Style } from '../shared/protocol.ts';
+import { log } from './log.ts';
 
 /** Legge un file JSON; se è rovinato lo mette da parte e parte da `fallback`. */
 export function readJson<T>(file: string, fallback: T, valid: (data: unknown) => boolean): T {
@@ -10,6 +12,7 @@ export function readJson<T>(file: string, fallback: T, valid: (data: unknown) =>
     if (!valid(data)) throw new Error('formato inatteso');
     return data as T;
   } catch {
+    log('dati', `${basename(file)} era rovinato: messo da parte, si ricomincia da vuoto`, true);
     renameSync(file, `${file}.rovinato`);
     return fallback;
   }

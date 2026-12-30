@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import type { LibraryInfo, Section } from '../shared/protocol.ts';
 import { isHlsStream, parseM3u, type Channel } from './m3u.ts';
 import { isObject, readJson, writeJson } from './settings.ts';
-import { cleanSource, download, isFile, SourceError } from './source.ts';
+import { cleanSource, download, isFile, logUnexpected, SourceError } from './source.ts';
 
 const MAX_RECENTS = 12;
 
@@ -163,6 +163,7 @@ export class Library {
       await run();
       return null;
     } catch (error) {
+      logUnexpected('liste', error);
       return error instanceof SourceError ? error.message : 'Non riesco a salvare la lista su questo PC.';
     }
   }

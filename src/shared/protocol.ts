@@ -292,6 +292,33 @@ export interface SettingsInfo {
   version: string;
 }
 
+/** Una riga del registro. */
+export interface LogLine {
+  at: number;
+  bad: boolean;
+  /** Una parola: canale, internet, telefono… */
+  area: string;
+  text: string;
+}
+
+export type CheckState = 'ok' | 'attenzione' | 'errore';
+
+export interface Check {
+  name: string;
+  state: CheckState;
+  text: string;
+}
+
+export interface Diagnosis {
+  checks: Check[];
+  /** Versioni, e da quanto è aperto. */
+  about: string;
+  /** Immagine del QR con il riassunto. */
+  qr: string;
+  /** Ultime righe del registro, dalla più recente. */
+  lines: LogLine[];
+}
+
 export interface League {
   id: string;
   name: string;
@@ -405,6 +432,8 @@ export interface TvApi {
   getNetwork(): Promise<NetworkState>;
   onNetwork(cb: (state: NetworkState) => void): void;
   setOpenAtLogin(open: boolean): Promise<SettingsInfo>;
+  /** Controlla ogni pezzo: può volerci qualche secondo. */
+  getDiagnosis(): Promise<Diagnosis>;
   openBrowser(): void;
   quit(): void;
   /** Falso se il PC non si spegne. */

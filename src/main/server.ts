@@ -11,6 +11,7 @@ import {
 } from '../shared/protocol.ts';
 import type { Device, DeviceStore } from './devices.ts';
 import type { InputDriver } from './input.ts';
+import { log, logSeldom } from './log.ts';
 import { isPrivateAddress, lanAddresses } from './network.ts';
 import type { Pairing } from './pairing.ts';
 
@@ -233,6 +234,7 @@ export class RemoteServer {
     const allowed = req.url === '/ws' && isPrivateAddress(req.socket.remoteAddress)
       && this.#isOurHost(host) && origin === `http://${host}` && unpaired < MAX_UNPAIRED;
     if (!allowed) {
+      logSeldom('telefono', 'Rifiutato un collegamento che non viene dalla nostra pagina', true);
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
@@ -262,7 +264,9 @@ export class RemoteServer {
       // Telefono sparito mentre trascinava: il tasto non deve restare premuto.
       if (client.holding) this.#o.input.hold(false);
       if (client.pad) this.#pad();
-      if (client.device) this.#o.onPhonesChanged?.();
+      if (!client.device) return;
+      log('telefono', `${client.device.name}: scollegato`);
+      this.#o.onPhonesChanged?.();
     });
     socket.on('message', (data, isBinary) => {
       const msg = isBinary ? null : parseMessage(data.toString());
@@ -292,6 +296,7 @@ export class RemoteServer {
       this.#welcome(client, device);
       this.#o.onPaired?.(device.name);
     } else {
+      log('telefono', check.reason === 'locked' ? 'Troppi codici sbagliati' : 'Codice sbagliato o scaduto', true);
       this.#send(client, { t: 'pair-failed', reason: check.reason, retryInSeconds: check.retryInSeconds });
       this.#o.onPhonesChanged?.();
     }
@@ -302,6 +307,7 @@ export class RemoteServer {
     client.device = device;
     // Lo stesso telefono, ricollegato: il collegamento di prima può sembrare ancora vivo, ma i suoi tasti non valgono più.
     for (const c of this.#clients) if (c !== client && c.device?.id === device.id && c.pad) this.#release(c);
+    log('telefono', `${device.name}: collegato`);
     this.#send(client, { t: 'welcome', name: device.name });
     this.#sendState(client);
     this.#o.onPhonesChanged?.();
@@ -404,11 +410,19 @@ export class RemoteServer {
     else if (tv.page()) { tv.pageText(text); result = 'ok'; }
     else if (!input.available) result = 'unavailable';
     else result = (await input.text(text)) ? 'ok' : 'failed';
+    if (result === 'failed') this.#refused();
     this.#send(client, { t: 'typed', id, result });
   }
 
   #report(client: Client, ok: boolean): void {
-    if (!ok) this.#send(client, { t: 'input-failed' });
+    if (ok) return;
+    if (this.#o.input.available) this.#refused();
+    this.#send(client, { t: 'input-failed' });
+  }
+
+  /** Senza dire quale tasto o quale testo. */
+  #refused(): void {
+    logSeldom('telefono', 'Windows non ha accettato un comando: davanti c\'è una sua finestra protetta?', true);
   }
 
   #sendState(client: Client): void {

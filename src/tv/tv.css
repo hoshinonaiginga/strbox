@@ -234,6 +234,8 @@ progress::-webkit-progress-value { background: #fff; }
 #abbina { display: flex; gap: 3vw; align-items: flex-start; }
 #qr-box { flex: none; width: 42vh; height: 42vh; background: #fff; border-radius: .8vh; overflow: hidden; }
 #qr { width: 100%; height: 100%; display: block; }
+/* Quello della Diagnosi è più fitto, e va letto da una foto. */
+#abbina:has(#errore-foto:not([hidden])) #qr-box { width: 54vh; height: 54vh; }
 #steps { display: grid; gap: 1.6vh; }
 #url { font-size: 1.15rem; }
 #code { font-size: 3rem; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -244,6 +246,26 @@ progress::-webkit-progress-value { background: #fff; }
 .elenco li { display: flex; align-items: center; justify-content: space-between; gap: 1vw; }
 .elenco li button { min-width: 0; }
 .elenco small { display: block; color: var(--quiet); font-size: .8rem; }
+
+/* Diagnosi */
+#diagnosi { gap: 3vh; }
+#diagnosi-tutto { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 54vh; gap: 3vw; }
+#diagnosi-voci { list-style: none; padding: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1.1vh; }
+#diagnosi-voci li { flex: none; display: grid; grid-template-columns: 1.6em 5.4em minmax(0, 1fr); align-items: baseline; gap: .8vw; line-height: 1.3; }
+#diagnosi-voci i { justify-self: center; width: 1.5em; line-height: 1.5; border-radius: 50%; text-align: center; font-style: normal; font-weight: 800; background: #2f8f4e; color: #fff; }
+#diagnosi-voci .attenzione i { background: #ffd23f; color: #141414; }
+#diagnosi-voci .errore i { background: #d3261b; }
+#diagnosi-voci b { font-weight: 700; }
+#diagnosi-foto { display: grid; gap: 2vh; align-content: start; }
+#diagnosi-qr { width: 54vh; height: 54vh; display: block; background: #fff; }
+#diagnosi > .line { align-items: center; }
+#diagnosi > .line button { flex: none; white-space: nowrap; }
+#diagnosi-info { font-size: .8rem; }
+#registro { gap: 2.4vh; padding-bottom: 0; }
+#registro .voci { padding-bottom: 5vh; }
+#registro .voci button { font-size: 1rem; padding-block: 1.1vh; scroll-margin-bottom: 5vh; overflow-wrap: anywhere; }
+/* Lì l'assenza di rete è già scritta. */
+:is([data-schermo=diagnosi], [data-schermo=registro]) #avviso { display: none; }
 
 /* Senza rete: sta sopra a tutto, in basso, finché non torna. */
 #avviso { position: fixed; left: 0; right: 0; bottom: 0; padding: 2.4vh 5vw 5vh; background: #ffd23f; color: #141414; font-size: 1.25rem; font-weight: 600; animation: sale .42s var(--ease) backwards; }
@@ -439,6 +461,8 @@ progress::-webkit-progress-value { background: #fff; }
   #attesa { height: 1.2vh; }
   #attesa div { background: var(--senape); }
   .stato { font-weight: 600; }
+  :is([data-schermo=diagnosi], [data-schermo=registro]) #strisce { display: none !important; }
+  #diagnosi-qr { border-radius: 2.4vh; border: 1vh solid var(--crema); }
   #avviso { background: var(--senape); color: var(--ink); }
 }
 

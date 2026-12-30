@@ -239,7 +239,10 @@
           <p id="altri" class="quiet"></p>
           <p class="quiet">Se la pagina non si apre, in Windows questa rete dev'essere una «Rete privata».</p>
         </div>
-        <p id="errore" hidden></p>
+        <div>
+          <p id="errore" hidden></p>
+          <p id="errore-foto" class="quiet" hidden>Se non si risolve, fai una foto a questo codice e mandala a chi ti aiuta.</p>
+        </div>
       </section>
       <section id="abbinati">
         <h2>Telefoni abbinati</h2>
@@ -248,6 +251,33 @@
       </section>
     </div>
     <div class="line"><button type="button" id="telefoni-indietro">Indietro</button></div>
+  </main>
+
+  <main id="diagnosi" class="screen" hidden>
+    <h1>Diagnosi</h1>
+    <div id="diagnosi-tutto">
+      <ul id="diagnosi-voci"></ul>
+      <section id="diagnosi-foto" hidden>
+        <img id="diagnosi-qr" alt="Codice QR con il riassunto della diagnosi">
+        <p>Fai una foto allo schermo e mandala a chi ti aiuta.</p>
+      </section>
+    </div>
+    <div class="line">
+      <button type="button" id="diagnosi-ancora">Controlla di nuovo</button>
+      <button type="button" id="diagnosi-registro">Registro</button>
+      <button type="button" id="diagnosi-indietro">Indietro</button>
+      <p id="diagnosi-info" class="quiet"></p>
+    </div>
+  </main>
+  <main id="registro" class="screen" hidden>
+    <h1>Registro</h1>
+    <div class="line">
+      <button type="button" id="registro-tutto">Tutto</button>
+      <button type="button" id="registro-errori">Solo errori</button>
+      <button type="button" id="registro-indietro">Indietro</button>
+    </div>
+    <p id="registro-vuoto" class="quiet">Nessun errore.</p>
+    <div id="registro-righe" class="voci"></div>
   </main>
 
   <p id="avviso" role="alert" hidden></p>

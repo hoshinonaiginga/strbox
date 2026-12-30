@@ -433,7 +433,7 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
   });
 
   await step('decodifica riportata nel registro, senza indirizzi; nessun errore nelle pagine', async () => {
-    assert.match(output(), /video h264 640x360, decodifica hardware: \w+/);
+    assert.match(output(), /in onda, h264 640x360, decodifica hardware: \w+/);
     assert.doesNotMatch(output(), /127\.0\.0\.1|m3u/);
     assert.deepEqual(errors.filter((e) => !/404|503/.test(e)), []);
   });

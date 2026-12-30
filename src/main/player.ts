@@ -1,5 +1,6 @@
 // Canale, radio o film in onda: apertura, cambio, errori. Non resta mai fermo su uno schermo nero.
 import type { NavAction, PlayerInfo } from '../shared/protocol.ts';
+import { log, logSeldom } from './log.ts';
 import { MpvMissing, type MpvEvent, type MpvLike } from './mpv.ts';
 
 /** Quello che si può aprire. Un canale di una lista va bene così com'è. */
@@ -35,6 +36,27 @@ export interface PlayerTimes {
 
 const TIMES: PlayerTimes = { start: 15_000, filmStart: 30_000, stall: 20_000, zap: 300, seen: 20_000, progress: 5000 };
 const SEEK_SECONDS = 10;
+/** mpv spiega perché non riesce ad aprire un canale un attimo dopo aver detto che non ci riesce. */
+const WHY_MS = 300;
+
+/** Un messaggio di mpv tradotto in un motivo, o null se non lo è. */
+export function whyFrom(text: string): string | null {
+  const status = Number(/HTTP error (\d{3})/.exec(text)?.[1]);
+  if ([401, 403, 451].includes(status)) return `bloccato (${status})`;
+  if (status === 404 || status === 410) return `non c'è più (${status})`;
+  if (status >= 500) return `server guasto (${status})`;
+  if (status) return `rifiutato (${status})`;
+  if (/resolve hostname|not known|no such host/i.test(text)) return 'indirizzo non trovato';
+  if (/timed? ?out/i.test(text)) return 'non risponde';
+  if (/refused|unreachable|no route/i.test(text)) return 'server spento';
+  if (/recognize file format|Invalid data found/i.test(text)) return 'non è un video';
+  return null;
+}
+
+/** mpv scrive nomi di server che la pulizia del registro, da sola, non riconoscerebbe. */
+const hideHosts = (text: string) => text.replace(/\b(?:[\w-]+\.)+(?!(?:dll|so|exe)\b)[a-z]{2,}\b|\b\d+(?:\.\d+){3}\b/gi, '[server]');
+/** Dei film non si segna quale. */
+const label = (item: Playable) => (item.kind === 'film' ? 'Film' : item.name);
 
 export class Player {
   #mpv: MpvLike;
@@ -51,6 +73,10 @@ export class Player {
   #attempt = 0;
   #entry: unknown = null;
   #started: unknown = null;
+  /** Perché quello che si sta aprendo non va, se mpv lo dice. */
+  #hint: { why: string | null } = { why: null };
+  /** Formato dell'ultimo video partito, e se lo decodifica la scheda grafica. */
+  lastVideo: string | null = null;
   #startTimer: NodeJS.Timeout | undefined;
   #stallTimer: NodeJS.Timeout | undefined;
   #zapTimer: NodeJS.Timeout | undefined;
@@ -132,9 +158,11 @@ export class Player {
     this.#playing = false;
     this.#title = null;
     this.#entry = null;
+    this.#hint = { why: null };
+    log('canale', `${label(channel)}: si apre`);
     this.#notify();
     this.#startTimer = setTimeout(
-      () => this.#end(`«${channel.name}» non risponde. Può essere spento o non raggiungibile.`), film ? this.#times.filmStart : this.#times.start);
+      () => this.#fail(`«${channel.name}» non risponde. Può essere spento o non raggiungibile.`, 'non risponde'), film ? this.#times.filmStart : this.#times.start);
 
     void (async () => {
       await this.#mpv.command(['set_property', 'user-agent', channel.userAgent ?? 'libmpv']);
@@ -149,13 +177,19 @@ export class Player {
       this.#showName();
     })().catch((error: unknown) => {
       if (attempt !== this.#attempt) return;
-      this.#end(error instanceof MpvMissing
-        ? 'Manca mpv, il programma che riproduce i video.'
-        : 'Il lettore video si è chiuso. Riprova.', false);
+      if (error instanceof MpvMissing) this.#fail('Manca mpv, il programma che riproduce i video.', 'manca mpv', false);
+      else this.#fail('Il lettore video si è chiuso. Riprova.', 'mpv non va', false);
     });
   }
 
   #event(e: MpvEvent): void {
+    if (e.event === 'log-message') {
+      const text = hideHosts(`${e.prefix}: ${e.text}`);
+      const why = whyFrom(text);
+      this.#hint.why ??= why;
+      // Se spiega perché un canale non si apre, l'errore è già quello del canale.
+      logSeldom('mpv', text, e.level !== 'warn' && why === null && !/Failed to open/.test(text));
+    }
     if (e.event === 'start-file') this.#started = e.playlist_entry_id;
     // Tasto premuto con la finestra del video in primo piano.
     if (e.event === 'client-message' && Array.isArray(e.args) && e.args[0] === 'streambox') this.key(e.args[1]);
@@ -169,18 +203,18 @@ export class Player {
         if (this.channel?.kind === 'film') this.#filmStarted(this.channel);
         this.#seenTimer = setTimeout(() => { if (this.channel) this.onSeen(this.channel.id); }, this.#times.seen);
         this.#notify();
-        void this.#logDecoder();
+        if (this.channel) void this.#logDecoder(label(this.channel));
         break;
       case 'end-file':
         if (e.playlist_entry_id !== this.#entry) break;
         // Il canale rimanda a un'altra playlist: si segue quella.
         if (e.reason === 'redirect') this.#entry = e.playlist_insert_id;
-        else if (e.reason === 'error') this.#end(`«${name}» non è disponibile in questo momento.`);
+        else if (e.reason === 'error') this.#fail(`«${name}» non è disponibile in questo momento.`, 'non si apre');
         else if (e.reason === 'eof' && this.channel?.kind === 'film') {
           this.onProgress(this.channel.id, 1, 1);
           this.#playing = false;
           this.#end(null, true, true);
-        } else if (e.reason === 'eof') this.#end(`«${name}» ha smesso di trasmettere.`);
+        } else if (e.reason === 'eof') this.#fail(`«${name}» ha smesso di trasmettere.`, 'ha smesso di trasmettere');
         break;
       case 'property-change':
         if (e.name === 'metadata/by-key/icy-title') {
@@ -192,10 +226,17 @@ export class Player {
         if (e.name !== 'paused-for-cache') break;
         clearTimeout(this.#stallTimer);
         if (e.data === true && this.#playing) {
-          this.#stallTimer = setTimeout(() => this.#end(`«${name}» si è interrotto.`), this.#times.stall);
+          this.#stallTimer = setTimeout(() => this.#fail(`«${name}» si è interrotto.`, 'si è interrotto'), this.#times.stall);
         }
         break;
     }
+  }
+
+  #fail(error: string, why: string, stopMpv = true): void {
+    const channel = this.channel;
+    const hint = this.#hint;
+    if (channel) setTimeout(() => log('canale', `${label(channel)}: ${hint.why ?? why}`, true), WHY_MS).unref();
+    this.#end(error, stopMpv);
   }
 
   #end(error: string | null, stopMpv = true, finished = false): void {
@@ -239,11 +280,13 @@ export class Player {
     if (typeof position === 'number' && position > 0) this.onProgress(film.id, position, Number(duration) || 0);
   }
 
-  /** Riga di controllo: dice se la decodifica passa dalla scheda grafica. Niente indirizzi. */
-  async #logDecoder(): Promise<void> {
+  /** Dice se la decodifica passa dalla scheda grafica. */
+  async #logDecoder(name: string): Promise<void> {
     const get = (name: string) => this.#mpv.command(['get_property', name]).catch(() => '-');
     const [hwdec, codec, width, height] = await Promise.all([get('hwdec-current'), get('video-format'), get('width'), get('height')]);
-    console.log(`video ${codec} ${width}x${height}, decodifica hardware: ${hwdec}`);
+    // Una radio non ha immagine.
+    if (typeof width === 'number') this.lastVideo = `${codec} ${width}x${height}, decodifica hardware: ${hwdec}`;
+    log('canale', `${name}: in onda${typeof width === 'number' ? `, ${this.lastVideo}` : ''}`);
   }
 
   #send(args: unknown[]): void {

@@ -55,6 +55,7 @@ const api: TvApi = {
   getNetwork: () => ipcRenderer.invoke('get-network'),
   onNetwork: on('network'),
   setOpenAtLogin: (open) => ipcRenderer.invoke('set-open-at-login', open),
+  getDiagnosis: () => ipcRenderer.invoke('get-diagnosis'),
   play: (ids, index) => ipcRenderer.send('play', ids, index),
   playerKey: (action) => ipcRenderer.send('player-key', action),
   openBrowser: () => ipcRenderer.send('open-browser'),
