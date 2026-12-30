@@ -5,7 +5,15 @@ import { execFileSync } from 'node:child_process';
 import { bench } from './banco.mjs';
 
 const json = (res, data) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); return true; };
-const html = (res, body) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><title>Prova</title>${body}`); return true; };
+/** I siti si aprono in Firefox, che da qui non si vede: ogni pagina finta racconta dove sta la cornice e cosa fa il video. */
+const TELL = `<script>window.keys = []; addEventListener('keydown', (e) => keys.push(e.code)); let told; addEventListener('pageshow', () => { told = null; }); setInterval(() => {
+  const r = [...document.body.children, ...(document.fullscreenElement?.children ?? [])].find((e) => e.style.zIndex === '2147483647');
+  const b = r && r.style.display !== 'none' && r.getBoundingClientRect(); const v = document.querySelector('video');
+  const now = JSON.stringify({ path: location.pathname + location.search, title: document.title, full: document.fullscreenElement !== null && (document.querySelector('.html5-video-player') ?? document.fullscreenElement).getBoundingClientRect().width === innerWidth, keys, wide: innerWidth > screen.width * 0.95, at: v && Math.round(v.currentTime), paused: v?.paused,
+    ring: b ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.textContent : null, pointer: getComputedStyle(document.body).cursor });
+  if (now !== told) { told = now; fetch('/racconta?' + encodeURIComponent(now)); } }, 100)</script>`;
+let seen = {};
+const html = (res, body) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><title>Prova</title><body>${body}${TELL}`); return true; };
 const requests = [];
 let internet = true;
 
@@ -43,6 +51,7 @@ function calendar(name, res) {
 }
 
 function pages(name, res, at) {
+  if (name.startsWith('racconta?')) { seen = JSON.parse(decodeURIComponent(name.slice(9))); return res.writeHead(204).end(); }
   requests.push(name);
   // I canali della prova e il controllo di internet smettono insieme.
   if (!internet && name.endsWith('uno.m3u8')) return res.writeHead(503).end();
@@ -83,12 +92,13 @@ function pages(name, res, at) {
     ] });
     case 'chiave-segreta/link/stream/series/ttseries1%3A2%3A1.json': return json(res, { streams: [{ infoHash: 'c'.repeat(40) }] });
     // Un servizio finto: accesso con una casella, riquadri, un video che copre la pagina.
-    case 'sito': case 'sito/netflix': case 'sito/dazn': return html(res, `<h1>Un sito</h1><input id="q" style="font-size:30px"><br>
+    case 'sito': case 'sito/netflix': case 'sito/dazn': case 'sito/libero': return html(res, `<h1>Un sito</h1><input id="q" style="font-size:30px"><br>
       <style>a,button{display:inline-block;width:260px;height:150px;margin:30px;background:#357;color:#fff}</style>
-      ${[1, 2, 3].map((n) => `<a href="/sito/film${n}"><button>Film ${n}</button></a>`).join('')}`);
-    case 'sito/film2': return html(res, `<body style="margin:0"><video src="${at}/filmato.mp4" style="position:fixed;inset:0;width:100vw;height:100vh"></video>
-      <button style="position:fixed;right:40px;bottom:40px;width:200px;height:60px" onclick="document.title='saltata'">Salta intro</button>
-      <script>window.keys=[];addEventListener('keydown', (e) => { if (e.isTrusted) keys.push(e.key); });</script>`);
+      ${[1, 2, 3].map((n) => `<a href="/sito/film${n}"><button>Film ${n}</button></a>`).join('')}
+      <div role="dialog" style="display:none;position:fixed;inset:auto 0 0;background:#fff"><button onclick="this.parentElement.remove();sessionStorage.risposto=1">Rifiuta</button></div>
+      <script>if (!sessionStorage.risposto) setTimeout(() => { const d = document.querySelector('[role=dialog]'); if (d) d.style.display = 'block'; }, 900);</script>`);
+    case 'sito/film2': return html(res, `<style>body{margin:0}</style><video src="${at}/filmato.webm" style="position:fixed;inset:0;width:100vw;height:100vh"></video>
+      <button style="position:fixed;right:40px;bottom:40px;width:200px;height:60px" onclick="document.title='saltata'">Salta intro</button>`);
     default:
   }
   if (name.startsWith('calendario/')) return calendar(name, res);
@@ -102,9 +112,12 @@ function pages(name, res, at) {
       if (!document.cookie.includes('risposto')) setTimeout(() => { d.style.display = 'block'; }, 1000);</script>`);
   }
   if (name.startsWith('watch?')) {
-    return html(res, `<ytd-app></ytd-app><video src="${at}/filmato.mp4" loop muted></video><button class="ytp-fullscreen-button">S</button>
-      <script>document.querySelector('button').onclick = () => document.querySelector('video').requestFullscreen().then(() => { document.title = 'pieno'; });
-      const v = document.querySelector('video'); Object.defineProperty(v, 'readyState', { value: 4 });</script>`);
+    // Come quello vero: il pulsante risponde subito, ma la pagina ingrandisce il lettore solo quando è pronta. Con "rotto" non lo fa mai.
+    return html(res, `<ytd-app></ytd-app><style>body{margin:0}.html5-video-player{width:800px;height:450px;background:#000}.html5-video-player.pieno{width:100vw;height:100vh}video{width:400px;height:200px}</style>
+      <div id="guscio"><div class="html5-video-player"><video src="${at}/filmato.webm" autoplay></video><button class="ytp-fullscreen-button">S</button><a href="/watch?v=dopo" style="display:inline-block;width:40px;height:40px">Dopo</a></div></div>
+      <script>const shell = document.getElementById('guscio'); const opened = Date.now();
+      document.querySelector('button').onclick = () => shell.requestFullscreen();
+      document.onfullscreenchange = () => shell.firstChild.classList.toggle('pieno', document.fullscreenElement === shell && Date.now() - opened > 1500 && !location.search.includes('rotto'));</script>`);
   }
   return false;
 }
@@ -116,9 +129,11 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
   const goTo = async (id) => { await key('home'); await focusOn(`#${id}`); await key('ok'); };
   const focusOn = (selector) => tv.evaluate((s) => document.querySelector(s).focus(), selector);
   const text = (selector) => tv.locator(selector).innerText();
+  /** Aspetta che la pagina in Firefox racconti una certa cosa. */
+  const inSite = (check, message) => wait(async () => check(seen) || seen, message);
 
   /** Finestra del servizio, vista dal sistema. */
-  const siteWindow = () => { try { return execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^Prova']).toString().trim().split('\n').at(-1); } catch { return ''; } };
+  const siteWindow = () => { try { return execFileSync('xdotool', ['search', '--onlyvisible', '--class', 'firefox']).toString().trim().split('\n').at(-1); } catch { return ''; } };
 
   await step('abbinamento', pair);
 
@@ -294,21 +309,31 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await key('ok');
       await wait(() => requests.includes('sito/netflix'), 'sito del servizio aperto');
       await wait(() => siteWindow() !== '' || 'nessuna finestra', 'finestra del browser');
-      await phone.waitForTimeout(1500);
+      await inSite((s) => s.ring === 'Rifiuta' && s.pointer === 'none', 'cornice sull\'avviso comparso dopo, puntatore nascosto');
+      await key('ok');
+      await inSite((s) => s.ring === '', 'chiuso l\'avviso, cornice sulla casella');
       screenshot('sito');
-      for (const k of ['down', 'right', 'ok']) { await key(k); await phone.waitForTimeout(400); }
-      await wait(() => requests.includes('sito/film2') || requests.slice(-3), 'secondo riquadro aperto');
-      await phone.waitForTimeout(800);
+      await key('down');
+      await inSite((s) => s.ring === 'Film 1', 'primo riquadro');
+      await key('right');
+      await inSite((s) => s.ring === 'Film 2', 'secondo riquadro');
+      await key('ok');
+      await inSite((s) => s.path === '/sito/film2' && s.ring === null, 'video aperto, senza cornice');
+      for (const k of ['playPause', 'right', 'ok']) await key(k);
+      await inSite((s) => s.keys.join() === 'Space,ArrowRight,Space', 'guardando, i tasti vanno al sito');
+      await key('down');
+      await inSite((s) => s.ring === 'Salta intro', 'i comandi del sito si raggiungono');
+      await key('ok');
+      await inSite((s) => s.title === 'saltata', 'pulsante premuto');
       screenshot('sito-video');
       await key('back');
-      await phone.waitForTimeout(800);
+      await inSite((s) => s.path === '/sito/netflix' && s.ring !== null, 'di nuovo alla pagina di prima');
       await key('back');
       await wait(() => siteWindow() === '' || 'ancora aperta', 'dalla prima pagina Indietro chiude');
       await focusIs('Guarda su Netflix');
       requests.length = 0;
       await key('ok');
       await wait(() => requests.includes('sito/netflix'), 'riaperto');
-      await phone.waitForTimeout(1200);
       await key('home');
       await wait(() => siteWindow() === '' || 'ancora aperta', 'Home chiude');
       await tv.locator('#home').waitFor();
@@ -468,13 +493,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await write('gatti è');
       await wait(() => requests.includes('results?search_query=gatti%20%C3%A8'), 'ricerca');
       await phone.getByText('Cerca su YouTube').waitFor();
-      const state = (code) => app.evaluate(async ({ webContents }, c) => {
-        const yt = webContents.getAllWebContents().find((w) => /results|watch/.test(w.getURL()));
-        return yt ? yt.executeJavaScript(c) : 'chiuso';
-      }, code).catch(() => 'sta cambiando pagina');
-      const ring = `(() => { const r = [...document.body.children].find((e) => e.style.zIndex === '2147483647'); if (!r || r.style.display === 'none') return null;
-        const b = r.getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.textContent; })()`;
-      const on = (name) => wait(async () => { const x = await state(ring); return x === name || x; }, `cornice su ${name}`);
+      const on = (name) => inSite((x) => x.ring === name, `cornice su ${name}`);
       // La finestra dei cookie compare dopo la pagina.
       await on('Rifiuta tutto');
       await key('right');
@@ -485,17 +504,58 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await on('Video 2');
       screenshot('youtube');
       await key('ok');
-      await wait(async () => (await state('document.title')) === 'pieno' || 'non a schermo intero', 'schermo intero');
-      assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), true);
+      await inSite((x) => x.path === '/watch?v=video2' && x.full && x.at > 0 && !x.paused && x.ring === null, 'video a schermo intero');
+      screenshot('youtube-video');
+      await key('right');
+      await inSite((x) => x.at >= 10, 'dieci secondi avanti');
+      await key('ok');
+      await inSite((x) => x.paused, 'pausa');
       await key('back');
-      await wait(async () => /results/.test(await state('location.href')), 'di nuovo ai risultati');
+      await inSite((x) => x.path.startsWith('/results') && x.ring !== null, 'un Indietro solo: di nuovo ai risultati');
       await phone.locator('#box').fill('cani');
       await phone.getByRole('button', { name: 'Invia' }).tap();
       await wait(() => requests.includes('results?search_query=cani'), 'nuova ricerca');
       await key('home');
-      await wait(async () => (await state('1')) === 'chiuso', 'pagina chiusa');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'pagina chiusa');
       await tv.locator('#home').waitFor();
       await phone.getByText('Seleziona un campo sulla TV').waitFor();
+    });
+
+    await step('YouTube scelto sul telefono: il video condiviso parte sulla TV, anche se ne sta andando un altro', async () => {
+      assert.equal(await phone.evaluate(() => { window.streamboxOpen('https://youtu.be/abc?si=traccia&t=5'); return document.getElementById('box-message').textContent; }), 'Apro sulla TV…');
+      await inSite((x) => x.path === '/watch?v=abc&t=5' && x.full, 'video condiviso a schermo intero');
+      await phone.evaluate(() => window.streamboxOpen('https://www.youtube.com/shorts/def?feature=share'));
+      await inSite((x) => x.path === '/watch?v=def' && x.full, 'secondo video');
+      await phone.evaluate(() => window.streamboxOpen('https://youtu.be/rotto'));
+      for (let i = 0; i < 2 && !(seen.path === '/watch?v=rotto' && seen.full); i++) await phone.waitForTimeout(4000);
+      await inSite((x) => x.path === '/watch?v=rotto' && x.full, 'il pulsante non basta: lettore ingrandito da noi');
+      screenshot('youtube-ripiego');
+      await key('home');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'chiuso');
+      // Telefono appena risvegliato: il collegamento sembra aperto ma non passa più nulla.
+      await phone.evaluate(() => { window.sockets.at(-1).frozen = true; window.streamboxOpen('https://youtu.be/svegliato'); });
+      await inSite((x) => x.path === '/watch?v=svegliato', 'aperto dopo il ricollegamento').catch(() => inSite((x) => x.path === '/watch?v=svegliato', 'aperto dopo il ricollegamento'));
+      await key('home');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'chiuso');
+      // Senza app Android: il collegamento si incolla nella ricerca.
+      await goTo('apri-youtube');
+      await phone.getByText('Scrivi sulla TV: Cerca un video').waitFor();
+      await write('Guarda che bello https://m.youtube.com/watch?v=ghi&pp=xyz');
+      await inSite((x) => x.path === '/watch?v=ghi' && x.full, 'video incollato');
+      await key('back');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'era la prima pagina: Indietro chiude');
+      await tv.locator('#youtube').waitFor();
+    });
+
+    await step('Browser: finestra libera, senza cornice; Home la chiude', async () => {
+      await goTo('apri-browser');
+      await inSite((x) => x.path === '/sito/libero', 'prima pagina');
+      await phone.getByText('Scrivi nella finestra aperta sul PC').waitFor();
+      await phone.waitForTimeout(1000);
+      assert.deepEqual([seen.ring, seen.pointer, seen.wide], [null, 'auto', true]);
+      screenshot('browser');
+      await key('home');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'chiuso');
     });
 
     await step('Spegni: chiede conferma, dice se non riesce, manda il comando giusto', async () => {

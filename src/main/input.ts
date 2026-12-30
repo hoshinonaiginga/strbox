@@ -1,12 +1,17 @@
 // Tastiera e mouse fuori dalla nostra app, con l'API Windows SendInput.
 import type { Key, MouseButton } from '../shared/protocol.ts';
 
+/** I tasti del telecomando, più la barra spaziatrice: è la pausa di quasi tutti i siti. */
+export type InputKey = Key | 'space';
+
 export interface InputDriver {
   readonly available: boolean;
-  key(key: Key): boolean;
+  key(key: InputKey): boolean;
   text(text: string): Promise<boolean>;
   move(dx: number, dy: number): boolean;
   click(button: MouseButton): boolean;
+  /** Clic sinistro in un punto dello schermo: da 0 a 1, dall'angolo in alto a sinistra. */
+  clickAt(x: number, y: number): boolean;
   /** Tiene giù o rilascia il tasto sinistro. */
   hold(down: boolean): boolean;
   /** Scorrimento in pixel, nel verso del dito. */
@@ -31,6 +36,7 @@ const MOUSEEVENTF_RIGHTDOWN = 0x8;
 const MOUSEEVENTF_RIGHTUP = 0x10;
 const MOUSEEVENTF_WHEEL = 0x800;
 const MOUSEEVENTF_HWHEEL = 0x1000;
+const MOUSEEVENTF_ABSOLUTE = 0x8000;
 /** Uno scatto di rotella vale 120 e scorre circa 100 pixel. */
 const WHEEL_PER_PX = 1.2;
 
@@ -40,7 +46,7 @@ interface VirtualKey {
   extended?: boolean;
 }
 
-const VIRTUAL_KEYS: Partial<Record<Key, VirtualKey>> = {
+const VIRTUAL_KEYS: Partial<Record<InputKey, VirtualKey>> = {
   up: { vk: 0x26, scan: 0x48, extended: true },
   down: { vk: 0x28, scan: 0x50, extended: true },
   left: { vk: 0x25, scan: 0x4b, extended: true },
@@ -49,6 +55,7 @@ const VIRTUAL_KEYS: Partial<Record<Key, VirtualKey>> = {
   enter: { vk: 0x0d, scan: 0x1c },
   backspace: { vk: 0x08, scan: 0x0e },
   tab: { vk: 0x09, scan: 0x0f },
+  space: { vk: 0x20, scan: 0x39 },
   escape: { vk: 0x1b, scan: 0x01 },
   back: { vk: 0xa6, extended: true }, // "Indietro" del browser
   mute: { vk: 0xad, extended: true },
@@ -76,7 +83,7 @@ function mouseInput(dx: number, dy: number, flags: number, data = 0): Buffer {
   return b;
 }
 
-export function encodeKey(key: Key): Buffer | null {
+export function encodeKey(key: InputKey): Buffer | null {
   const k = VIRTUAL_KEYS[key];
   if (!k) return null;
   const flags = k.extended ? KEYEVENTF_EXTENDEDKEY : 0;
@@ -133,7 +140,7 @@ export class WindowsInput implements InputDriver {
     return this.#sendInput(count, inputs, INPUT_SIZE) === count;
   }
 
-  key(key: Key): boolean {
+  key(key: InputKey): boolean {
     const inputs = encodeKey(key);
     return inputs !== null && this.#send(inputs);
   }
@@ -160,6 +167,12 @@ export class WindowsInput implements InputDriver {
   click(button: MouseButton): boolean {
     const [down, up] = button === 'right' ? [MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP] : [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP];
     return this.#send(Buffer.concat([mouseInput(0, 0, down), mouseInput(0, 0, up)]));
+  }
+
+  clickAt(x: number, y: number): boolean {
+    // Windows divide lo schermo principale in 65536 parti, qualunque sia la risoluzione.
+    const [dx, dy] = [x, y].map((v) => Math.round(Math.min(Math.max(v, 0), 1) * 65535)) as [number, number];
+    return this.#send(mouseInput(dx, dy, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE)) && this.click('left');
   }
 
   hold(down: boolean): boolean {
@@ -193,6 +206,7 @@ class NoInput implements InputDriver {
   text() { return Promise.resolve(false); }
   move() { return false; }
   click() { return false; }
+  clickAt() { return false; }
   hold() { return false; }
   scroll() { return false; }
   allowForeground() {}

@@ -67,10 +67,10 @@ beforeEach(async () => {
     port: 0, phoneDir: dir, pairing,
     devices,
     tv: {
-      isInFront: () => inFront, watching: () => watching, page: () => page, siteKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageKey: log('pageKey'), pageText: async (t) => log('pageText')(t), playPause: () => watching !== null && log('pausa')(),
+      isInFront: () => inFront, watching: () => watching, page: () => page, siteKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
       nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
     input: {
-      available: true, key: log('key'), move: log('move'), click: log('click'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null,
+      available: true, key: log('key'), move: log('move'), click: log('click'), clickAt: log('clickAt'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null,
       text: async (t) => log('text')(t),
     },
   });
@@ -83,7 +83,7 @@ afterEach(async () => {
 
 const ALL_COMMANDS: PhoneMessage[] = [
   { t: 'key', key: 'up' }, { t: 'key', key: 'home' }, { t: 'type', id: 1, text: 'x' },
-  { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'field', session: 1, seq: 1, value: 'x' },
+  { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'open', url: 'https://x.example/' }, { t: 'field', session: 1, seq: 1, value: 'x' },
 ];
 
 test('un telefono non abbinato non comanda nulla e non riceve lo stato', async () => {
@@ -166,8 +166,9 @@ test('il testo libero si digita solo fuori dalla nostra app', async () => {
   assert.deepEqual(calls, [['text', 'Perché 👍']]);
 });
 
-test('con YouTube aperto si scrive nella pagina e il campo che sta dietro non si vede', async () => {
+test('con YouTube davanti quello che si scrive è una ricerca, e il campo che sta dietro non si vede', async () => {
   const { phone } = await paired();
+  inFront = false;
   page = 'YouTube';
   server.fieldChanged({ session: 1, label: 'Campo', value: '', maxLength: 10 });
   phone.send({ t: 'type', id: 1, text: 'gatti' });
@@ -175,7 +176,7 @@ test('con YouTube aperto si scrive nella pagina e il campo che sta dietro non si
   const answers = await phone.sync();
   const state = answers.findLast((m) => m.t === 'state');
   assert.ok(state?.t === 'state' && state.page === 'YouTube' && state.field === null);
-  assert.deepEqual(calls, [['pageText', 'gatti'], ['pageKey', 'escape']]);
+  assert.deepEqual(calls, [['pageText', 'gatti'], ['key', 'escape']]);
 });
 
 test('sito di un servizio davanti: frecce e Indietro vanno a lui, il resto al PC, Home lo dice alla TV', async () => {
@@ -185,6 +186,13 @@ test('sito di un servizio davanti: frecce e Indietro vanno a lui, il resto al PC
   for (const key of ['up', 'back', 'volumeUp', 'tab', 'home'] as const) phone.send({ t: 'key', key });
   await phone.sync();
   assert.deepEqual(calls, [['siteKey', 'up'], ['siteKey', 'back'], ['key', 'volumeUp'], ['key', 'tab'], ['front'], ['nav', 'home']]);
+});
+
+test('collegamento condiviso dal telefono: si apre, ma solo se è un indirizzo web', async () => {
+  const { phone } = await paired();
+  for (const url of ['https://youtu.be/abc?si=1', 'file:///C:/Windows', 'javascript:alert(1)', 'ms-settings:', 'https://', `https://x.example/${'a'.repeat(2000)}`]) phone.send({ t: 'open', url });
+  await phone.sync();
+  assert.deepEqual(calls, [['open', 'https://youtu.be/abc?si=1']]);
 });
 
 test('nome del telefono: ripulito, salvato, comunicato', async () => {

@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, test } from 'node:test';
+import WebSocket from 'ws';
+import { SiteBrowser } from '../src/main/browser.ts';
+import type { InputDriver } from '../src/main/input.ts';
+
+// Al posto di Firefox un programma che scrive con quale indirizzo è stato aperto e aspetta di finire; al posto del componente, questa prova.
+let dir: string;
+let browser: SiteBrowser;
+let closed: (string | null)[];
+let pressed: unknown[][];
+const windows = process.platform === 'win32';
+const until = async (check: () => boolean) => { for (let i = 0; i < 400 && !check(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(check()); };
+const opened = async (n: number) => { await until(() => existsSync(join(dir, 'aperto')) && readFileSync(join(dir, 'aperto'), 'utf8').trim().split('\n').length === n); return readFileSync(join(dir, 'aperto'), 'utf8').trim().split('\n').at(-1)!.split(' '); };
+
+async function component(address: string): Promise<{ ws: WebSocket; orders: { id: number; t: string }[] }> {
+  const orders: { id: number; t: string }[] = [];
+  const ws = new WebSocket(address.replace('http', 'ws'), { origin: 'moz-extension://prova' });
+  ws.on('message', (d) => orders.push(JSON.parse(d.toString())));
+  await once(ws, 'open');
+  return { ws, orders };
+}
+
+const quit = () => writeFileSync(join(dir, 'chiudi'), '');
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'streambox-'));
+  closed = [];
+  pressed = [];
+  writeFileSync(join(dir, 'componente.xpi'), 'zip');
+  const exe = join(dir, 'firefox');
+  writeFileSync(exe, `#!/bin/sh\necho "$@" >> '${dir}/aperto'\nwhile [ ! -f '${dir}/chiudi' ]; do sleep 0.02; done\nrm '${dir}/chiudi'\n`);
+  chmodSync(exe, 0o755);
+  process.env.STREAMBOX_BROWSER = exe;
+  const log = (name: string) => (...args: unknown[]) => { pressed.push([name, ...args]); return true; };
+  browser = new SiteBrowser({
+    appDir: dir, profile: join(dir, 'profilo'), extension: join(dir, 'componente.xpi'), onChange: () => {}, onClosed: (e) => { closed.push(e); },
+    input: { available: true, key: log('key'), clickAt: log('clickAt') } as unknown as InputDriver,
+  });
+});
+afterEach(async () => {
+  if (browser.isOpen) quit();
+  await until(() => !browser.isOpen);
+  delete process.env.STREAMBOX_BROWSER;
+});
+
+test('Firefox: comanda solo chi ha la parola segreta e arriva da un componente', { skip: windows }, async () => {
+  assert.ok(browser.open('https://sito.example/', 'Sito <1>'));
+  const args = await opened(1);
+  assert.deepEqual([args[0], args.includes('--no-remote')], ['--kiosk', true]);
+  const address = args.at(-1)!;
+  const refused = async (url: string, origin: string) => {
+    const ws = new WebSocket(url.replace('http', 'ws'), { origin });
+    const [error] = await once(ws, 'error') as [Error];
+    assert.match(error.message, /403/);
+  };
+  await refused(address, 'https://sito.example');
+  await refused(`${new URL(address).origin}/${'a'.repeat(43)}`, 'moz-extension://prova');
+  assert.equal((await fetch(new URL(address).origin)).status, 404);
+  const page = await fetch(address);
+  assert.match(await page.text(), /Apro Sito &#60;1&#62;…/);
+
+  const { ws, orders } = await component(address);
+  await until(() => orders.length === 1);
+  assert.deepEqual({ ...orders[0], id: 0 }, { id: 0, t: 'go', url: 'https://sito.example/', free: false });
+  await refused(address, 'moz-extension://altro');
+  ws.terminate();
+});
+
+test('Firefox: un tasto diventa un clic o un tasto vero, come dice la pagina; quelli di scrittura restano al PC', { skip: windows }, async () => {
+  browser.open('https://sito.example/', 'Sito');
+  assert.equal(browser.key('ok'), true, 'mentre si apre il tasto si perde, ma non finisce altrove');
+  const { ws, orders } = await component((await opened(1)).at(-1)!);
+  await until(() => orders.length === 1);
+  const answer = async (reply: unknown) => { const n = pressed.length; browser.key('ok'); await until(() => orders.at(-1)!.t === 'key'); ws.send(JSON.stringify({ id: orders.pop()!.id, reply })); if (reply) await until(() => pressed.length > n); };
+  await answer({ at: { x: 0.5, y: 0.25 } });
+  await answer({ press: 'space' });
+  await answer(null);
+  assert.deepEqual(pressed, [['clickAt', 0.5, 0.25], ['key', 'space']]);
+  assert.deepEqual([browser.key('enter'), browser.key('volumeUp')], [false, false]);
+  assert.equal(browser.onYouTube, false);
+  ws.send(JSON.stringify({ youtube: true }));
+  await until(() => browser.onYouTube);
+  ws.terminate();
+});
+
+test('Firefox: un sito chiesto mentre si chiude si apre subito dopo; senza la nostra copia non si apre nulla', { skip: windows }, async () => {
+  browser.open('https://uno.example/', 'Uno');
+  const { ws } = await component((await opened(1)).at(-1)!);
+  // Il componente chiude: Firefox ci mette ancora un momento.
+  ws.close();
+  await new Promise((r) => setTimeout(r, 50));
+  browser.open('https://due.example/', 'Due');
+  quit();
+  const second = await component((await opened(2)).at(-1)!);
+  await until(() => second.orders.length === 1);
+  assert.equal((second.orders[0] as unknown as { url: string }).url, 'https://due.example/');
+  assert.deepEqual(closed, [], 'nel mezzo non si torna alla TV');
+  second.ws.terminate();
+  quit();
+  await until(() => closed.length === 1);
+  process.env.STREAMBOX_BROWSER = join(dir, 'manca');
+  assert.equal(browser.open('https://tre.example/', 'Tre'), false);
+});

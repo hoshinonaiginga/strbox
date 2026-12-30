@@ -2,6 +2,7 @@ package it.streambox.telecomando;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
@@ -22,10 +23,17 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * La stessa pagina del telecomando che si apre nel browser, con tre cose che il browser non permette:
- * trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume.
+ * La stessa pagina del telecomando che si apre nel browser, con quattro cose che il browser non permette:
+ * trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume,
+ * riceve i collegamenti condivisi dalle altre app e li apre sulla TV.
  */
 public class MainActivity extends Activity {
   private static final String ADDRESS = "indirizzo";
@@ -38,6 +46,8 @@ public class MainActivity extends Activity {
   private Button search;
   /** La pagina è caricata: i tasti del volume possono andare alla TV. */
   private boolean ready;
+  /** Collegamento condiviso da un'altra app, in attesa che la pagina sia pronta. */
+  private String shared;
 
   @Override
   protected void onCreate(Bundle state) {
@@ -48,6 +58,8 @@ public class MainActivity extends Activity {
     root.addView(web = makeWeb());
     root.addView(setup = makeSetup());
     setContentView(root);
+    // Riaperta dalle app recenti riceverebbe di nuovo l'ultimo collegamento.
+    if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) receive(getIntent());
 
     String address = saved.getString(ADDRESS, null);
     if (address == null) find();
@@ -79,6 +91,7 @@ public class MainActivity extends Activity {
       @Override
       public void onPageFinished(WebView v, String url) {
         if (setup.getVisibility() == View.GONE) ready = true;
+        openShared();
       }
 
       @Override
@@ -180,6 +193,28 @@ public class MainActivity extends Activity {
     web.loadUrl("http://" + address + ":" + Finder.PORT + "/");
   }
 
+  // --- Condividi ---
+
+  private void receive(Intent intent) {
+    if (!Intent.ACTION_SEND.equals(intent.getAction())) return;
+    String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+    Matcher link = Pattern.compile("https?://\\S+").matcher(text == null ? "" : text);
+    if (link.find()) shared = link.group();
+    else Toast.makeText(this, "Qui non c'è un collegamento da aprire sulla TV.", Toast.LENGTH_LONG).show();
+  }
+
+  private void openShared() {
+    if (shared == null || !ready) return;
+    web.evaluateJavascript("window.streamboxOpen?.(" + JSONObject.quote(shared) + ")", null);
+    shared = null;
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    receive(intent);
+  }
+
   // --- Tastiera e tasti ---
 
   private void keyboard(boolean show) {
@@ -218,6 +253,7 @@ public class MainActivity extends Activity {
   protected void onResume() {
     super.onResume();
     web.onResume();
+    openShared();
   }
 
   @Override

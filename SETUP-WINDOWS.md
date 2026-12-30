@@ -86,11 +86,15 @@ Nessuna modifica: collegato alla corrente il SOYO non si sospende e non spegne l
 
 ### Dove stanno i dati di Streambox
 
-Canali, preferiti, telefoni abbinati, fonti, film a metà e impostazioni sono in `C:\Users\tvgen\AppData\Roaming\streambox`. Nella sottocartella `browser` c'è il profilo di Edge usato per gli abbonamenti: contiene gli accessi fatti, e cancellarla li toglie tutti. L'app Claude tiene una copia separata di `AppData`: se Streambox viene aperto da Claude usa quella, che è ferma al 29/12/2026. Va quindi aperto da Windows: parte da solo, oppure `npm start` da una normale finestra di PowerShell in questa cartella.
+Canali, preferiti, telefoni abbinati, fonti, film a metà e impostazioni sono in `C:\Users\tvgen\AppData\Roaming\streambox`. Nella sottocartella `firefox` c'è il profilo del browser di Streambox: contiene gli accessi fatti, e cancellarla li toglie tutti. La sottocartella `browser`, il profilo di Edge usato fino alla 1.0, non serve più. L'app Claude tiene una copia separata di `AppData`: se Streambox viene aperto da Claude usa quella, che è ferma al 29/12/2026. Va quindi aperto da Windows: parte da solo, oppure `npm start` da una normale finestra di PowerShell in questa cartella.
 
 ### Electron estratto a mano
 
 Alla prima installazione mancavano le librerie Visual C++ e l'installatore di Electron non riusciva a estrarre il programma. L'ho estratto io dall'archivio ufficiale, dopo averne controllato l'impronta. Il 30/12 `npm install --ignore-scripts` ha aggiunto un pacchetto senza toccarlo; una `npm install` completa non è ancora stata provata.
+
+### Firefox di Streambox (dalla 1.1)
+
+`npm run firefox` lo scarica dal sito di Mozilla nella cartella `firefox` di Streambox. Non è un'installazione: niente voce tra i programmi, niente collegamenti, il browser predefinito resta quello di prima. Per toglierlo si cancella la cartella. La prima volta che si apre mostra le condizioni d'uso di Firefox, da leggere e accettare col touchpad.
 
 ### Aggiornamenti
 

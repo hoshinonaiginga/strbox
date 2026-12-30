@@ -133,6 +133,7 @@ function receive(msg: ServerMessage): void {
       seq = ack = 0;
       pairMessage.textContent = '';
       setReady(true, msg.name);
+      openOnTv();
       break;
     case 'renamed':
       deviceName = msg.name;
@@ -140,6 +141,9 @@ function receive(msg: ServerMessage): void {
       break;
     case 'state':
       applyState(msg);
+      break;
+    case 'pong':
+      openOnTv();
       break;
     case 'typed':
       if (pending?.id === msg.id) typed(msg.result);
@@ -161,7 +165,7 @@ pairForm.addEventListener('submit', (e) => {
 
 // --- Casella di testo ---
 // field: rispecchia il campo attivo sulla TV, a ogni modifica passa il valore intero.
-// pc:    un'altra finestra è davanti, o YouTube dentro l'app: si scrive e si preme Invia.
+// pc:    un'altra finestra è davanti: si scrive e si preme Invia. Su YouTube diventa una ricerca.
 // none:  la nostra app è davanti ma nessun campo è selezionato.
 
 type Mode = 'field' | 'pc' | 'none';
@@ -211,10 +215,26 @@ function nativeKeyboard(show: boolean): void {
 }
 
 // I tasti del volume del telefono, passati dall'app Android.
-Object.assign(window, { streamboxKey: (key: Key) => { if (ready) send({ t: 'key', key }); } });
+// E i collegamenti condivisi dalle altre app, YouTube per prima. Il telefono si è appena risvegliato e il collegamento può essere
+// morto senza che si sappia: si manda solo dopo che la TV ha risposto.
+const OPENING = 'Apro sulla TV…';
+let toOpen: string | null = null;
+function openOnTv(): void {
+  if (!toOpen || !ready || !send({ t: 'open', url: toOpen })) return;
+  toOpen = null;
+  setTimeout(() => { if (boxMessage.textContent === OPENING) boxMessage.textContent = ''; }, 5000);
+}
+Object.assign(window, {
+  streamboxKey: (key: Key) => { if (ready) send({ t: 'key', key }); },
+  streamboxOpen: (url: string) => {
+    toOpen = url;
+    boxMessage.textContent = OPENING;
+    check();
+  },
+});
 
 function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
-  const next: Mode = s.field ? 'field' : s.appInFront && !s.page ? 'none' : 'pc';
+  const next: Mode = s.field ? 'field' : s.appInFront ? 'none' : 'pc';
   if (next !== 'pc') setHidden(false);
   let opened = false;
   canControlPc = s.canControlPc;
@@ -244,7 +264,7 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
   if (next !== mode) boxMessage.textContent = '';
   mode = next;
   box.disabled = mode === 'none';
-  if (mode === 'pc') boxLabel.textContent = s.page ? `Cerca su ${s.page}` : 'Scrivi nella finestra aperta sul PC';
+  if (mode === 'pc') boxLabel.textContent = s.page ? `Cerca su ${s.page}, o incolla un collegamento` : 'Scrivi nella finestra aperta sul PC';
   hideButton.hidden = mode !== 'pc' || s.page !== null;
   if (mode === 'none') {
     boxLabel.textContent = !s.watching ? 'Seleziona un campo sulla TV per scrivere'

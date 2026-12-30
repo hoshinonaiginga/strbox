@@ -11,7 +11,6 @@ import { createInput } from './input.ts';
 import { Library } from './library.ts';
 import { Mpv } from './mpv.ts';
 import { lanAddresses } from './network.ts';
-import { Page } from './page.ts';
 import { Pairing } from './pairing.ts';
 import { Player } from './player.ts';
 import { powerOff } from './power.ts';
@@ -22,9 +21,11 @@ import { Settings } from './settings.ts';
 import { cleanSource, isFile, reachable, SourceError, UNREACHABLE } from './source.ts';
 import { isTmdbKey, Tmdb } from './tmdb.ts';
 import { startTool, Upkeep } from './upkeep.ts';
+import { linkIn, youtubeLink, youtubeSearch, youtubeVideo } from './youtube.ts';
 
 const PORT = Number(process.env.STREAMBOX_PORT) || 8787;
-const TEST_PAGE = 'https://www.google.com/';
+/** Da dove parte la navigazione libera. */
+const FIRST_PAGE = process.env.STREAMBOX_SITES ? `${process.env.STREAMBOX_SITES}/libero` : 'https://www.google.com/';
 /** Tipi di add-on che trasmettono in diretta: niente avanti e indietro, niente ripresa. */
 const LIVE = new Set(['tv', 'channel', 'events']);
 
@@ -125,26 +126,35 @@ async function run(): Promise<void> {
   let film: { title: Title; video: string; next: string | null } | null = null;
   player.onProgress = (id, position, duration) => { if (film?.video === id) progress.mark(film.title, id, position, duration, film.next); };
 
-  const page = new Page(w, (playing) => {
-    stayAwake(playing);
-    server.broadcastState();
-  }, (error) => {
-    toTv('youtube-closed', error);
-    if (error) void connection.check();
-  }, () => toTv('nav', 'home'));
-
-  const browser = new SiteBrowser(dataDir, join(__dirname, 'site-ring.js'), (error) => {
-    toTv('site-closed', error);
-    bringToFront();
+  const browser = new SiteBrowser({
+    appDir: app.getAppPath(), profile: join(dataDir, 'firefox'), extension: join(__dirname, 'streambox.xpi'), input,
+    onChange: () => server.broadcastState(),
+    onClosed: (error) => {
+      toTv('site-closed', error);
+      bringToFront();
+    },
   });
   app.on('will-quit', () => browser.close());
-  const openSite = (url: string, name: string) => {
+  const openSite = (url: string, name: string, free = false) => {
+    player.stop();
     input.allowForeground();
-    if (!browser.open(url, name)) void shell.openExternal(url);
+    if (!browser.open(url, name, free)) void shell.openExternal(url);
+  };
+  const openLink = (url: string) => {
+    const video = youtubeLink(url);
+    openSite(video ?? url, video ? 'YouTube' : new URL(url).hostname);
+  };
+  const searchYouTube = (text: string) => {
+    const link = linkIn(text);
+    if (link) openLink(link);
+    else openSite(youtubeSearch(text), 'YouTube');
   };
 
   const upkeep = new Upkeep({
-    lists: () => library.sources(), busy: () => player.channel !== null || page.isOpen || browser.isOpen, refresh: (id) => library.refresh(id), start: startTool(join(__dirname, 'strumenti')),
+    // La data di questo file, in cui Firefox scrive la sua versione, è quella dell'ultimo controllo.
+    lists: () => [...library.sources(), { id: 'firefox', source: join(app.getAppPath(), 'firefox', 'application.ini') }],
+    busy: () => player.channel !== null || browser.isOpen, refresh: async (id) => { if (id !== 'firefox') await library.refresh(id); },
+    start: startTool(join(__dirname, 'strumenti')),
   });
   const upkeepTimer = setInterval(() => {
     if (connection.state !== 'ok') return;
@@ -191,23 +201,17 @@ async function run(): Promise<void> {
     tv: {
       isInFront: () => !w.isDestroyed() && (isInFront() || player.channel !== null || Date.now() < returning),
       watching: () => player.channel && { name: player.channel.name, kind: player.channel.kind ?? 'diretta' },
-      page: () => (page.isOpen ? 'YouTube' : null),
-      pageKey: (key) => page.key(key),
-      pageText: async (text) => { page.search(text); return true; },
+      page: () => (browser.onYouTube ? 'YouTube' : null),
+      pageText: searchYouTube,
+      open: openLink,
       playPause: () => {
-        if (page.isOpen) { page.key('playPause'); return true; }
         const watching = player.channel !== null;
         player.key('playPause');
         return watching;
       },
-      siteKey: (key) => browser.isOpen && browser.key(key),
+      siteKey: (key) => browser.key(key),
       nav: (action) => {
         if (action === 'home') browser.close();
-        if (page.isOpen) {
-          page.key(action);
-          if (action === 'home') toTv('nav', action);
-          return;
-        }
         // Mentre si guarda, i tasti comandano il video; Home lo chiude e va anche al menu.
         const watching = player.channel !== null;
         player.key(action);
@@ -286,7 +290,7 @@ async function run(): Promise<void> {
   ipcMain.handle('get-position', (_e, video: string) => progress.position(video));
   ipcMain.on('play-stream', (_e, key: string, title: Title, video: string, name: string, fromStart: boolean, next: string | null) => {
     const target = addons.target(key);
-    if (target?.kind === 'youtube') page.video(target.id);
+    if (target?.kind === 'youtube') openSite(youtubeVideo(target.id), 'YouTube');
     if (target?.kind === 'pagina') openSite(target.url, name);
     if (target?.kind !== 'link') return;
     film = { title, video, next };
@@ -295,7 +299,7 @@ async function run(): Promise<void> {
       ...(LIVE.has(title.type) ? {} : { kind: 'film', from: fromStart ? 0 : progress.position(video) }),
     }], 0);
   });
-  ipcMain.on('search-youtube', (_e, text: string) => page.search(text));
+  ipcMain.on('search-youtube', (_e, text: string) => searchYouTube(text));
   ipcMain.handle('get-settings', settingsInfo);
   ipcMain.on('set-style', (_e, style: Style) => { settings.style = style; });
   ipcMain.on('set-hidden', (_e, hidden: MenuId[]) => { settings.hidden = hidden; });
@@ -312,7 +316,7 @@ async function run(): Promise<void> {
     return settingsInfo();
   });
   ipcMain.on('player-key', (_e, action: NavAction | 'playPause') => player.key(action));
-  ipcMain.on('open-browser', () => void shell.openExternal(TEST_PAGE));
+  ipcMain.on('open-browser', () => openSite(FIRST_PAGE, 'il browser', true));
   ipcMain.on('quit', () => app.quit());
   ipcMain.handle('power-off', powerOff);
   ipcMain.handle('get-phones', phonesInfo);

@@ -70,6 +70,19 @@ test('liste: se si comincia a guardare si smette; molto vecchie si rifanno piano
   assert.equal(s.stopped, 1, 'quella lenta va avanti');
 });
 
+test('Firefox si controlla solo a TV ferma', async () => {
+  const { s, upkeep } = setup({ 'application.ini': 30, 'Radio.m3u': 12 });
+  s.busy = true;
+  upkeep.tick(s.now);
+  assert.deepEqual(s.runs, ['radio --cartella=QUI --piano'], 'guardando, le liste vecchissime sì e Firefox no');
+  s.finish(true);
+  await tick();
+  s.busy = false;
+  upkeep.tick(s.now + MINUTE);
+  upkeep.tick(s.now + 4 * MINUTE);
+  assert.equal(s.runs[1], 'firefox --cartella=QUI');
+});
+
 test('rete: l\'avviso esce al secondo tentativo a vuoto, distingue rete e internet, e sparisce da solo', async () => {
   const seen: NetworkState[] = [];
   let works = true;

@@ -1,10 +1,11 @@
 // Liste sempre fresche: gli indirizzi dei canali cambiano, e chi guarda la TV non deve pensarci.
 // Rifà quelle preparate da "strumenti" quando nessuno guarda; se sono molto vecchie, piano piano anche mentre si guarda.
+// Allo stesso modo controlla se c'è un Firefox più nuovo.
 import { fork } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const TOOLS: Record<string, string[]> = { 'italia.m3u': ['canali', 'italia'], 'mondo.m3u': ['canali', 'mondo'], 'radio.m3u': ['radio'] };
+const TOOLS: Record<string, string[]> = { 'italia.m3u': ['canali', 'italia'], 'mondo.m3u': ['canali', 'mondo'], 'radio.m3u': ['radio'], 'application.ini': ['firefox'] };
 const HOUR = 3_600_000;
 /** Età da cui rifarla a TV ferma, e da cui non si aspetta più. */
 const OLD = 72 * HOUR;
@@ -50,7 +51,8 @@ export class Upkeep {
     const next = this.#o.lists().flatMap(({ id, source }) => {
       const cut = Math.max(source.lastIndexOf('/'), source.lastIndexOf('\\'));
       const tool = TOOLS[source.slice(cut + 1).toLowerCase()];
-      if (!tool || now - (this.#tried.get(id) ?? -Infinity) < RETRY) return [];
+      // Firefox si cambia solo da fermo: mentre si guarda peserebbe sulla rete, e potrebbe essere aperto.
+      if (!tool || (tool[0] === 'firefox' && !quiet) || now - (this.#tried.get(id) ?? -Infinity) < RETRY) return [];
       const age = now - (statSync(source, { throwIfNoEntry: false })?.mtimeMs ?? now);
       return age > (quiet ? OLD : VERY_OLD) ? [{ id, tool, age, folder: source.slice(0, cut) }] : [];
     }).sort((a, b) => b.age - a.age)[0];

@@ -2,6 +2,7 @@
 
 export const MAX_TEXT = 5000;
 export const MAX_NAME = 40;
+export const MAX_URL = 2000;
 
 /** Tasti del telecomando. */
 export const KEYS = [
@@ -45,7 +46,9 @@ export type PhoneMessage =
   /** Tasto sinistro tenuto giù o rilasciato, per trascinare. */
   | { t: 'hold'; down: boolean }
   | { t: 'scroll'; dx: number; dy: number }
-  | { t: 'rename'; name: string };
+  | { t: 'rename'; name: string }
+  /** Un indirizzo web da aprire sulla TV, per esempio un video condiviso dall'app di YouTube. */
+  | { t: 'open'; url: string };
 
 export type MouseButton = 'left' | 'right';
 
@@ -60,7 +63,7 @@ export type ServerMessage =
   | { t: 'pong' }
   /**
    * `ack` è l'ultima modifica di questo telefono già applicata sulla TV; `watching` ciò che è in onda;
-   * `page` il nome di una pagina aperta dentro l'app in cui si può scrivere (YouTube).
+   * `page` il nome del sito aperto in cui quello che si scrive è una ricerca (YouTube).
    */
   | { t: 'state'; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; ack: number; canControlPc: boolean }
   | { t: 'typed'; id: number; result: TypeResult }
@@ -324,9 +327,8 @@ export interface TvApi {
   play(ids: string[], index: number): void;
   /** Tasti premuti sulla tastiera fisica mentre si guarda un canale. */
   playerKey(action: NavAction | 'playPause'): void;
+  /** Apre i risultati, o direttamente il video se il testo è il suo collegamento. */
   searchYouTube(text: string): void;
-  /** YouTube chiuso; con un messaggio se non ha funzionato. */
-  onYouTubeClosed(cb: (error: string | null) => void): void;
   getSettings(): Promise<SettingsInfo>;
   setStyle(style: Style): void;
   setHidden(hidden: MenuId[]): void;

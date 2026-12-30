@@ -71,6 +71,15 @@ test('in primo piano decide Windows, non Electron', () => {
   assert.equal(input.isForeground(handle), true);
 });
 
+test('clic in un punto dello schermo: posizione assoluta, poi giù e su', () => {
+  const sent: Buffer[] = [];
+  const input = new WindowsInput((count, inputs) => { sent.push(Buffer.from(inputs)); return count; });
+  assert.ok(input.clickAt(0.5, 2));
+  const [move, press] = sent;
+  assert.deepEqual([move!.readInt32LE(8), move!.readInt32LE(12), move!.readUInt32LE(20)], [32768, 65535, 0x8001]);
+  assert.deepEqual([press!.readUInt32LE(20), press!.readUInt32LE(INPUT_SIZE + 20)], [0x2, 0x4]);
+});
+
 test('mouse: rotella nel verso del dito, clic destro, trascinamento', () => {
   const sent: number[][] = [];
   const input = new WindowsInput((count, b) => {

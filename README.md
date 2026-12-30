@@ -2,7 +2,7 @@
 
 App a schermo intero per il mini PC della TV, comandata dal telefono. Requisiti, regole e tappe sono in [CLAUDE.md](CLAUDE.md).
 
-**Stato:** la versione completa è sul SOYO dal 30/12/2026. Provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
+**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
 
 ## Avvio sul SOYO
 
@@ -10,8 +10,11 @@ Servono Node 22.18 o successivo e mpv (`winget install --id mpv-player.mpv`), ce
 
 ```powershell
 npm install
+npm run firefox
 npm start
 ```
+
+`npm run firefox` scarica Firefox nella cartella `firefox` di Streambox, senza installarlo in Windows. Se manca, i siti si aprono nel browser normale del PC, da usare col touchpad.
 
 La TV mostra QR e codice. L'app usa la porta 8787; per cambiarla si imposta la variabile `STREAMBOX_PORT`.
 
@@ -33,9 +36,18 @@ Senza chiave TMDB il catalogo è Cinemeta, in inglese. Con la chiave, gratuita p
 
 ## Abbonamenti
 
-Netflix, Prime Video, RaiPlay, DAZN e gli altri si scelgono in Impostazioni → Abbonamenti. Si aprono in Edge a schermo intero, con un profilo solo loro (`browser` nella cartella dati): l'accesso si fa una volta. Frecce e OK spostano una cornice tra le scelte della pagina, Indietro torna alla pagina prima, Home chiude tutto. Mentre si guarda, sinistra, destra e OK vanno al video; su e giù fanno comparire i comandi del sito. Dove la cornice non arriva c'è il touchpad.
+Netflix, Prime Video, RaiPlay, DAZN e gli altri si scelgono in Impostazioni → Abbonamenti. Si aprono in Firefox a schermo intero, con un profilo solo di Streambox (`firefox` nella cartella dati): l'accesso si fa una volta. Frecce e OK spostano una cornice tra le scelte della pagina, Indietro torna alla pagina prima, Home chiude tutto. Mentre si guarda, sinistra, destra e OK vanno al video; su e giù fanno comparire i comandi del sito. Dove la cornice non arriva c'è il touchpad.
 
-Streambox comanda Edge da un canale privato tra i due programmi, senza aprire porte. Netflix, Prime Video, RaiPlay e Apple TV si aprono già sul titolo cercato; gli altri sulla pagina iniziale.
+Netflix, Prime Video, RaiPlay e Apple TV si aprono già sul titolo cercato; gli altri sulla pagina iniziale.
+
+## Il browser
+
+È una copia di Firefox ESR solo di Streambox, con uBlock Origin contro la pubblicità. YouTube cambia spesso per aggirare questi blocchi: se torna qualche annuncio, di solito uBlock si aggiorna da solo in pochi giorni. Netflix e DAZN su Firefox arrivano a 1080p.
+
+- La cornice la disegna un nostro componente (`src/firefox`), che `npm run build` impacchetta in `dist/streambox.xpi` e Streambox mette nel profilo. Si parla con Streambox dentro il PC, su una porta a caso che accetta solo chi conosce la parola segreta di quell'avvio.
+- Clic e tasti sono veri, dati da Windows, così i siti li accettano.
+- Ogni tre giorni, a TV ferma, Streambox controlla se c'è un Firefox più nuovo; prima di usarlo verifica la firma di Mozilla.
+- «Browser» nel menu apre la stessa copia in una finestra normale, senza cornice: ci si muove col touchpad. Gli accessi sono in comune. Home la chiude.
 
 ## Sport
 
@@ -53,11 +65,13 @@ Streambox rifà da solo le liste create dagli strumenti: dopo tre giorni se la T
 
 ## YouTube
 
-È il sito normale dentro Streambox, senza account: si cerca dal telefono, frecce e OK scelgono il video, che va da solo a schermo intero. Sinistra e destra spostano di 10 secondi.
+Il modo più comodo è scegliere dal telefono: nell'app di YouTube si tocca Condividi, poi Streambox, e il video parte sulla TV a schermo intero. Funziona anche con i collegamenti di altri siti, da qualunque app. Serve l'app Android; da iPhone si copia il collegamento e lo si incolla nella casella di YouTube sulla TV.
+
+Oppure si cerca dal telefono e si sceglie sulla TV con frecce e OK. Sinistra e destra spostano di 10 secondi. Chi vuole il proprio account entra una volta dal Browser.
 
 ## App per il telefono
 
-`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo e usa i tasti del volume del telefono per il volume della TV. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
+`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume del telefono per il volume della TV e apre sulla TV i collegamenti condivisi dalle altre app. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
 
 ## Prove pratiche
 
@@ -81,17 +95,22 @@ Streambox rifà da solo le liste create dagli strumenti: dopo tre giorni se la T
 | 16 | Sport: scegli una partita, segui una squadra | Orari giusti; la squadra compare in «Le tue squadre» |
 | 17 | Home → Spegni → Spegni | Il SOYO si spegne entro pochi secondi |
 | 18 | Impostazioni → Windows → Chiudi Streambox | Compare il desktop di Windows |
+| 19 | Dall'app di YouTube: un video → Condividi → Streambox | Il video parte sulla TV a schermo intero, senza pubblicità |
+| 20 | Mentre va, condividine un altro; poi Indietro due volte | Parte il secondo; Indietro torna al primo, poi a Streambox |
+| 21 | Condividi un video con Streambox chiuso sul telefono da un po' | L'app si apre, si collega e il video parte |
+| 22 | Guarda la TV mentre usi le frecce su un sito | Il puntatore del mouse non si vede; ricompare col touchpad |
 
 ## Sviluppo
 
 - `npm run typecheck` controlla i tipi, `npm test` esegue i test veloci.
-- `npm run test:e2e` prova l'app vera con mpv, un telefono simulato e canali, add-on e siti finti creati al momento; richiede Playwright, mpv e ffmpeg, che non sono tra le dipendenze.
+- `npm run test:e2e` prova l'app vera con mpv, un telefono simulato e canali, add-on e siti finti creati al momento; richiede Playwright, mpv, ffmpeg e Firefox ESR (`STREAMBOX_BROWSER` dice dov'è), che non sono tra le dipendenze.
 
 | Cartella | Contenuto |
 |---|---|
-| `src/main` | Finestra, server del telecomando, abbinamento, tastiera e mouse di Windows, liste canali, mpv, add-on, TMDB, servizi nel browser, partite, YouTube |
+| `src/main` | Finestra, server del telecomando, abbinamento, tastiera e mouse di Windows, liste canali, mpv, add-on, TMDB, avvio di Firefox, partite |
+| `src/firefox` | Componente per Firefox: cornice sui siti e su YouTube, comandi del telecomando |
 | `src/tv` | Schermate sulla TV. Animazioni: solo trasparenza e posizione, niente che giri a schermo fermo |
 | `src/phone` | Pagina del telefono |
 | `src/shared` | Messaggi scambiati tra le parti |
 | `android` | App per il telefono |
-| `strumenti` | Preparazione delle liste di canali e radio |
+| `strumenti` | Preparazione delle liste di canali e radio, scaricamento di Firefox |

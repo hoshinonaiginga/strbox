@@ -1,9 +1,9 @@
-// Ricerca su YouTube. I video si vedono nel sito, aperto sopra questa schermata.
-import { $, currentScreen, open, tv } from './ui.ts';
+// Ricerca su YouTube. I video si vedono nel sito, aperto nel browser.
+import { $, currentScreen, open, tv, type ScreenId } from './ui.ts';
 
 const input = $<HTMLInputElement>('youtube-testo');
 const message = $('youtube-messaggio');
-const HINT = 'Frecce e OK scelgono il video, Indietro torna ai risultati, Home chiude.';
+const HINT = 'Oppure scegli il video sul telefono, nell\'app di YouTube: Condividi, poi Streambox.';
 
 export function openYouTube(): void {
   message.textContent = HINT;
@@ -19,11 +19,8 @@ $<HTMLFormElement>('youtube-form').addEventListener('submit', (e) => {
   tv.searchYouTube(text);
 });
 
-tv.onYouTubeClosed((error) => {
-  if (!error) return;
-  // Un video può essere stato aperto anche dalla scheda di un film.
-  (currentScreen() === 'link' ? $('link-messaggio') : message).textContent = error;
-});
+const PLACES: Partial<Record<ScreenId, string>> = { link: 'link-messaggio', scheda: 'scheda-nota', titoli: 'titoli-nota', youtube: 'youtube-messaggio' };
 tv.onSiteClosed((error) => {
-  if (error) $(currentScreen() === 'link' ? 'link-messaggio' : currentScreen() === 'scheda' ? 'scheda-nota' : 'titoli-nota').textContent = error;
+  const place = PLACES[currentScreen()];
+  if (error && place) $(place).textContent = error;
 });

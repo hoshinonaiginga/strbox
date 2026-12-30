@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const flags = process.argv.slice(2).filter((a) => a.startsWith('--'));
 export const words = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 export const gentle = flags.includes('--piano');
-const folder = flags.find((f) => f.startsWith('--cartella='))?.slice(11) || join(import.meta.dirname, '..', 'canali');
+export const folder = flags.find((f) => f.startsWith('--cartella='))?.slice(11) || join(import.meta.dirname, '..', 'canali');
 
 const running = new Set();
 /** Vero se il programma finisce bene entro il tempo dato. */
