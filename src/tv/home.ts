@@ -1,6 +1,7 @@
 // Home: a sinistra le sezioni, a destra i canali e le locandine. Nella fascia in alto, il nome di ciò che è scelto.
 import type { ChannelInfo, LibraryInfo, Resume, Title } from '../shared/protocol.ts';
 import { openDetail, resumeVideo } from './detail.ts';
+import { onAir, onGuide, time } from './guide.ts';
 import { plate } from './logo.ts';
 import { $, currentScreen, onMove, onShow, scrollStart, show, televideo, tv, type Direction } from './ui.ts';
 
@@ -97,8 +98,19 @@ const about: Record<string, () => string> = {
 function describe(el: HTMLElement): void {
   const item = el.dataset.tile === undefined ? null : active.items[active.index];
   $('home-nome').textContent = item?.name ?? el.textContent;
-  status.textContent = item ? item.title?.note ?? READY[item.section] : about[el.id]?.() ?? '';
+  const programme = item && item.section !== 'film' ? onAir(item.id).now : null;
+  problem = false;
+  status.classList.toggle('in-onda', programme !== null);
+  if (programme) {
+    // Se non c'è posto si accorcia il titolo, non l'orario.
+    const title = document.createElement('span');
+    title.textContent = `Adesso: ${programme.title}`;
+    status.replaceChildren(title, ` fino alle ${time(programme.end)}`);
+  } else status.textContent = item ? item.title?.note ?? READY[item.section] : about[el.id]?.() ?? '';
 }
+/** Al posto dell'invito c'è scritto perché un canale non si è aperto: resta finché non ci si sposta. */
+let problem = false;
+onGuide(() => { if (currentScreen() === 'home' && !problem && lastFocus?.dataset.tile !== undefined && home.contains(document.activeElement)) describe(lastFocus); });
 
 home.addEventListener('focusin', (e) => {
   lastFocus = e.target as HTMLElement;
@@ -299,5 +311,8 @@ export function backHome(lastId: string | null, error: string | null): void {
   show('home');
   const i = active.items.findIndex((c) => c.id === lastId);
   if (i >= 0) focusTile(active, i);
-  if (error) status.textContent = error;
+  if (!error) return;
+  problem = true;
+  status.classList.remove('in-onda');
+  status.textContent = error;
 }

@@ -1,7 +1,9 @@
 // Schermate dei canali (TV, radio e sport), delle liste e del video.
 import type { ChannelInfo, LibraryInfo, PlayerInfo, Section } from '../shared/protocol.ts';
 import { backdrop, playNext } from './detail.ts';
+import { elapsed, hasGuide, onAir, onGuide, time, write } from './guide.ts';
 import { backHome } from './home.ts';
+import { backToListings } from './listings.ts';
 import { plate, tint } from './logo.ts';
 import { setName } from './scene.ts';
 import { $, button, currentScreen, nav, onBack, onMove, onShow, open, restoreFocus, scrollStart, show, televideo, tv, type ScreenId } from './ui.ts';
@@ -94,7 +96,10 @@ function makeRow(i: number): HTMLElement {
   const number = document.createElement('span');
   number.className = 'numero';
   number.textContent = String(i + 1);
-  open.append(number, plate(channel, initials(channel.name)), name);
+  const programme = document.createElement('span');
+  programme.className = 'in-onda';
+  programme.textContent = onAir(channel.id).now?.title ?? '';
+  open.append(number, plate(channel, initials(channel.name)), name, programme);
   open.addEventListener('click', () => {
     if (choosing) { tv.toggleFavorite(channel.id); return; }
     message.textContent = '';
@@ -113,6 +118,39 @@ function makeRow(i: number): HTMLElement {
   return row;
 }
 
+/** Di almeno un canale di questa sezione si conosce il palinsesto. */
+let known = false;
+const knows = () => library.channels.some((c) => hasGuide(c.id));
+
+/** Sopra l'elenco: che cosa c'è adesso e dopo sul canale scelto. Se non si sa, il suo nome; se non si sa per nessuno, niente. */
+function describe(): void {
+  const strip = $('canali-adesso');
+  const channel = shown[index];
+  strip.hidden = !known || !channel;
+  if (!known || !channel) return;
+  const { now, next } = onAir(channel.id);
+  write($('adesso-nome'), now?.title ?? channel.name);
+  $('adesso-ora').hidden = !now;
+  if (now) {
+    write($('adesso-inizio'), time(now.start));
+    write($('adesso-fine'), time(now.end));
+    $<HTMLProgressElement>('adesso-punto').value = elapsed(now);
+  }
+  $('adesso-dopo').hidden = !next;
+  if (next) {
+    write($('dopo-ora'), `Dopo, alle ${time(next.start)}`);
+    write($('dopo-nome'), next.title);
+  }
+}
+onGuide(() => {
+  const before = known;
+  known = knows();
+  for (const [i, r] of rows) write(r.querySelector<HTMLElement>('.in-onda')!, onAir(shown[i]!.id).now?.title ?? '');
+  // La fascia appena comparsa toglie posto all'elenco.
+  if (known !== before && currentScreen() === 'canali') drawRows();
+  else describe();
+});
+
 /** Porta in vista la riga scelta e tiene nel documento solo quelle intorno. */
 function drawRows(): void {
   // Le stesse misure sono in tv.css.
@@ -124,8 +162,10 @@ function drawRows(): void {
     rows.clear();
     rowsBox.replaceChildren();
   }
-  const page = rowsPerPage();
   index = Math.max(0, Math.min(index, shown.length - 1));
+  // Prima delle misure: la fascia toglie posto all'elenco.
+  describe();
+  const page = rowsPerPage();
   top = scrollStart(top, Math.floor(index / columns), page, Math.ceil(shown.length / columns));
   rowsBox.style.transform = `translateY(${-top * rowVh}vh)`;
   const from = Math.max(0, top - EXTRA_ROWS) * columns;
@@ -145,6 +185,8 @@ function drawRows(): void {
 }
 
 function focusRow(i: number, star = false): void {
+  // Il motivo per cui un canale non si è aperto vale finché si resta lì.
+  if (i !== index && !choosing) message.textContent = '';
   index = i;
   drawRows();
   rows.get(index)?.querySelector<HTMLElement>(star ? '.stella' : '.canale')?.focus({ preventScroll: true });
@@ -159,8 +201,8 @@ onMove((from, dir) => {
       focusRow(index);
       return true;
     }
-    if (dir === 'down' && from === search && shown.length > 0) {
-      focusRow(search.value ? 0 : index);
+    if (dir === 'down' && $('cerca-form').contains(from) && shown.length > 0) {
+      focusRow(from === search && search.value ? 0 : index);
       return true;
     }
     return false;
@@ -346,6 +388,7 @@ export function renderLibrary(info: LibraryInfo): void {
     && next.channels.every((c, i) => { const o = library.channels[i]!; return c.id === o.id && c.group === o.group && c.logo === o.logo; });
 
   library = next;
+  known = knows();
   byId = new Map(next.channels.map((c) => [c.id, c]));
   favorites = new Set(next.favorites);
   $('canali-pieno').hidden = next.lists.length === 0;
@@ -387,7 +430,8 @@ tv.onPlayer((info: PlayerInfo) => {
     setName($('video-nome'), info.channel.name, opening ? undefined : info.step > 0 ? 'up' : 'down');
     const film = info.channel.kind === 'film';
     $('video-stato').textContent = info.playing ? (film ? 'In riproduzione' : 'In onda') : film ? 'Apro il video…' : 'Apro il canale…';
-    videoTitle.textContent = info.channel.title;
+    const programme = onAir(info.channel.id).now;
+    videoTitle.textContent = info.channel.title ?? (programme && `${programme.title}, fino alle ${time(programme.end)}`);
     // A canale partito la nostra schermata sta dietro al video: niente deve più muoversi.
     $('attesa').hidden = info.playing;
     // Dietro a un film resta la sua immagine, dietro a un canale c'è la tinta del logo.
@@ -399,15 +443,20 @@ tv.onPlayer((info: PlayerInfo) => {
     if (currentScreen() === 'video') backHome(info.lastId, info.error);
     return;
   }
+  if (openedFrom === 'guida') {
+    if (currentScreen() === 'video') backToListings(info.lastId, info.error);
+    return;
+  }
   if (openedFrom === 'link') {
     if (currentScreen() === 'video') show('link');
     if (info.finished && currentScreen() === 'link' && playNext(info.lastId)) return;
     $('link-messaggio').textContent = info.error ?? '';
     return;
   }
+  if (currentScreen() === 'video') {
+    show('canali');
+    const i = shown.findIndex((c) => c.id === info.lastId);
+    if (i >= 0) focusRow(i);
+  }
   message.textContent = info.error ?? '';
-  if (currentScreen() !== 'video') return;
-  show('canali');
-  const i = shown.findIndex((c) => c.id === info.lastId);
-  if (i >= 0) focusRow(i);
 });

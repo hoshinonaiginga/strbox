@@ -100,6 +100,45 @@ input:focus { box-shadow: 0 0 0 .6vh #fff; }
 .stella.on { color: #fff; }
 .stella:focus { color: var(--ink); }
 
+/* Palinsesto: la fascia sopra l'elenco dei canali e la Guida TV. */
+progress { appearance: none; border: 0; height: .9vh; border-radius: 1vh; overflow: hidden; background: rgb(255 255 255 / .3); }
+progress::-webkit-progress-bar { background: none; }
+progress::-webkit-progress-value { background: #fff; }
+#canali-adesso { flex: none; height: 11vh; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; }
+/* Sta al posto del messaggio: mai tutti e due. */
+#canali-messaggio:not(:empty) + #canali-adesso, #canali-messaggio:empty:has(+ #canali-adesso:not([hidden])) { display: none; }
+#canali-adesso > div { min-width: 0; }
+#adesso-nome, #dopo-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.35rem; font-weight: 750; line-height: 1.3; }
+#dopo-nome { font-size: 1.15rem; font-weight: 600; }
+#adesso-ora { display: flex; align-items: center; gap: 1vw; font-variant-numeric: tabular-nums; }
+#adesso-ora progress { flex: 0 1 24vw; }
+#dopo-ora { color: var(--quiet); }
+.canale .in-onda { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.canale .in-onda:empty { display: none; }
+#home-stato.in-onda { display: flex; gap: .5em; white-space: nowrap; }
+#home-stato.in-onda span { overflow: hidden; text-overflow: ellipsis; }
+
+#guida { padding-bottom: 0; gap: 2.4vh; }
+#guida-messaggio { flex: 1; min-width: 0; font-weight: 600; }
+#guida-ora { font-size: 1.3rem; font-weight: 750; white-space: nowrap; }
+/* Altezza fissa: scorrendo i programmi l'elenco sotto non si sposta. */
+#guida-scelto { flex: none; height: 25.5vh; }
+#guida-nome { font-size: 2.5rem; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#guida-nota { margin-top: .4vh; font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#guida-trama { margin-top: 1vh; max-width: 74vw; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#guida-elenco { position: relative; flex: 1; min-height: 0; margin: -1.2vh; overflow: clip; }
+#guida-righe { position: absolute; inset: 1.2vh; }
+/* L'altezza delle righe è anche in listings.ts. */
+.guida-riga { position: absolute; left: 0; right: 0; height: 13vh; padding-bottom: 1.8vh; display: grid; grid-template-columns: 19vh 1.35fr 1fr 1fr; gap: 1.4vw; }
+.guida-riga .nome { display: none; }
+.guida-riga .targa { padding: 1vh; }
+.programma { min-width: 0; padding: .9vh 1.4vw; border-radius: 1.4vh; text-align: left; background: var(--surface); position: relative; line-height: 1.25; }
+.programma small { display: block; font-size: .9rem; font-variant-numeric: tabular-nums; opacity: .85; }
+.programma span { display: block; font-size: 1.1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.programma progress { position: absolute; right: 1.4vw; top: 2.1vh; width: 12vw; }
+.programma:focus progress { background: rgb(0 0 0 / .22); }
+.programma:focus progress::-webkit-progress-value { background: var(--ink); }
+
 /* Scelte affiancate: quella attiva resta segnata anche senza focus. */
 .scelte { align-items: center; }
 .scelte button { min-width: 0; white-space: nowrap; }
@@ -328,6 +367,26 @@ input:focus { box-shadow: 0 0 0 .6vh #fff; }
   .stella { position: absolute; right: 3.4vh; bottom: 3.1vh; width: auto; font-size: 1.2rem; color: #cf430d; visibility: hidden; }
   .stella.on, .stelle .stella { visibility: visible; }
 
+  /* Palinsesto */
+  [data-schermo=guida] #sfondo { background-color: var(--mattone); }
+  [data-schermo=guida] #strisce { display: none !important; }
+  progress::-webkit-progress-value { background: var(--senape); }
+  #canali-adesso { background: rgb(0 0 0 / .24); border-radius: 2.4vh; padding: 0 1.8vw; }
+  .canale:has(.in-onda:not(:empty)) { padding-bottom: 8.2vh; }
+  .canale:has(.in-onda:not(:empty)) .nome, .canale:has(.in-onda:not(:empty)) .numero { bottom: 4.3vh; }
+  .canale .in-onda { position: absolute; left: 1.8vh; right: 1.8vh; bottom: 1.2vh; font-size: .88rem; font-weight: 600; color: #79482e; }
+  .riga:has(.in-onda:not(:empty)) .stella { bottom: 6.2vh; }
+  #home .scena:has(.in-onda) #home-nome { flex: none; max-width: 50%; }
+  #home-stato.in-onda { flex: 0 1 auto; min-width: 0; }
+  #guida-nome { color: var(--senape); font-stretch: 108%; letter-spacing: -.01em; }
+  #guida-ora { color: var(--senape); }
+  .programma { border-radius: 2.2vh; }
+  button.programma { background: var(--crema); color: var(--ink); }
+  button.programma:focus { background: var(--senape); }
+  button.programma:not(:focus) progress { background: rgb(59 20 8 / .2); }
+  button.programma:not(:focus) progress::-webkit-progress-value { background: #cf430d; }
+  button.programma:focus progress::-webkit-progress-value { background: var(--mattone); }
+
   /* Film e serie */
   .anello { border: .9vh solid var(--senape); border-radius: 2.6vh; }
   .riquadro, .riquadro:focus { box-shadow: none; border-radius: 0; background: none; }
@@ -435,6 +494,23 @@ input:focus { box-shadow: 0 0 0 .6vh #fff; }
   #avviso { bottom: auto; top: 0; padding: 5vh 5vw 2.4vh; background: #ff4b3e; color: #fff; animation: none; }
 
   .canale .numero { color: #4fe3ff; }
+  .canale .in-onda { flex: 1.3; min-width: 0; font-weight: 400; color: #7dff6a; }
+  .canale:focus .in-onda, .canale:focus .numero { color: #000; }
+  progress { border-radius: 0; }
+  #canali-adesso { padding: 0 1.4vw; }
+  #adesso-nome, #guida-nome { color: #ffe500; }
+  #dopo-ora, #guida-nota, #guida-ora { color: #4fe3ff; }
+  #home-stato.in-onda { min-width: 0; }
+  #guida-nome { font-size: 1.9rem; font-weight: 700; }
+  #guida-trama { max-width: none; }
+  #guida-scelto { padding: 0 1.4vw; }
+  .guida-riga { height: 10vh; padding-bottom: 1vh; grid-template-columns: 15ch 1.35fr 1fr 1fr; }
+  .guida-riga .targa { display: none; }
+  .guida-riga .nome { display: block; align-self: center; padding-left: 1.4vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.05rem; font-weight: 700; color: #7dff6a; }
+  .programma { border-radius: 0; padding-block: .4vh; }
+  .programma small { color: #4fe3ff; opacity: 1; }
+  .programma:focus small { color: #000; }
+  .programma progress { top: 1.5vh; }
   .stella.on { color: #ffe500; }
   .stella.on:focus { color: #000; }
 }

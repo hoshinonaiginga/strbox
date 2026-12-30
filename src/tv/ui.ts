@@ -4,12 +4,12 @@ import type { NavAction, TvApi } from '../shared/protocol.ts';
 export const tv = (window as unknown as { streambox: TvApi }).streambox;
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export type ScreenId = 'home' | 'canali' | 'liste' | 'titoli' | 'scheda' | 'link' | 'partite' | 'partita' | 'youtube' | 'giochi' | 'impostazioni' | 'servizi' | 'spegnimento' | 'fonti' | 'telefoni' | 'video';
+export type ScreenId = 'home' | 'canali' | 'guida' | 'liste' | 'titoli' | 'scheda' | 'link' | 'partite' | 'partita' | 'youtube' | 'giochi' | 'impostazioni' | 'servizi' | 'spegnimento' | 'fonti' | 'telefoni' | 'video';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
 /** Dove porta Indietro. */
 const parent: Partial<Record<ScreenId, ScreenId>> = {
-  canali: 'home', titoli: 'home', youtube: 'home', giochi: 'home', partite: 'home', partita: 'partite', impostazioni: 'home', spegnimento: 'home', telefoni: 'impostazioni', servizi: 'impostazioni', link: 'scheda',
+  canali: 'home', guida: 'canali', titoli: 'home', youtube: 'home', giochi: 'home', partite: 'home', partita: 'partite', impostazioni: 'home', spegnimento: 'home', telefoni: 'impostazioni', servizi: 'impostazioni', link: 'scheda',
 };
 
 let screen: ScreenId = 'home';
