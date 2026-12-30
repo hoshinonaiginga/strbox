@@ -58,6 +58,8 @@ export class Player {
   #progressTimer: NodeJS.Timeout | undefined;
   /** Canale guardato abbastanza a lungo da contare come visto. */
   onSeen: (id: string) => void = () => {};
+  /** Cosa c'è in onda su un canale, da scrivere sotto al suo nome. */
+  about: (id: string) => string | null = () => null;
   /** A che punto è il film, in secondi; `duration` è 0 se non si conosce. Alla fine arriva `position` uguale a `duration`. */
   onProgress: (id: string, position: number, duration: number) => void = () => {};
 
@@ -219,8 +221,11 @@ export class Player {
   #showName(): void {
     // Senza finestra video il comando non fa nulla: il nome lo mostra già la nostra schermata.
     if (!this.channel) return;
-    const number = this.channel.kind === 'film' ? '' : `${this.#index + 1}  `;
-    this.#send(['show-text', `${number}${this.channel.name}`.replaceAll('$', '$$'), 3000]);
+    const film = this.channel.kind === 'film';
+    const about = film ? null : this.about(this.channel.id);
+    const text = `${film ? '' : `${this.#index + 1}  `}${this.channel.name}${about ? `\n${about}` : ''}`;
+    // C'è di più da leggere: resta di più.
+    this.#send(['show-text', text.replaceAll('$', () => '$$'), about ? 5000 : 3000]);
   }
 
   #filmStarted(film: Playable): void {

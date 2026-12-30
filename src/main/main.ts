@@ -9,6 +9,7 @@ import { Connection } from './connection.ts';
 import { DeviceStore } from './devices.ts';
 import { Fixtures } from './fixtures.ts';
 import { Games } from './games.ts';
+import { TvGuide } from './guide.ts';
 import { createInput } from './input.ts';
 import { Library } from './library.ts';
 import { Mpv } from './mpv.ts';
@@ -94,7 +95,9 @@ async function run(): Promise<void> {
   };
   app.on('second-instance', bringToFront);
 
-  const library = new Library(dataDir, () => toTv('library', library.info()));
+  const library = new Library(dataDir, () => { toTv('library', library.info()); guide.channelsChanged(); refreshGuide(); });
+  const guide = new TvGuide(join(dataDir, 'palinsesto.json'), () => library.info().channels, () => toTv('guide', guide.current()));
+  const refreshGuide = (force = false) => { if (!settings.hidden.includes('tv')) void guide.refresh(force); };
   const mpv = new Mpv(dataDir);
   app.on('will-quit', () => mpv.quit());
   const settings = new Settings(join(dataDir, 'impostazioni.json'));
@@ -109,7 +112,7 @@ async function run(): Promise<void> {
   const connection = new Connection((state) => {
     toTv('network', state);
     // Tornato internet, si recupera quello che all'avvio non si era potuto scaricare.
-    if (state === 'ok') { void library.refreshAll(); void addons.refresh(); if (wantsSport()) void fixtures.retryNow(); }
+    if (state === 'ok') { void library.refreshAll(); void addons.refresh(); if (wantsSport()) void fixtures.retryNow(); refreshGuide(true); }
   });
   app.on('will-quit', () => connection.close());
   // Con un canale aperto lo schermo non si spegne e il PC non si sospende. Vale solo in quel momento: Windows non viene modificato.
@@ -125,6 +128,7 @@ async function run(): Promise<void> {
     if (info.error) void connection.check();
     server.broadcastState();
   });
+  player.about = (id) => guide.line(id);
   player.onSeen = (id) => { if (library.find([id]).length > 0) library.addRecent(id); };
   let film: { title: Title; video: string; next: string | null } | null = null;
   player.onProgress = (id, position, duration) => { if (film?.video === id) progress.mark(film.title, id, position, duration, film.next); };
@@ -177,6 +181,7 @@ async function run(): Promise<void> {
   const upkeepTimer = setInterval(() => {
     if (connection.state !== 'ok') return;
     upkeep.tick();
+    refreshGuide();
     if (wantsSport()) void fixtures.refresh();
   }, 30_000);
   app.on('will-quit', () => { clearInterval(upkeepTimer); upkeep.stop(); });
@@ -275,6 +280,7 @@ async function run(): Promise<void> {
   ipcMain.on('field', (_e, field: Field | null, applied?: Applied) => server.fieldChanged(field, applied));
   ipcMain.on('revoke', (_e, id: string) => server.revoke(id));
   ipcMain.handle('get-library', () => library.info());
+  ipcMain.handle('get-guide', () => guide.current());
   ipcMain.handle('add-list', (_e, source: string, section: Section) => library.add(source, section));
   ipcMain.handle('refresh-list', (_e, id: string) => library.refresh(id));
   ipcMain.on('remove-list', (_e, id: string) => library.remove(id));
