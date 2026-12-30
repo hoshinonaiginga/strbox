@@ -61,15 +61,17 @@ function scroller(): Element {
 
 const SETTLE_MS = 450;
 let last = 0;
+let target = 0;
 let settle = 0;
 
 /** Quasi una schermata: le ultime righe restano in vista. `done` a scorrimento finito. */
 export function turnPage(verse: 1 | -1, done: () => void): void {
   const box = scroller();
-  // Tenendo premuto, ogni salto deve partire da dove è arrivato quello prima.
-  const quick = Date.now() - last < 600;
+  // Tenendo premuto, ogni salto parte da dove sta arrivando quello prima, non da metà strada.
+  const from = Date.now() - last < 600 ? target : box.scrollTop;
   last = Date.now();
-  box.scrollBy({ top: verse * Math.min(box.clientHeight, innerHeight) * 0.85, behavior: quick ? 'instant' : 'smooth' });
+  target = Math.max(0, Math.min(from + verse * Math.min(box.clientHeight, innerHeight) * 0.85, box.scrollHeight - box.clientHeight));
+  box.scrollTo({ top: target, behavior: 'smooth' });
   clearTimeout(settle);
   settle = window.setTimeout(done, SETTLE_MS);
 }
