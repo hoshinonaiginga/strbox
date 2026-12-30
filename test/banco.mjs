@@ -66,7 +66,7 @@ export async function bench({ port, pages, env = () => ({}) }, run) {
     executablePath: require('electron'),
     args: [...(linux ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'dati')}`, '.'],
     // Il catalogo vero non si chiama mai: se la prova non ne dà uno finto, non risponde nessuno.
-    env: { ...process.env, NODE_OPTIONS: '', STREAMBOX_PORT: String(port), STREAMBOX_MPV: mpvPath, STREAMBOX_CINEMETA: `${site}/manifest.json`, STREAMBOX_PROBE: `${site}/uno.m3u8`, STREAMBOX_TMDB: `${site}/3`, STREAMBOX_SITES: `${site}/sito`, STREAMBOX_SPORTSDB: `${site}/calendario`, STREAMBOX_SHUTDOWN: shutdown,
+    env: { ...process.env, NODE_OPTIONS: '', STREAMBOX_PORT: String(port), STREAMBOX_MPV: mpvPath, STREAMBOX_CINEMETA: `${site}/manifest.json`, STREAMBOX_PROBE: `${site}/uno.m3u8`, STREAMBOX_TMDB: `${site}/3`, STREAMBOX_SITES: `${site}/sito`, STREAMBOX_SPORTSDB: `${site}/calendario`, STREAMBOX_GUIDE: `${site}/palinsesto`, STREAMBOX_SHUTDOWN: shutdown,
       // Profilo usa e getta: niente avvisi di primo avvio, e solo i siti finti serviti da qui.
       STREAMBOX_BROWSER_PREFS: JSON.stringify({ 'browser.preonboarding.enabled': false, 'termsofuse.bypassNotification': true, 'datareporting.policy.dataSubmissionPolicyBypassNotification': true, 'network.proxy.type': 0 }), ...env(site) },
   });
