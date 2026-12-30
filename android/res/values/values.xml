@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="fondo">#10151c</color>
-  <style name="Tema" parent="android:Theme.Material.NoActionBar">
+  <!-- Gli stessi colori della pagina: vedi phone.css. -->
+  <color name="fondo">#fff3da</color>
+  <color name="testo">#3b1408</color>
+  <color name="ottanio">#0b4a4c</color>
+  <color name="senape">#f7b733</color>
+  <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/fondo</item>
     <item name="android:statusBarColor">@color/fondo</item>
     <item name="android:navigationBarColor">@color/fondo</item>
-    <item name="android:colorAccent">#ffc24b</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:colorAccent">@color/ottanio</item>
+    <item name="android:colorButtonNormal">@color/senape</item>
+    <item name="android:textColorPrimary">@color/testo</item>
   </style>
 </resources>
