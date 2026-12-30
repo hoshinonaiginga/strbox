@@ -49,9 +49,9 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
   });
 
   await step('tenendo premuto il tasto ripete, e si ferma al rilascio', async () => {
-    await phone.locator('[data-key="down"]').dispatchEvent('pointerdown', { button: 0 });
+    await phone.locator('#p-keys [data-key="down"]').dispatchEvent('pointerdown', { button: 0 });
     await focusIs('Sport');
-    await phone.locator('[data-key="down"]').dispatchEvent('pointerup', { button: 0 });
+    await phone.locator('#p-keys [data-key="down"]').dispatchEvent('pointerup', { button: 0 });
     await key('up');
     await focusIs('Film e serie');
     await phone.waitForTimeout(700);
@@ -143,9 +143,9 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await rowIs('Riempitivo 3');
     for (const k of ['left', 'left', 'up']) await key(k);
     await rowIs('Prova Uno');
-    await phone.locator('[data-key="down"]').dispatchEvent('pointerdown', { button: 0 });
+    await phone.locator('#p-keys [data-key="down"]').dispatchEvent('pointerdown', { button: 0 });
     await phone.waitForTimeout(2500);
-    await phone.locator('[data-key="down"]').dispatchEvent('pointerup', { button: 0 });
+    await phone.locator('#p-keys [data-key="down"]').dispatchEvent('pointerup', { button: 0 });
     await phone.waitForTimeout(100);
     const seen = await tv.evaluate(() => {
       const r = document.activeElement.getBoundingClientRect();

@@ -25,6 +25,12 @@ La TV mostra QR e codice. L'app usa la porta 8787; per cambiarla si imposta la v
 
 Alcuni canali si aprono solo se il programma si presenta in un certo modo. Le liste lo scrivono con `#EXTVLCOPT:http-…`, con `#EXTHTTP:{…}` o dopo l'indirizzo (`|Referer=…&Origin=…`): Streambox manda tutte queste intestazioni, senza bisogno di un proxy.
 
+### Guida TV
+
+Sotto ogni canale c'è il programma in onda, e TV → Guida mostra adesso e dopo per tutti: su e giù cambiano canale, sinistra e destra l'ora, OK apre il canale. Con OK mentre si guarda, sopra il video compare «Adesso» e «Dopo».
+
+Il palinsesto viene da due raccolte pubbliche, iptv-epg.org e, per i canali che mancano, epgshare01.online: si riscarica ogni sei ore e ne resta una copia (`palinsesto.json` nella cartella dati) per quando internet manca. Vale per le liste in cui c'è Rai 1 e si abbina per nome: chi non si riconosce con certezza, come quasi tutte le TV locali, resta senza.
+
 ## Radio
 
 `node strumenti/radio.mjs` prende dal catalogo pubblico radio-browser.info le radio italiane più ascoltate e alcune dal mondo, le prova con mpv e scrive `canali/Radio.m3u`. Sulla TV si aggiunge da Radio → Aggiungi una lista.
@@ -52,6 +58,8 @@ Netflix, Prime Video, RaiPlay e Apple TV si aprono già sul titolo cercato; gli 
 - Clic e tasti sono veri, dati da Windows, così i siti li accettano.
 - Ogni tre giorni, a TV ferma, Streambox controlla se c'è un Firefox più nuovo; prima di usarlo verifica la firma di Mozilla.
 - «Browser» nel menu apre la stessa copia in una finestra normale, senza cornice: ci si muove col touchpad. Gli accessi sono in comune. Home la chiude.
+
+Con il browser aperto, sul telefono compare la scheda **Browser**: Ricarica (F5), Schermo intero (F, o F11 se non c'è un video), pagina avanti e indietro, zoom, pagina su e giù, Chiudi. Le altre schede restano al loro posto.
 
 ## Sport
 
@@ -136,6 +144,10 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 31 | Telefono, scheda Tasti: usa la croce senza guardarla | Le quattro frecce e OK si prendono al primo colpo |
 | 32 | Film e serie: su dalle locandine, scegli una categoria, poi cerca un titolo | Solo titoli di quella categoria |
 | 33 | Sport → La tua fonte → Fonti: su una fonte dei film premi «Usa anche qui» | Compare in tutte e due le sezioni; Rimuovi la toglie solo da lì |
+| 34 | TV → Guida: giù di qualche canale, destra due volte, OK | Titoli e orari giusti; si apre il canale scelto; Indietro torna lì |
+| 35 | Mentre guardi Rai 1 premi OK | Sopra il video, il programma di adesso e quello dopo |
+| 36 | Apri Browser: usa Ricarica, Zoom, Pagina giù, Pagina indietro dalla scheda Browser | Fanno quello che dicono; Chiudi torna a Streambox |
+| 37 | YouTube: apri un video, premi Schermo intero due volte, poi lascialo andare tre minuti | Si riduce e si ingrandisce; non si ferma |
 
 ## Sviluppo
 
