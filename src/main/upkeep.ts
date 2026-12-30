@@ -35,9 +35,17 @@ export class Upkeep {
   #job: { job: Job; gentle: boolean } | null = null;
   #quietSince: number | null = null;
   #tried = new Map<string, number>();
+  /** Liste che qualcuno ha chiesto di rifare subito, qualunque età abbiano. */
+  #asked = new Set<string>();
 
   constructor(options: UpkeepOptions) {
     this.#o = options;
+  }
+
+  /** Rifà tutte le liste, una alla volta, anche mentre si guarda. */
+  redo(): void {
+    this.#asked = new Set(this.#o.lists().map(({ id }) => id).filter((id) => id !== 'firefox'));
+    this.tick();
   }
 
   /** Da chiamare ogni tanto; qui dentro si decide se è il momento. */
@@ -53,12 +61,15 @@ export class Upkeep {
       const cut = Math.max(source.lastIndexOf('/'), source.lastIndexOf('\\'));
       const tool = TOOLS[source.slice(cut + 1).toLowerCase()];
       // Firefox si cambia solo da fermo: mentre si guarda peserebbe sulla rete, e potrebbe essere aperto.
-      if (!tool || (tool[0] === 'firefox' && !quiet) || now - (this.#tried.get(id) ?? -Infinity) < RETRY) return [];
-      const age = now - (statSync(source, { throwIfNoEntry: false })?.mtimeMs ?? now);
+      if (!tool || (tool[0] === 'firefox' && !quiet) || (!this.#asked.has(id) && now - (this.#tried.get(id) ?? -Infinity) < RETRY)) return [];
+      const made = statSync(source, { throwIfNoEntry: false })?.mtimeMs;
+      if (made === undefined) return [];
+      const age = this.#asked.has(id) ? Infinity : now - made;
       return age > (quiet ? OLD : VERY_OLD) ? [{ id, tool, age, folder: source.slice(0, cut) }] : [];
     }).sort((a, b) => b.age - a.age)[0];
     if (!next) return;
 
+    const asked = this.#asked.delete(next.id);
     const gentle = !quiet;
     const [tool, ...args] = next.tool;
     const job = this.#o.start(tool!, [...args, `--cartella=${next.folder}`, ...(gentle ? ['--piano'] : [])]);
@@ -67,7 +78,11 @@ export class Upkeep {
     this.#tried.set(next.id, now);
     void job.done.then(async (ok) => {
       // Interrotta da chi si è messo a guardare: non conta come tentativo.
-      if (this.#job !== current) { this.#tried.delete(next.id); return; }
+      if (this.#job !== current) {
+        this.#tried.delete(next.id);
+        if (asked) this.#asked.add(next.id);
+        return;
+      }
       if (ok) await this.#o.refresh(next.id);
       this.#job = null;
     });

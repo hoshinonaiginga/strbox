@@ -102,6 +102,18 @@ Streambox rifà da solo le liste create dagli strumenti: dopo tre giorni se la T
 - Un errore imprevisto del programma ora si scrive lì, invece di aprire una finestra che dal divano non si può chiudere.
 - Prove: `test/e2e-diagnosi.mjs`.
 
+### Dal telefono: Assistenza
+
+Il tasto **Assistenza**, in alto a destra sul telefono, serve a capire e sistemare senza attaccare una tastiera al PC.
+
+- **Comandi di Windows:** Start, Esegui (Win+R), Cerca (Win+S), Desktop, File, Impostazioni, Altra finestra (Alt+Tab), Chiudi finestra (Alt+F4), Copia, Incolla, Seleziona tutto. «Apri Claude» lo avvia col suo collegamento `claude://`, anche se è chiuso. Dopo Esegui e Cerca la casella è già pronta: si scrive, Invia, poi Invio. «Torna a Streambox» chiude il giro.
+- mpv sta sopra a tutte le finestre, quindi un video aperto si chiude. YouTube e i giochi restano sotto, e finché la finestra di Windows è davanti testo e tasti vanno a lei (`src/main/desktop.ts`).
+- **Come sta Streambox:** la stessa Diagnosi della TV, ma si può fare mentre va il video: dice anche fotogrammi al secondo, fotogrammi persi e secondi di scorta. Il testo si manda con WhatsApp o si copia. Lo manda chi tiene il telefono: da solo non parte niente.
+- **Ripara:** rifà liste e guida, riavvia Streambox, riavvia il PC. I due riavvii chiedono un secondo tocco.
+- **Niente Gestione attività:** Windows la apre come amministratore, e lì il telefono non può né scrivere né cliccare: resterebbe davanti alla TV. Lo stesso vale per tutto ciò che si avvia come amministratore e per le finestre che chiedono il permesso (UAC).
+- Dopo «Riavvia il PC», se Windows chiede il PIN serve una tastiera: con l'accesso automatico non lo chiede.
+- Un telefono abbinato può aprire ed eseguire quello che può l'utente di Windows, come con una tastiera vera: si abbinano solo telefoni di cui ci si fida, e gli altri si tolgono da Impostazioni → Telefoni.
+
 ## Foglio per chi la usa
 
 `foglio/Streambox-istruzioni.pdf`, una pagina A4 da stampare, nasce da `foglio/foglio.html`.
@@ -116,7 +128,7 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 
 ## App per il telefono
 
-`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller e apre sulla TV i collegamenti condivisi dalle altre app. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
+`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller, apre sulla TV i collegamenti condivisi dalle altre app e, dalla versione 5, manda la Diagnosi con WhatsApp o quello che si vuole. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
 
 ## Prove pratiche
 
@@ -131,7 +143,7 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 7 | YouTube: scrivi dal telefono, scegli con le frecce, OK, poi Indietro | Il video parte a schermo intero e si torna ai risultati |
 | 8 | Apri il Browser, scheda Touchpad: due dita, tocco a due dita, dito fermo e poi mosso | La pagina scorre, si apre il menu del clic destro, si trascina |
 | 9 | Tastiera → Nascondi, scrivi e Invia in un campo del browser | Pallini sul telefono, testo giusto sul PC |
-| 10 | Tocca Cambia nome in alto sul telefono | Il nome nuovo si vede in Impostazioni → Telefoni |
+| 10 | Telefono: Assistenza, in fondo Cambia nome | Il nome nuovo si vede in Impostazioni → Telefoni |
 | 11 | Film e serie → Fonti: incolla la chiave TMDB | Trame in italiano; sulle schede c'è «Guarda su…» |
 | 12 | Impostazioni → Abbonamenti: scegli RaiPlay, poi aprilo da Film e serie | Si apre a schermo intero; le frecce muovono la cornice, Home torna a Streambox |
 | 13 | Entra in un servizio scrivendo la password con Nascondi, poi chiudi e riapri | L'accesso è rimasto |
@@ -163,6 +175,11 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 39 | Fotografa la Diagnosi da circa due metri, mandati la foto su WhatsApp e inquadra il QR da lì | Compare il riassunto in testo |
 | 40 | Apri un canale che non va, poi Diagnosi → Registro | C'è il canale, con il motivo |
 | 41 | Spegni il SOYO da Home → Spegni, riaccendilo e apri il Registro su Tutto | «Chiuso», senza l'errore «si è chiuso di colpo» |
+| 42 | Telefono: Assistenza → Esegui, scrivi `notepad`, Invia, Invio | Si apre Blocco note; quello che scrivi dopo ci finisce dentro. Chiudi finestra lo chiude |
+| 43 | Con YouTube aperto: Assistenza → Cerca, scrivi `claude`, Invia | Il testo va nella ricerca di Windows, non in quella di YouTube. Esc, e il telefono torna ai comandi di YouTube |
+| 44 | Chiudi Claude sul SOYO, poi Assistenza → Apri Claude | Claude si apre; Torna a Streambox lo lascia aperto dietro |
+| 45 | Mentre va un canale: Assistenza → Controlla, poi Manda | «In onda» dice `d3d11va` e pochi fotogrammi persi; il messaggio arriva |
+| 46 | Assistenza → Riavvia Streambox, due tocchi | Si chiude, si riapre davanti a tutto e il telefono si ricollega da solo |
 
 ## Sviluppo
 

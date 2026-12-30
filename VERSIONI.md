@@ -4,7 +4,8 @@ Ogni versione con l'ultimo commit che la contiene. «Differenze» mostra tutto c
 
 | Versione | Cosa porta | Commit | Differenze |
 |---|---|---|---|
-| 1.5.0 | Registro degli errori, Diagnosi con QR (ancora da provare sul SOYO) | `main` | [1.4.0 → main](https://github.com/hoshinonaiginga/strbox/compare/cbc76ff...main) |
+| 1.6.0 | Assistenza dal telefono: comandi di Windows, Diagnosi, riparazioni (ancora da provare sul SOYO) | `main` | [1.5.0 → main](https://github.com/hoshinonaiginga/strbox/compare/630ab64...main) |
+| 1.5.0 | Registro degli errori, Diagnosi con QR (ancora da provare sul SOYO) | [`630ab64`](https://github.com/hoshinonaiginga/strbox/tree/630ab64) | [1.4.0 → 1.5.0](https://github.com/hoshinonaiginga/strbox/compare/cbc76ff...630ab64) |
 | 1.4.0 | Guida TV, telecomando per il browser (ancora da provare sul SOYO) | [`cbc76ff`](https://github.com/hoshinonaiginga/strbox/tree/cbc76ff) | [1.3.1 → 1.4.0](https://github.com/hoshinonaiginga/strbox/compare/b63bb6d...cbc76ff) |
 | 1.3.1 | Categorie in Film e serie, fonti in comune con Sport | [`b63bb6d`](https://github.com/hoshinonaiginga/strbox/tree/b63bb6d) | [1.3.0 → 1.3.1](https://github.com/hoshinonaiginga/strbox/compare/1ba0675...b63bb6d) |
 | 1.3.0 | Stile Carosello su TV e telefono | [`1ba0675`](https://github.com/hoshinonaiginga/strbox/tree/1ba0675) | [1.2.0 → 1.3.0](https://github.com/hoshinonaiginga/strbox/compare/a39a0a3...1ba0675) |

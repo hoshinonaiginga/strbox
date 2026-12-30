@@ -17,6 +17,16 @@ export type Key = (typeof KEYS)[number];
 export const BROWSER_ACTIONS = ['reload', 'fullscreen', 'back', 'forward', 'zoomIn', 'zoomOut', 'pageUp', 'pageDown', 'close'] as const;
 export type BrowserAction = (typeof BROWSER_ACTIONS)[number];
 
+/** Comandi di Windows che fanno comparire una sua finestra, e quelli che valgono per la finestra che c'è già davanti. */
+export const WINDOWS_OPENERS = ['start', 'run', 'search', 'files', 'settings', 'desktop', 'switch', 'claude'] as const;
+export const WINDOWS_ACTIONS = [...WINDOWS_OPENERS, 'closeWindow', 'copy', 'paste', 'selectAll'] as const;
+export type WindowsOpener = (typeof WINDOWS_OPENERS)[number];
+export type WindowsAction = (typeof WINDOWS_ACTIONS)[number];
+
+/** Riparazioni dal telefono: rifare liste e guida, riavviare Streambox, riavviare il PC. */
+export const REPAIRS = ['lists', 'restart', 'reboot'] as const;
+export type Repair = (typeof REPAIRS)[number];
+
 /** Azioni che la schermata TV sa eseguire. */
 export type NavAction = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'home';
 
@@ -56,7 +66,10 @@ export type PhoneMessage =
   | { t: 'rename'; name: string }
   /** Un indirizzo web da aprire sulla TV, per esempio un video condiviso dall'app di YouTube. */
   | { t: 'open'; url: string }
-  | { t: 'browser'; action: BrowserAction };
+  | { t: 'browser'; action: BrowserAction }
+  | { t: 'windows'; action: WindowsAction }
+  | { t: 'diagnose' }
+  | { t: 'repair'; what: Repair };
 
 export type MouseButton = 'left' | 'right';
 
@@ -76,7 +89,10 @@ export type ServerMessage =
    */
   | { t: 'state'; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; browser: boolean; game: Playing | null; ack: number; canControlPc: boolean }
   | { t: 'typed'; id: number; result: TypeResult }
-  | { t: 'input-failed' };
+  | { t: 'input-failed' }
+  | ({ t: 'diagnosis' } & Omit<Diagnosis, 'qr'>)
+  /** Com'è andata una riparazione, da mostrare. */
+  | { t: 'repaired'; text: string };
 
 /** `film` si può spostare avanti e indietro, `diretta` no. */
 export interface Watching {
@@ -315,6 +331,8 @@ export interface Diagnosis {
   about: string;
   /** Immagine del QR con il riassunto. */
   qr: string;
+  /** Lo stesso per intero, da mandare a chi aiuta. */
+  report: string;
   /** Ultime righe del registro, dalla più recente. */
   lines: LogLine[];
 }

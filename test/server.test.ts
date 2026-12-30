@@ -68,10 +68,11 @@ beforeEach(async () => {
     port: 0, phoneDir: dir, pairing, padSilenceMs: 200,
     devices,
     tv: {
-      isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), browser: () => browser, browserAction: log('browser'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
+      isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), windows: log('windows'), repair: async (what) => { log('repair')(what); return 'Fatto.'; },
+      diagnose: async () => { log('diagnose')(); return { about: 'Streambox', checks: [], lines: [], qr: 'qr', report: 'testo' }; }, browser: () => browser, browserAction: log('browser'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
       nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
     input: {
-      available: true, key: log('key'), pad: log('tasto'), move: log('move'), click: log('click'), clickAt: log('clickAt'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null,
+      available: true, key: log('key'), pad: log('tasto'), move: log('move'), click: log('click'), clickAt: log('clickAt'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null, foreground: () => null,
       text: async (t) => log('text')(t),
     },
   });
@@ -84,6 +85,7 @@ afterEach(async () => {
 
 const ALL_COMMANDS: PhoneMessage[] = [
   { t: 'key', key: 'up' }, { t: 'key', key: 'home' }, { t: 'type', id: 1, text: 'x' },
+  { t: 'windows', action: 'run' }, { t: 'windows', action: 'paste' }, { t: 'diagnose' }, { t: 'repair', what: 'reboot' },
   { t: 'browser', action: 'reload' }, { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'open', url: 'https://x.example/' }, { t: 'field', session: 1, seq: 1, value: 'x' },
 ];
 
@@ -279,4 +281,21 @@ test('i comandi del browser arrivano solo col browser davanti, e solo quelli pre
   await phone.sync();
   assert.equal(calls.length, 2);
   for (const bad of ['quit', '', 1, null]) assert.equal(parseMessage(JSON.stringify({ t: 'browser', action: bad })), null);
+});
+
+test('Assistenza: comandi di Windows, diagnosi senza QR, riparazioni; Chiudi finestra non chiude Streambox', async () => {
+  const { phone } = await paired();
+  inFront = true;
+  for (const action of ['closeWindow', 'paste', 'run'] as const) phone.send({ t: 'windows', action });
+  await phone.sync();
+  assert.deepEqual(calls, [['windows', 'run']]);
+  inFront = false;
+  phone.send({ t: 'windows', action: 'closeWindow' });
+  phone.send({ t: 'diagnose' });
+  phone.send({ t: 'repair', what: 'lists' });
+  const answers = [...await phone.until('diagnosis'), ...await phone.until('repaired')];
+  assert.deepEqual(answers.find((m) => m.t === 'diagnosis'), { t: 'diagnosis', about: 'Streambox', checks: [], lines: [], report: 'testo' });
+  assert.deepEqual(answers.at(-1), { t: 'repaired', text: 'Fatto.' });
+  assert.deepEqual(calls.slice(1), [['windows', 'closeWindow'], ['diagnose'], ['repair', 'lists']]);
+  for (const raw of ['{"t":"windows","action":"format"}', '{"t":"windows"}', '{"t":"repair","what":"tutto"}']) assert.equal(parseMessage(raw), null, raw);
 });

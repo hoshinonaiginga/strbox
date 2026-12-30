@@ -15,6 +15,7 @@ const FAILURES = 7 * DAY;
 const MPV_MS = 10_000;
 /** Righe del registro mandate alla TV. */
 const SHOWN = 200;
+const REPORT_ERRORS = 12;
 /** Quanto testo sta in un QR che si legge anche dalla foto di una TV. */
 export const QR_BYTES = 600;
 
@@ -25,6 +26,8 @@ export interface Parts {
   /** La versione di mpv, chiesta a lui: se non parte, si vede. */
   mpv: () => Promise<unknown>;
   lastVideo: () => string | null;
+  /** Come va quello che è in onda, o null. Sulla TV la Diagnosi non si apre mentre si guarda, dal telefono sì. */
+  onAir: () => Promise<string | null>;
   /** La versione, o null se manca. */
   firefox: () => string | null;
   /** null se la sezione è nascosta. */
@@ -82,7 +85,7 @@ async function disk(folder: string): Promise<[CheckState, string]> {
 }
 
 export async function runChecks(parts: Parts, lines: readonly LogLine[], now = Date.now()): Promise<Check[]> {
-  const [network, mpv, space] = await Promise.all([parts.network(), video(parts), disk(parts.folder)]);
+  const [network, mpv, onAir, space] = await Promise.all([parts.network(), video(parts), parts.onAir(), disk(parts.folder)]);
   const checks: Check[] = [];
   const add = (name: string, state: CheckState, text: string) => checks.push({ name, state, text });
 
@@ -92,6 +95,7 @@ export async function runChecks(parts: Parts, lines: readonly LogLine[], now = D
   else if (phones.connected > 0) add('Telefono', 'ok', phones.connected === 1 ? 'Collegato' : `${phones.connected} collegati`);
   else add('Telefono', 'attenzione', phones.paired ? 'Nessuno collegato in questo momento' : 'Nessuno abbinato');
   add('Video', ...mpv);
+  if (onAir) add('In onda', 'ok', onAir);
   const firefox = parts.firefox();
   add('Browser', firefox ? 'ok' : 'errore', firefox ?? 'Manca Firefox: YouTube e gli altri siti non si aprono come dovrebbero.');
   const games = parts.games();
@@ -114,27 +118,44 @@ export async function runChecks(parts: Parts, lines: readonly LogLine[], now = D
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
+/**
+ * Gli errori dal più recente. Lo stesso si scrive una volta, con l'ora dell'ultima.
+ * Dei canali dice già il controllo che li riguarda.
+ */
+function errorRows(lines: readonly LogLine[]): string[] {
+  const errors = new Map<string, { at: number; times: number }>();
+  for (const { at, bad, area, text } of lines.toReversed()) {
+    if (!bad || area === 'canale' || area === 'diagnosi') continue;
+    const key = `${area}: ${cut(text, 110)}`;
+    const known = errors.get(key);
+    if (known) known.times++;
+    else errors.set(key, { at, times: 1 });
+  }
+  return [...errors].map(([what, { at, times }]) => `${moment(at)} ${what}${times > 1 ? ` (x${times})` : ''}`);
+}
+
+const MARK: Record<CheckState, string> = { errore: 'NO', attenzione: '!', ok: 'ok' };
+
+/** Il testo che il telefono manda a chi aiuta: qui lo spazio c'è. */
+export function fullReport(about: string, checks: Check[], lines: readonly LogLine[], now = Date.now()): string {
+  const errors = errorRows(lines).slice(0, REPORT_ERRORS);
+  return [
+    `${about}, ${moment(now)}`, ...checks.map((c) => `${MARK[c.state]} ${c.name}: ${c.text}`),
+    ...(errors.length ? ['', 'Ultimi errori:', ...errors] : []),
+  ].join('\n');
+}
+
 /** Il testo dentro al QR: prima i guai, poi gli ultimi errori finché ce ne stanno. */
 export function summary(about: string, checks: Check[], lines: readonly LogLine[], now = Date.now(), max = QR_BYTES): string {
   const fine = checks.filter((c) => c.state === 'ok').map((c) => c.name);
   let text = [
     `${about}, ${moment(now)}`,
-    ...checks.filter((c) => c.state !== 'ok').map((c) => `${c.state === 'errore' ? 'NO' : '!'} ${c.name}: ${cut(c.text, 110)}`),
+    ...checks.filter((c) => c.state !== 'ok').map((c) => `${MARK[c.state]} ${c.name}: ${cut(c.text, 110)}`),
     ...(fine.length ? [`Ok: ${fine.join(', ')}`] : []),
   ].join('\n');
-  // Dei canali si è già detto sopra. Lo stesso errore si scrive una volta, con l'ora dell'ultima.
-  const errors = new Map<string, { at: number; times: number }>();
-  for (const { at, bad, area, text: what } of lines.toReversed()) {
-    if (!bad || area === 'canale' || area === 'diagnosi') continue;
-    const key = `${area}: ${cut(what, 110)}`;
-    const known = errors.get(key);
-    if (known) known.times++;
-    else errors.set(key, { at, times: 1 });
-  }
-  for (const [what, { at, times }] of errors) {
-    const row = `\n${moment(at)} ${what}${times > 1 ? ` (x${times})` : ''}`;
-    if (Buffer.byteLength(text + row) > max) break;
-    text += row;
+  for (const row of errorRows(lines)) {
+    if (Buffer.byteLength(`${text}\n${row}`) > max) break;
+    text += `\n${row}`;
   }
   while (Buffer.byteLength(text) > max) text = text.slice(0, -1);
   return text;
@@ -156,10 +177,10 @@ export async function diagnose(parts: Parts): Promise<Diagnosis> {
   const system = process.platform === 'win32' ? osVersion() : type();
   const about = `Streambox ${parts.version}, ${system} ${release()}, aperto da ${since(process.uptime())}`;
   const svg = await QRCode.toString(summary(about, checks, lines), { type: 'svg', margin: 2, errorCorrectionLevel: 'L' });
+  // Prima quello che non va.
+  const sorted = [...checks.filter((c) => c.state === 'errore'), ...checks.filter((c) => c.state === 'attenzione'), ...checks.filter((c) => c.state === 'ok')];
   return {
-    about, qr: `data:image/svg+xml,${encodeURIComponent(svg)}`,
-    // Prima quello che non va.
-    checks: [...checks.filter((c) => c.state === 'errore'), ...checks.filter((c) => c.state === 'attenzione'), ...checks.filter((c) => c.state === 'ok')],
+    about, qr: `data:image/svg+xml,${encodeURIComponent(svg)}`, checks: sorted, report: fullReport(about, sorted, lines),
     lines: lines.slice(-SHOWN).reverse(),
   };
 }

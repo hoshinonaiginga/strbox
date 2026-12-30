@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { diagnose, failingChannels, QR_BYTES, runChecks, summary, type Parts } from '../src/main/diagnosis.ts';
+import { diagnose, failingChannels, fullReport, QR_BYTES, runChecks, summary, type Parts } from '../src/main/diagnosis.ts';
 import { MpvMissing } from '../src/main/mpv.ts';
 import { whyFrom } from '../src/main/player.ts';
 import type { Check, LogLine } from '../src/shared/protocol.ts';
@@ -10,7 +10,7 @@ const NOW = Date.parse('2026-12-31T12:00:00');
 const HOUR = 3_600_000;
 const line = (area: string, text: string, hoursAgo = 1, bad = true): LogLine => ({ at: NOW - hoursAgo * HOUR, bad, area, text });
 const parts = (change: Partial<Parts> = {}): Parts => ({
-  version: '1.5.0', network: async () => 'ok', phones: () => ({ paired: 1, connected: 1, error: null }), mpv: async () => 'mpv v0.41.0-2-gabc', lastVideo: () => null,
+  version: '1.5.0', network: async () => 'ok', phones: () => ({ paired: 1, connected: 1, error: null }), mpv: async () => 'mpv v0.41.0-2-gabc', lastVideo: () => null, onAir: async () => null,
   firefox: () => 'Firefox 140.5.0', games: () => true, lists: () => ({ lists: 2, channels: 300, oldest: NOW - 50 * HOUR }), guide: () => ({ channels: 33, at: NOW - 2 * HOUR }), folder: tmpdir(), ...change,
 });
 const states = (checks: Check[]) => Object.fromEntries(checks.map((c) => [c.name, c.state]));
@@ -55,4 +55,14 @@ test('il riassunto sta nel QR: prima i guai, poi gli ultimi errori, ognuno una v
   const { qr, checks: sorted } = await diagnose(parts({ firefox: () => null }));
   assert.ok(qr.startsWith('data:image/svg+xml,'));
   assert.equal(sorted[0]!.name, 'Browser');
+});
+
+test('il testo da mandare: tutti i controlli, quello che è in onda e gli ultimi errori', async () => {
+  const checks = await runChecks(parts({ onAir: async () => 'Rai 1: h264 1920x1080' }), [], NOW);
+  assert.equal(checks.find((c) => c.name === 'In onda')!.text, 'Rai 1: h264 1920x1080');
+  const text = fullReport('Streambox 1.6.0', [{ name: 'Internet', state: 'errore', text: 'Non funziona' }, { name: 'Video', state: 'ok', text: 'mpv' }], [
+    line('canale', 'Rai 4: bloccato (403)'), ...Array.from({ length: 30 }, (_, i) => line('mpv', `errore ${i}`)), line('avvio', 'Chiuso', 0, false),
+  ], NOW).split('\n');
+  assert.deepEqual(text.slice(0, 6), ['Streambox 1.6.0, 31/12 12:00', 'NO Internet: Non funziona', 'ok Video: mpv', '', 'Ultimi errori:', '31/12 11:00 mpv: errore 29']);
+  assert.equal(text.length, 17);
 });

@@ -3,11 +3,12 @@ import { statSync } from 'node:fs';
 import { release } from 'node:os';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
-import type { Applied, Field, MenuId, NavAction, PhonesInfo, Place, Section, SettingsInfo, SourceInfo, Style, Title, TitleDetail } from '../shared/protocol.ts';
+import type { Applied, Field, MenuId, NavAction, PhonesInfo, Place, Repair, Section, SettingsInfo, SourceInfo, Style, Title, TitleDetail } from '../shared/protocol.ts';
 import { Addons } from './addons.ts';
 import { categoryList } from './categories.ts';
 import { SiteBrowser } from './browser.ts';
 import { Connection, internetWorks } from './connection.ts';
+import { Desktop } from './desktop.ts';
 import { DeviceStore } from './devices.ts';
 import { diagnose } from './diagnosis.ts';
 import { firefoxVersion } from './firefox.ts';
@@ -36,6 +37,8 @@ import { linkIn, youtubeLink, youtubeSearch, youtubeVideo } from './youtube.ts';
 const PORT = Number(process.env.STREAMBOX_PORT) || 8787;
 /** Da dove parte la navigazione libera. */
 const FIRST_PAGE = process.env.STREAMBOX_SITES ? `${process.env.STREAMBOX_SITES}/libero` : 'https://www.google.com/';
+/** Il collegamento con cui Windows avvia l'app di Claude, anche se è chiusa. */
+const CLAUDE = 'claude://claude.ai/new';
 /** Tipi di add-on che trasmettono in diretta: niente avanti e indietro, niente ripresa. */
 const LIVE = new Set(['tv', 'channel', 'events']);
 
@@ -100,6 +103,7 @@ async function run(): Promise<void> {
   /** La finestra ci mette un attimo a tornare davanti: i tasti premuti intanto sono già per lei. */
   let returning = 0;
   const bringToFront = () => {
+    desktop.leave();
     if (w.isDestroyed() || isInFront()) return;
     returning = Date.now() + 1000;
     input.allowForeground();
@@ -170,7 +174,15 @@ async function run(): Promise<void> {
   });
   app.on('will-quit', () => games.close());
 
+  const desktop = new Desktop({
+    input,
+    clear: () => { player.stop(); returning = 0; },
+    openClaude: () => void shell.openExternal(CLAUDE).catch((error: unknown) => log('telefono', `Claude non si apre: ${describe(error)}`, true)),
+    onChange: () => server.broadcastState(),
+  });
+
   const openSite = (url: string, name: string, view?: View) => {
+    desktop.leave();
     player.stop();
     games.close();
     input.allowForeground();
@@ -201,6 +213,48 @@ async function run(): Promise<void> {
     if (wantsSport()) void fixtures.refresh();
   }, 30_000);
   app.on('will-quit', () => { clearInterval(upkeepTimer); upkeep.stop(); });
+
+  const runDiagnosis = () => diagnose({
+    version: app.getVersion(),
+    network: async () => (await internetWorks() ? 'ok' : lanAddresses().length > 0 ? 'niente-internet' : 'niente-rete'),
+    phones: () => {
+      const paired = devices.list();
+      return { paired: paired.length, connected: paired.filter((d) => server.isConnected(d.id)).length, error: serverError };
+    },
+    mpv: () => mpv.command(['get_property', 'mpv-version']),
+    lastVideo: () => player.lastVideo,
+    onAir: () => player.vitals(),
+    firefox: () => firefoxVersion(app.getAppPath()),
+    games: () => (settings.hidden.includes('giochi') ? null : findRetroArch(app.getAppPath()) !== null),
+    lists: () => {
+      const { lists, channels } = library.info();
+      const files = new Map(library.sources().map(({ id, source }) => [id, isFile(source) ? statSync(source, { throwIfNoEntry: false })?.mtimeMs : undefined]));
+      return { lists: lists.length, channels: channels.length, oldest: Math.min(...lists.map((l) => files.get(l.id) ?? Date.parse(l.updatedAt))) };
+    },
+    guide: () => (settings.hidden.includes('tv') ? null : guide.status()),
+    folder: dataDir,
+  });
+
+  async function repair(what: Repair): Promise<string> {
+    log('telefono', { lists: 'Chiesto di rifare liste e guida', restart: 'Chiesto di riavviare Streambox', reboot: 'Chiesto di riavviare il PC' }[what]);
+    if (what === 'reboot') {
+      if (await powerOff(true)) return 'Il PC si riavvia: ci vuole un minuto o due.';
+      log('avvio', 'Windows non ha accettato il riavvio', true);
+      return 'Windows non ha accettato il riavvio.';
+    }
+    if (what === 'restart') {
+      app.relaunch();
+      // Il tempo di far arrivare la risposta al telefono.
+      setTimeout(() => app.quit(), 500);
+      return 'Streambox si riavvia: torna tra pochi secondi.';
+    }
+    upkeep.redo();
+    void library.refreshAll();
+    void addons.refresh();
+    refreshGuide(true);
+    if (wantsSport()) void fixtures.retryNow();
+    return 'Rifaccio liste e guida: ci vuole qualche minuto, intanto puoi guardare la TV.';
+  }
 
   /** Prova nell'ordine: lista di canali, add-on, sito. */
   async function addSource(text: string, place: Place): Promise<string | null> {
@@ -240,10 +294,13 @@ async function run(): Promise<void> {
     input,
     tv: {
       isInFront: () => !w.isDestroyed() && !games.isOpen && (isInFront() || player.channel !== null || Date.now() < returning),
+      windows: (action) => desktop.run(action),
+      diagnose: runDiagnosis,
+      repair,
       watching: () => player.channel && { name: player.channel.name, kind: player.channel.kind ?? 'diretta' },
-      page: () => (browser.onYouTube ? 'YouTube' : null),
+      page: () => (browser.onYouTube && !desktop.open ? 'YouTube' : null),
       pageText: searchYouTube,
-      browser: () => browser.takesCommands,
+      browser: () => browser.takesCommands && !desktop.open,
       browserAction: (action) => browser.command(action),
       open: openLink,
       playPause: () => {
@@ -251,9 +308,9 @@ async function run(): Promise<void> {
         player.key('playPause');
         return watching;
       },
-      game: () => games.playing,
+      game: () => (desktop.open ? null : games.playing),
       pad: (held) => games.pad(held),
-      otherKey: (key) => games.key(key) || browser.key(key),
+      otherKey: (key) => !desktop.open && (games.key(key) || browser.key(key)),
       nav: (action) => {
         if (action === 'home') { browser.close(); games.close(); }
         // Il sito si sta ancora aprendo: Indietro vuol dire che non lo si vuole più.
@@ -293,7 +350,7 @@ async function run(): Promise<void> {
     toTv('phones', info);
   }
 
-  w.on('focus', () => { returning = 0; server.broadcastState(); });
+  w.on('focus', () => { returning = 0; desktop.leave(); server.broadcastState(); });
   w.on('blur', () => server.broadcastState());
 
   ipcMain.on('field', (_e, field: Field | null, applied?: Applied) => server.fieldChanged(field, applied));
@@ -360,6 +417,7 @@ async function run(): Promise<void> {
   ipcMain.on('set-services', (_e, mine: string[]) => { settings.services = mine; });
   ipcMain.handle('get-games', () => games.list());
   ipcMain.handle('play-game', (_e, id: string) => {
+    desktop.leave();
     player.stop();
     browser.close();
     input.allowForeground();
@@ -388,25 +446,7 @@ async function run(): Promise<void> {
     if (!accepted) log('avvio', 'Windows non ha accettato lo spegnimento', true);
     return accepted;
   });
-  ipcMain.handle('get-diagnosis', () => diagnose({
-    version: app.getVersion(),
-    network: async () => (await internetWorks() ? 'ok' : lanAddresses().length > 0 ? 'niente-internet' : 'niente-rete'),
-    phones: () => {
-      const paired = devices.list();
-      return { paired: paired.length, connected: paired.filter((d) => server.isConnected(d.id)).length, error: serverError };
-    },
-    mpv: () => mpv.command(['get_property', 'mpv-version']),
-    lastVideo: () => player.lastVideo,
-    firefox: () => firefoxVersion(app.getAppPath()),
-    games: () => (settings.hidden.includes('giochi') ? null : findRetroArch(app.getAppPath()) !== null),
-    lists: () => {
-      const { lists, channels } = library.info();
-      const files = new Map(library.sources().map(({ id, source }) => [id, isFile(source) ? statSync(source, { throwIfNoEntry: false })?.mtimeMs : undefined]));
-      return { lists: lists.length, channels: channels.length, oldest: Math.min(...lists.map((l) => files.get(l.id) ?? Date.parse(l.updatedAt))) };
-    },
-    guide: () => (settings.hidden.includes('tv') ? null : guide.status()),
-    folder: dataDir,
-  }));
+  ipcMain.handle('get-diagnosis', runDiagnosis);
   ipcMain.handle('get-phones', phonesInfo);
 
   // Con la schermata aperta si tiene aggiornato il codice (scade) e l'indirizzo (può cambiare).

@@ -10,7 +10,7 @@ const pages = (name, res, at) => {
   return true;
 };
 
-await bench({ port: 8812, pages }, async ({ app, tv, phone, step, wait, shot, focusIs, key, pair, onAir, site, output, errors }) => {
+await bench({ port: 8812, pages }, async ({ app, tv, phone, step, wait, shot, focusIs, key, tab, front, pair, onAir, site, output, spent, errors }) => {
   const press = async (label) => {
     await tv.evaluate((l) => [...document.querySelectorAll('.screen:not([hidden]) button')].find((b) => b.textContent === l).focus(), label);
     await key('ok');
@@ -68,6 +68,64 @@ await bench({ port: 8812, pages }, async ({ app, tv, phone, step, wait, shot, fo
     await key('back');
     await tv.locator('#diagnosi').waitFor();
     await focusIs('Registro');
+  });
+
+  await step('telefono, Assistenza: si controlla mentre va il video, e il testo si manda', async () => {
+    await key('home');
+    await tv.evaluate(async () => { const { channels } = await window.streambox.getLibrary(); window.streambox.play(channels.map((c) => c.id), 0); });
+    await onAir('Rai 1');
+    await tab('help');
+    await shot(phone, 'telefono-assistenza');
+    await phone.getByRole('button', { name: 'Controlla' }).tap();
+    const found = () => phone.evaluate(() => Object.fromEntries([...document.querySelectorAll('#checks li')].map((li) => [li.querySelector('b').textContent, `${li.className} ${li.lastChild.textContent}`])));
+    await wait(async () => (await found())['In onda']?.startsWith('ok Rai 1: h264 640x360, decodifica hardware: ') || found(), 'in onda');
+    await shot(phone, 'telefono-controllo');
+    await phone.evaluate(() => { window.open = (url) => { window.opened = url; }; });
+    await phone.getByRole('button', { name: 'Manda su WhatsApp' }).tap();
+    const sent = new URL(await phone.evaluate(() => window.opened));
+    assert.equal(sent.origin + sent.pathname, 'https://wa.me/');
+    assert.match(sent.searchParams.get('text'), /^Streambox \d.*\n(NO|!|ok) [\s\S]*ok In onda: Rai 1/);
+    assert.doesNotMatch(sent.searchParams.get('text'), /https?:|127\.0/);
+    await phone.getByRole('button', { name: 'Copia il testo' }).tap();
+    await phone.getByText('Copiato: ora incollalo').waitFor();
+    await phone.getByRole('button', { name: 'Registro' }).tap();
+    assert.ok((await phone.locator('#log li.errore').allInnerTexts()).some((t) => t.includes('Bloccato: bloccato (403)')));
+    await shot(phone, 'telefono-registro');
+    await phone.getByRole('button', { name: 'Registro' }).tap();
+  });
+
+  await step('telefono, Assistenza: Esegui prepara la casella; Chiudi finestra solo se davanti c\'è altro', async () => {
+    const usable = (name) => phone.getByRole('button', { name }).isEnabled();
+    await phone.getByRole('button', { name: 'Torna a Streambox' }).tap();
+    await phone.getByText('Seleziona un campo sulla TV').waitFor();
+    assert.deepEqual([await usable('Esegui'), await usable('Chiudi finestra'), await usable('Incolla')], [true, false, false]);
+    await phone.getByRole('button', { name: 'Esegui' }).tap();
+    // Qui non c'è Windows: si dice, e la finestra che compare la fa la prova.
+    await phone.getByText('non è disponibile').waitFor();
+    await front(false);
+    await phone.waitForFunction(() => document.activeElement.id === 'box');
+    assert.deepEqual([await usable('Chiudi finestra'), await usable('Incolla'), await phone.locator('#p-help [data-key=enter]').isEnabled()], [true, true, true]);
+    await front(true);
+    await phone.getByText('Seleziona un campo sulla TV').waitFor();
+  });
+
+  await step('telefono, Assistenza: riavviare chiede conferma, e la conferma scade', async () => {
+    await phone.getByRole('button', { name: 'Riavvia il PC' }).tap();
+    await shot(phone, 'telefono-sicuro');
+    await tab('keys'); await tab('help');
+    await phone.getByRole('button', { name: 'Riavvia Streambox' }).tap();
+    assert.equal(await phone.getByRole('button', { name: 'Riavvia il PC' }).count(), 1);
+    await phone.getByRole('button', { name: 'Riavvia Streambox' }).waitFor();
+    assert.deepEqual(spent(), []);
+    await phone.getByRole('button', { name: 'Riavvia il PC' }).tap();
+    await phone.getByRole('button', { name: 'Sicuro?' }).tap();
+    await phone.getByText('Windows non ha accettato il riavvio.').waitFor();
+    assert.deepEqual(spent(), ['/r /t 1']);
+    await phone.getByRole('button', { name: 'Rifai liste e guida' }).tap();
+    await phone.getByText('ci vuole qualche minuto').waitFor();
+    // Toccata di nuovo, si torna ai tasti.
+    await tab('help');
+    assert.equal(await phone.locator('#p-keys').isVisible(), true);
   });
 
   await step('errore nel programma: niente finestre, resta scritto', async () => {

@@ -1,3 +1,4 @@
+import { Help } from './help.ts';
 import { Controller } from './pad.ts';
 import { MAX_NAME, MAX_TEXT, type BrowserAction, type Key, type MouseButton, type PhoneMessage, type Playing, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
 
@@ -105,7 +106,6 @@ function setReady(value: boolean, name = ''): void {
   ready = value;
   document.body.classList.toggle('connected', value);
   if (value) { $('status').textContent = `Collegato come ${name}`; clearTimeout(lostTimer); lostTimer = 0; }
-  $('rename').hidden = !value;
   deviceName = name;
   if (value) {
     retries = 0;
@@ -116,6 +116,7 @@ function setReady(value: boolean, name = ''): void {
     stopRepeat();
     release();
     if (pending) finishTyping('Collegamento caduto: controlla sulla TV se il testo è arrivato.');
+    help.lost();
   }
   updateSendButton();
 }
@@ -164,6 +165,12 @@ function receive(msg: ServerMessage): void {
       break;
     case 'typed':
       if (pending?.id === msg.id) typed(msg.result);
+      break;
+    case 'diagnosis':
+      help.show(msg);
+      break;
+    case 'repaired':
+      help.repaired(msg.text);
       break;
     case 'input-failed':
       boxMessage.textContent = canControlPc
@@ -222,7 +229,7 @@ hideButton.addEventListener('click', () => {
 secret.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
 
 /** Solo nell'app Android: la tastiera si apre e si chiude da sola, e per giocare lo schermo si mette in orizzontale e resta acceso. */
-const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void; game?(on: boolean): void } }).StreamboxApp;
+const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void; game?(on: boolean): void; share?(text: string): void } }).StreamboxApp;
 
 function nativeKeyboard(show: boolean): void {
   if (!nativeApp) return;
@@ -230,6 +237,21 @@ function nativeKeyboard(show: boolean): void {
   else box.blur();
   nativeApp.keyboard(show);
 }
+
+/** Dopo Esegui e Cerca si scrive: la casella si prepara appena la finestra di Windows è davanti. */
+let writeUntil = 0;
+function readyToWrite(): void {
+  if (mode !== 'pc' || Date.now() > writeUntil) return;
+  writeUntil = 0;
+  box.focus();
+  nativeKeyboard(true);
+}
+const help = new Help({
+  send: (msg) => ready && send(msg),
+  share: nativeApp ? nativeApp.share && ((text) => nativeApp.share!(text)) : (text) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`),
+  native: Boolean(nativeApp),
+  willWrite: () => { writeUntil = Date.now() + 4000; },
+});
 
 // I tasti del volume del telefono, passati dall'app Android.
 // E i collegamenti condivisi dalle altre app, YouTube per prima. Il telefono si è appena risvegliato e il collegamento può essere
@@ -293,7 +315,9 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
   }
   if (opened || closed) nativeKeyboard(opened);
   sendButton.textContent = mode === 'pc' ? 'Invia' : 'OK';
-  for (const b of $('pc-keys').querySelectorAll('button')) b.disabled = mode !== 'pc' || s.page !== null;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#pc-keys button, #p-help [data-key]:not([data-key=home])')) b.disabled = mode !== 'pc' || s.page !== null;
+  help.setWindow(mode === 'pc');
+  if (!s.page) readyToWrite();
   updateSendButton();
 }
 
@@ -511,6 +535,11 @@ $('name-form').addEventListener('submit', () => send({ t: 'rename', name: nameBo
 
 // --- Schede ---
 
+let current = 'keys';
+const lowPhone = matchMedia('(max-height: 760px)');
+/** Dove i tasti sono tanti, la casella si fa piccola. */
+const shorten = () => document.body.classList.toggle('corta', current === 'help' || (current === 'browser' && lowPhone.matches));
+lowPhone.addEventListener('change', shorten);
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
 function openTab(name: string): void {
   stopRepeat();
@@ -520,12 +549,15 @@ function openTab(name: string): void {
     t.setAttribute('aria-pressed', String(on));
     $(`p-${t.dataset.tab}`).hidden = !on;
   }
+  help.reset();
   // Il controller prende tutto lo schermo.
   document.body.classList.toggle('gioco', name === 'pad');
-  document.body.classList.toggle('browser', name === 'browser');
+  current = name;
+  shorten();
   nativeApp?.game?.(name === 'pad');
 }
-for (const tab of tabs) tab.addEventListener('click', () => openTab(tab.dataset.tab!));
+// Assistenza sta in alto, non tra le schede: toccata di nuovo, torna ai tasti.
+for (const tab of tabs) tab.addEventListener('click', () => openTab(tab.dataset.tab === 'help' && !$('p-help').hidden ? 'keys' : tab.dataset.tab!));
 
 // --- Browser ---
 
@@ -534,7 +566,6 @@ const browserTab = document.querySelector<HTMLElement>('[data-tab=browser]')!;
 function setBrowser(open: boolean): void {
   if (browserTab.hidden === !open) return;
   browserTab.hidden = !open;
-  const current = tabs.find((t) => t.getAttribute('aria-pressed') === 'true')?.dataset.tab;
   const typing = document.activeElement === box || document.activeElement === secret;
   if (open && current === 'keys' && !typing) openTab('browser');
   if (!open && current === 'browser') openTab('keys');

@@ -28,7 +28,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
-  <header><span id="dot"></span><span id="status" role="status">Collegamento…</span><button type="button" id="rename" hidden>Cambia nome</button></header>
+  <header><span id="dot"></span><span id="status" role="status">Collegamento…</span><button type="button" data-tab="help" aria-pressed="false">Assistenza</button></header>
 
   <form id="pair" hidden>
     <h1>Collega questo telefono</h1>
@@ -114,6 +114,52 @@
     </section>
 
     <section id="p-pad" class="panel" hidden></section>
+
+    <section id="p-help" class="panel" hidden>
+      <h2>Comandi di Windows</h2>
+      <div class="keys">
+        <button type="button" data-windows="start">Start</button>
+        <button type="button" data-windows="run">Esegui<small>Win+R</small></button>
+        <button type="button" data-windows="search">Cerca<small>Win+S</small></button>
+        <button type="button" data-windows="desktop">Desktop<small>Win+D</small></button>
+        <button type="button" data-windows="files">File<small>Win+E</small></button>
+        <button type="button" data-windows="settings">Impostazioni<small>Win+I</small></button>
+        <button type="button" data-windows="switch">Altra finestra<small>Alt+Tab</small></button>
+        <button type="button" data-windows="closeWindow">Chiudi finestra<small>Alt+F4</small></button>
+        <button type="button" data-key="enter">Invio</button>
+        <button type="button" data-key="escape">Esc</button>
+        <button type="button" data-key="tab">Tab</button>
+        <button type="button" data-key="backspace" data-repeat>Cancella</button>
+        <button type="button" data-windows="copy">Copia</button>
+        <button type="button" data-windows="paste">Incolla</button>
+        <button type="button" data-windows="selectAll">Seleziona tutto</button>
+        <button type="button" data-windows="claude">Apri Claude</button>
+        <button type="button" data-key="home">Torna a Streambox</button>
+      </div>
+      <p class="note">Se va un video, si chiude per far posto alla finestra. Si scrive nella casella qui sopra.</p>
+
+      <h2 id="come-sta">Come sta Streambox</h2>
+      <div class="clicks">
+        <button type="button" id="check" class="main">Controlla</button>
+        <button type="button" id="share" hidden></button>
+        <button type="button" id="copy-report" hidden>Copia il testo</button>
+        <button type="button" id="show-log" aria-pressed="false" hidden>Registro</button>
+      </div>
+      <p id="check-message" class="note" role="status"></p>
+      <ul id="checks" hidden></ul>
+      <ol id="log" hidden></ol>
+
+      <h2>Ripara</h2>
+      <div class="keys">
+        <button type="button" data-repair="lists">Rifai liste e guida</button>
+        <button type="button" data-repair="restart">Riavvia Streambox</button>
+        <button type="button" data-repair="reboot">Riavvia il PC</button>
+      </div>
+      <p id="repair-message" class="note" role="status"></p>
+
+      <h2>Questo telefono</h2>
+      <button type="button" id="rename">Cambia nome</button>
+    </section>
 
     <nav>
       <button type="button" data-tab="pad" aria-pressed="false" hidden>Controller</button>

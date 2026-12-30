@@ -32,9 +32,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * La stessa pagina del telecomando che si apre nel browser, con cinque cose che il browser non permette:
+ * La stessa pagina del telecomando che si apre nel browser, con sei cose che il browser non permette:
  * trova da sola la TV, si mette in orizzontale quando fa da controller, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume,
- * riceve i collegamenti condivisi dalle altre app e li apre sulla TV.
+ * riceve i collegamenti condivisi dalle altre app e li apre sulla TV, manda la Diagnosi a chi aiuta con WhatsApp o quello che c'è.
  */
 public class MainActivity extends Activity {
   private static final String ADDRESS = "indirizzo";
@@ -239,7 +239,7 @@ public class MainActivity extends Activity {
     getWindow().getDecorView().setSystemUiVisibility(on ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
   }
 
-  /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, e mettersi in posizione per giocare. */
+  /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, mettersi in posizione per giocare, mandare un testo. */
   private class Bridge {
     @JavascriptInterface
     public void keyboard(boolean show) {
@@ -250,6 +250,12 @@ public class MainActivity extends Activity {
     @JavascriptInterface
     public void game(boolean on) {
       runOnUiThread(() -> MainActivity.this.game(on));
+    }
+
+    @JavascriptInterface
+    public void share(String text) {
+      Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+      runOnUiThread(() -> startActivity(Intent.createChooser(send, "Manda la diagnosi")));
     }
   }
 

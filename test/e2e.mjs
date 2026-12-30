@@ -334,7 +334,7 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await shot(phone, 'telefono-touchpad');
 
     await tab('keyboard');
-    assert.equal(await phone.locator('[data-key="escape"]').isEnabled(), true);
+    assert.equal(await phone.locator('#pc-keys [data-key="escape"]').isEnabled(), true);
     await phone.locator('#box').fill('bozza');
     await phone.getByRole('button', { name: 'Invia' }).tap();
     await phone.getByText(linux ? 'non è disponibile' : 'Inviato.').waitFor();
@@ -359,6 +359,7 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
   });
 
   await step('nome del telefono cambiato: vale subito, sulla TV e dopo aver ricaricato', async () => {
+    await tab('help');
     await phone.getByRole('button', { name: 'Cambia nome' }).tap();
     await phone.locator('#name').fill('S23 di prova');
     await shot(phone, 'telefono-nome');

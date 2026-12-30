@@ -128,3 +128,19 @@ test('impostazioni: sezioni nascoste salvate, voci sconosciute ignorate', () => 
   writeFileSync(file, JSON.stringify({ style: 'primo-piano' }));
   assert.equal(new Settings(file).style, 'carosello');
 });
+
+test('rifai le liste: subito, una alla volta, anche fresche e mentre si guarda; quelle di altri e Firefox no', async () => {
+  const { s, upkeep } = setup({ 'Italia.m3u': 0, 'Radio.m3u': 0, 'mia.m3u': 90 });
+  s.busy = true;
+  upkeep.redo();
+  assert.deepEqual(s.runs, ['canali italia --cartella=QUI --piano']);
+  s.finish(true);
+  await tick();
+  upkeep.tick(s.now + MINUTE);
+  assert.equal(s.runs[1], 'radio --cartella=QUI --piano');
+  s.finish(true);
+  await tick();
+  upkeep.tick(s.now + 2 * MINUTE);
+  assert.equal(s.runs.length, 2, 'una volta sola');
+  assert.deepEqual(s.refreshed, ['Italia.m3u', 'Radio.m3u']);
+});

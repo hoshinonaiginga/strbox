@@ -178,3 +178,20 @@ test('radio: il brano annunciato si vede e sparisce cambiando', async () => {
   assert.equal(last().channel?.title, null);
   player.stop();
 });
+
+test('come va il video: dati di quello che è in onda, niente se non c\'è; dei film non si dice il titolo', async () => {
+  const { mpv, player } = setup();
+  assert.equal(await player.vitals(), null);
+  mpv.values = { 'video-format': 'h264', width: 1920, height: 1080, 'hwdec-current': 'd3d11va', 'estimated-vf-fps': 49.98, 'frame-drop-count': 2, 'decoder-frame-drop-count': 1, 'demuxer-cache-duration': 8.4 };
+  player.play(queue, 0);
+  await tick();
+  assert.equal(await player.vitals(), null, 'si sta ancora aprendo');
+  mpv.onEvent({ event: 'playback-restart' });
+  assert.equal(await player.vitals(), 'uno: h264 1920x1080, decodifica hardware: d3d11va, 50 fotogrammi al secondo, 3 persi, 8 secondi di scorta');
+  mpv.values = { 'demuxer-cache-duration': 5 };
+  player.play([{ ...queue[1]!, kind: 'film' }], 0);
+  await tick();
+  mpv.onEvent({ event: 'playback-restart' });
+  assert.equal(await player.vitals(), 'Film: solo audio, 5 secondi di scorta');
+  player.stop();
+});

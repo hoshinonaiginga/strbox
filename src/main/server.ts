@@ -6,9 +6,11 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PAD_ALL } from '../shared/consoles.ts';
 import {
-  BROWSER_ACTIONS, KEYS, MAX_NAME, MAX_TEXT, MAX_URL,
-  type Applied, type BrowserAction, type Field, type FieldSet, type Key, type NavAction, type PhoneMessage, type Playing, type ServerMessage, type Watching,
+  BROWSER_ACTIONS, KEYS, MAX_NAME, MAX_TEXT, MAX_URL, REPAIRS, WINDOWS_ACTIONS,
+  type Applied, type BrowserAction, type Diagnosis, type Field, type FieldSet, type Key, type NavAction, type PhoneMessage, type Playing, type Repair,
+  type ServerMessage, type Watching, type WindowsAction,
 } from '../shared/protocol.ts';
+import { isOpener } from './desktop.ts';
 import type { Device, DeviceStore } from './devices.ts';
 import type { InputDriver } from './input.ts';
 import { log, logSeldom } from './log.ts';
@@ -48,6 +50,11 @@ export interface Tv {
   pad(held: number): void;
   /** Sito o gioco aperto: frecce, OK e Indietro vanno a lui. Falso se non c'è o il tasto non è per lui. */
   otherKey(key: Key): boolean;
+  /** Falso se Windows non accetta il comando. */
+  windows(action: WindowsAction): boolean;
+  diagnose(): Promise<Diagnosis>;
+  /** Restituisce quello che il telefono deve mostrare. */
+  repair(what: Repair): Promise<string>;
   /** Falso se non c'è nulla da mettere in pausa nella nostra app. */
   playPause(): boolean;
   nav(action: NavAction): void;
@@ -80,6 +87,8 @@ interface Client {
   /** Tasti del controller che questo telefono tiene giù. */
   pad: number;
   padTimer: NodeJS.Timeout | undefined;
+  /** Ha chiesto una diagnosi che non è ancora pronta. */
+  asking: boolean;
   authTimer: NodeJS.Timeout;
 }
 
@@ -109,6 +118,9 @@ export function parseMessage(raw: string): PhoneMessage | null {
     case 'rename': return typeof m.name === 'string' && m.name.length <= MAX_NAME ? { t: 'rename', name: m.name } : null;
     case 'open': return typeof m.url === 'string' && m.url.length <= MAX_URL && URL.canParse(m.url) && /^https?:$/.test(new URL(m.url).protocol) ? { t: 'open', url: m.url } : null;
     case 'browser': return BROWSER_ACTIONS.includes(m.action as BrowserAction) ? { t: 'browser', action: m.action as BrowserAction } : null;
+    case 'windows': return WINDOWS_ACTIONS.includes(m.action as WindowsAction) ? { t: 'windows', action: m.action as WindowsAction } : null;
+    case 'diagnose': return { t: 'diagnose' };
+    case 'repair': return REPAIRS.includes(m.what as Repair) ? { t: 'repair', what: m.what as Repair } : null;
     case 'auth': return typeof m.token === 'string' ? { t: 'auth', token: m.token } : null;
     case 'pair': return typeof m.code === 'string' ? { t: 'pair', code: m.code } : null;
     case 'key': return KEYS.includes(m.key as Key) ? { t: 'key', key: m.key as Key } : null;
@@ -252,6 +264,7 @@ export class RemoteServer {
       holding: false,
       pad: 0,
       padTimer: undefined,
+      asking: false,
       authTimer: setTimeout(() => socket.close(), AUTH_TIMEOUT_MS),
     };
     this.#clients.add(client);
@@ -354,6 +367,16 @@ export class RemoteServer {
         // Un attimo prima di tornare alla TV il telefono può avere ancora davanti questi tasti.
         if (!tv.isInFront() && tv.browser()) tv.browserAction(msg.action);
         break;
+      case 'windows':
+        // Chiudi finestra chiuderebbe Streambox, e con lui il telecomando.
+        if (isOpener(msg.action) || !tv.isInFront()) this.#report(client, tv.windows(msg.action));
+        break;
+      case 'diagnose':
+        void this.#diagnose(client);
+        break;
+      case 'repair':
+        void tv.repair(msg.what).then((text) => this.#send(client, { t: 'repaired', text }));
+        break;
       case 'rename': {
         const name = cleanText(msg.name).trim();
         const id = client.device?.id;
@@ -367,6 +390,18 @@ export class RemoteServer {
         this.#o.onPhonesChanged?.();
         break;
       }
+    }
+  }
+
+  async #diagnose(client: Client): Promise<void> {
+    if (client.asking) return;
+    client.asking = true;
+    try {
+      const { about, checks, lines, report } = await this.#o.tv.diagnose();
+      // Intanto il telefono può essere stato tolto.
+      if (client.device) this.#send(client, { t: 'diagnosis', about, checks, lines, report });
+    } finally {
+      client.asking = false;
     }
   }
 

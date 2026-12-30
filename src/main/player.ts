@@ -289,6 +289,23 @@ export class Player {
     log('canale', `${name}: in onda${typeof width === 'number' ? `, ${this.lastVideo}` : ''}`);
   }
 
+  /** Come va il video in questo momento, o null se non c'è. */
+  async vitals(): Promise<string | null> {
+    const { channel } = this;
+    if (!channel || !this.#playing) return null;
+    const get = (name: string) => this.#mpv.command(['get_property', name]).catch(() => null);
+    const [codec, width, height, hwdec, fps, late, lost, spare] = await Promise.all(
+      ['video-format', 'width', 'height', 'hwdec-current', 'estimated-vf-fps', 'frame-drop-count', 'decoder-frame-drop-count', 'demuxer-cache-duration'].map(get));
+    const number = (value: unknown, unit: string) => (typeof value === 'number' ? [`${Math.round(value)} ${unit}`] : []);
+    return `${label(channel)}: ${[
+      ...(typeof width === 'number' ? [
+        `${codec} ${width}x${height}`, `decodifica hardware: ${hwdec ?? 'no'}`,
+        ...number(fps, 'fotogrammi al secondo'), ...number(Number(late) + Number(lost), 'persi'),
+      ] : ['solo audio']),
+      ...number(spare, 'secondi di scorta'),
+    ].join(', ')}`;
+  }
+
   #send(args: unknown[]): void {
     this.#mpv.command(args).catch(() => {});
   }

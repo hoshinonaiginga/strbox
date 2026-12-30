@@ -1,9 +1,9 @@
 // Tastiera e mouse fuori dalla nostra app, con l'API Windows SendInput.
 import type { PadKey } from '../shared/consoles.ts';
-import type { Key, MouseButton } from '../shared/protocol.ts';
+import type { Key, MouseButton, WindowsAction } from '../shared/protocol.ts';
 
-/** I tasti del telecomando, più la barra spaziatrice, che è la pausa di quasi tutti i siti, e quelli con cui si comanda un browser. */
-export type InputKey = Key | 'space' | 'f5' | 'f11' | 'pageUp' | 'pageDown' | 'altLeft' | 'altRight' | 'ctrlPlus' | 'ctrlMinus';
+/** I tasti del telecomando, più la barra spaziatrice, che è la pausa di quasi tutti i siti, e quelli con cui si comandano un browser e Windows. */
+export type InputKey = Key | WindowsAction | 'space' | 'f5' | 'f11' | 'pageUp' | 'pageDown' | 'altLeft' | 'altRight' | 'ctrlPlus' | 'ctrlMinus';
 
 export interface InputDriver {
   readonly available: boolean;
@@ -23,6 +23,8 @@ export interface InputDriver {
   allowForeground(): void;
   /** Se la finestra è davvero quella in primo piano; null dove non si può sapere. */
   isForeground(handle: Buffer): boolean | null;
+  /** La finestra in primo piano, solo per sapere se è cambiata; null dove non si può sapere. */
+  foreground(): bigint | null;
 }
 
 // Struttura INPUT a 64 bit: 40 byte, unione a partire dal byte 8.
@@ -53,6 +55,7 @@ interface VirtualKey {
 
 const CTRL: VirtualKey = { vk: 0x11, scan: 0x1d };
 const ALT: VirtualKey = { vk: 0x12, scan: 0x38 };
+const WIN: VirtualKey = { vk: 0x5b, scan: 0x5b, extended: true };
 
 const VIRTUAL_KEYS: Partial<Record<InputKey, VirtualKey>> = {
   up: { vk: 0x26, scan: 0x48, extended: true },
@@ -79,6 +82,17 @@ const VIRTUAL_KEYS: Partial<Record<InputKey, VirtualKey>> = {
   // Più e meno del tastierino numerico: sono gli stessi con qualunque tastiera.
   ctrlPlus: { vk: 0x6b, scan: 0x4e, with: CTRL },
   ctrlMinus: { vk: 0x6d, scan: 0x4a, with: CTRL },
+  start: WIN,
+  run: { vk: 0x52, scan: 0x13, with: WIN },
+  search: { vk: 0x53, scan: 0x1f, with: WIN },
+  files: { vk: 0x45, scan: 0x12, with: WIN },
+  settings: { vk: 0x49, scan: 0x17, with: WIN },
+  desktop: { vk: 0x44, scan: 0x20, with: WIN },
+  switch: { vk: 0x09, scan: 0x0f, with: ALT },
+  closeWindow: { vk: 0x73, scan: 0x3e, with: ALT },
+  copy: { vk: 0x43, scan: 0x2e, with: CTRL },
+  paste: { vk: 0x56, scan: 0x2f, with: CTRL },
+  selectAll: { vk: 0x41, scan: 0x1e, with: CTRL },
 };
 
 /** Gli stessi tasti scritti nelle impostazioni di RetroArch (retroarch.ts). */
@@ -225,7 +239,11 @@ export class WindowsInput implements InputDriver {
   }
 
   isForeground(handle: Buffer): boolean {
-    return BigInt(this.#getForeground()) === handle.readBigInt64LE();
+    return this.foreground() === handle.readBigInt64LE();
+  }
+
+  foreground(): bigint {
+    return BigInt(this.#getForeground());
   }
 }
 
@@ -242,6 +260,7 @@ class NoInput implements InputDriver {
   scroll() { return false; }
   allowForeground() {}
   isForeground() { return null; }
+  foreground() { return null; }
 }
 
 export async function createInput(): Promise<InputDriver> {
