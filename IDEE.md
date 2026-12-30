@@ -2,7 +2,6 @@
 
 Non richieste, da valutare insieme.
 
-- Touchpad: scorrimento con due dita, clic destro, trascinamento.
-- Tasto Esc nella scheda Tastiera, per uscire dallo schermo intero di browser e Netflix.
-- Casella con testo nascosto e senza suggerimenti, per scrivere password fuori dall'app.
-- Nome del telefono modificabile (la pagina web non può leggere il modello).
+- Radio in sottofondo: continua a suonare mentre si gira tra le altre sezioni. Ora Indietro la ferma.
+- Giochi (chiesta da Riccardo, da fare dopo la consegna): RetroArch aperto da Streambox, con il telefono come controller. Giochi e BIOS li mette Riccardo.
+- YouTube con il proprio account (iscrizioni, cronologia): Google blocca l'accesso dentro le app, andrebbe fatto nel browser.

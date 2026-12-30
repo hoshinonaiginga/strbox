@@ -1,0 +1,537 @@
+// Prova completa di impostazioni, radio, film, sport e YouTube, con add-on e siti finti.
+// Uso: npm run build && node test/e2e-sezioni.mjs [cartella schermate]
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { bench } from './banco.mjs';
+
+const json = (res, data) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); return true; };
+const html = (res, body) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><title>Prova</title>${body}`); return true; };
+const requests = [];
+let internet = true;
+
+/** TMDB finto, con la forma delle risposte vere. */
+const KEY = '0123456789abcdef0123456789abcdef';
+function italian(path, query, res) {
+  if (query.get('api_key') !== KEY) return res.writeHead(401).end('{}');
+  const film = (id, title) => ({ id, title, name: title, release_date: '1999-03-31', first_air_date: '1999-03-31', vote_average: 8.234, vote_count: 9000, poster_path: null });
+  const provider = (...names) => names.map((provider_name, i) => ({ provider_name, provider_id: i + 1 }));
+  if (path === 'configuration') return json(res, {});
+  if (path === 'movie/11') return json(res, { ...film(11, 'Il film italiano'), overview: 'Una trama in italiano.', runtime: 112, genres: [{ name: 'Commedia' }], external_ids: { imdb_id: 'tt9000001' },
+    'watch/providers': { results: { IT: { flatrate: provider('Netflix', 'Netflix Standard with Ads', 'Disney Plus', 'Paramount Plus Apple TV Channel'), rent: provider('Apple TV') } } } });
+  if (path === 'tv/21') {
+    if (query.get('append_to_response')?.startsWith('season')) return json(res, { ...film(21), 'season/1': { episodes: [{ episode_number: 1, name: 'Pilota', air_date: '2001-01-01' }, { episode_number: 2, name: 'Futuro', air_date: '2999-01-01' }] } });
+    return json(res, { ...film(21, 'La serie italiana'), overview: 'Trama.', seasons: [{ season_number: 0 }, { season_number: 1 }], external_ids: { imdb_id: 'tt9000002' } });
+  }
+  if (path.startsWith('watch/providers/')) return json(res, { results: provider('Netflix', 'Disney Plus') });
+  const kind = /tv/.test(path) ? 'La serie italiana' : 'Il film italiano';
+  return json(res, { results: query.get('page') === '1' ? [film(/tv/.test(path) ? 21 : 11, kind), film(12, `Altro ${path.split('/')[0]}`)] : [] });
+}
+
+/** Calendario finto: una partita stasera (o in corso), una domani, una coppa fra tre giorni. */
+function calendar(name, res) {
+  const event = (id, days, home, away, more = {}) => {
+    const t = new Date(Date.now() + days * 86_400_000 + (days === 0 ? 60_000 : 0)).toISOString();
+    return { idEvent: id, dateEvent: t.slice(0, 10), strTime: `${t.slice(11, 16)}:00`, intRound: '17', strSeason: '2026-2027', strVenue: 'Stadio di prova',
+      strHomeTeam: home, idHomeTeam: home, strAwayTeam: away, idAwayTeam: away, ...more };
+  };
+  const today = event('1', 0, 'Inter Milan', 'Lecce');
+  const cup = event('3', 3, 'Napoli', 'Hellas Verona', { intRound: '16' });
+  const answers = {
+    'eventsnextleague.php?id=4332': [today], 'eventsround.php?id=4332&r=17&s=2026-2027': [today, event('2', 1, 'Genoa', 'Como')], 'eventsnextleague.php?id=4506': [cup], 'eventsround.php?id=4506&r=16&s=2026-2027': [cup],
+  };
+  return json(res, { events: answers[name.slice(11)] ?? null });
+}
+
+function pages(name, res, at) {
+  requests.push(name);
+  // I canali della prova e il controllo di internet smettono insieme.
+  if (!internet && name.endsWith('uno.m3u8')) return res.writeHead(503).end();
+  const metas = (kind, n) => Array.from({ length: n }, (_, i) => ({ id: `tt${kind}${i + 1}`, type: kind, name: `${kind === 'movie' ? 'Film' : 'Serie'} ${i + 1}`, releaseInfo: '2001–', imdbRating: '7.5' }));
+  switch (name) {
+    case 'radio.m3u': return res.end(`#EXTM3U\n#EXTINF:-1 group-title="Italia",Radio Uno\n${at}/uno.m3u8\n#EXTINF:-1 group-title="Italia",Radio Due\n${at}/due.m3u8`);
+    case 'sport.m3u': return res.end(`#EXTM3U\n#EXTINF:-1 group-title="Sport",Sport Uno\n${at}/uno.m3u8`);
+    // Il catalogo: schede senza link, come Cinemeta.
+    case 'manifest.json': return json(res, {
+      id: 'c', name: 'Catalogo', types: ['movie', 'series'], idPrefixes: ['tt'], resources: ['catalog', 'meta'],
+      catalogs: [
+        { type: 'movie', id: 'top', name: 'Top', extra: [{ name: 'search' }, { name: 'genre' }] },
+        { type: 'movie', id: 'vuoto', name: 'Vuoto' },
+        { type: 'movie', id: 'anno', name: 'Anno', extra: [{ name: 'genre', isRequired: true }] },
+        { type: 'movie', id: 'altri', name: 'Altri' },
+        { type: 'series', id: 'top', name: 'Top', extra: [{ name: 'search' }] },
+      ],
+    });
+    case 'catalog/movie/top.json': return json(res, { metas: metas('movie', 60) });
+    case 'catalog/movie/altri.json': return json(res, { metas: metas('movie', 3) });
+    case 'catalog/movie/vuoto.json': return json(res, { metas: [] });
+    case 'catalog/movie/top/search=citt%C3%A0%201.json': return json(res, { metas: [{ id: 'tt77', type: 'movie', name: 'Città 1' }] });
+    case 'catalog/series/top.json': return json(res, { metas: metas('series', 2) });
+    case 'meta/movie/ttmovie1.json': return json(res, { meta: { ...metas('movie', 1)[0], description: 'La trama.', runtime: '90 min', genres: ['Commedia'] } });
+    case 'meta/series/ttseries1.json': return json(res, { meta: { ...metas('series', 1)[0], videos: [
+      { id: 'ttseries1:0:1', season: 0, episode: 1, name: 'Speciale' },
+      ...[1, 2].flatMap((s) => [1, 2, 3].map((e) => ({ id: `ttseries1:${s}:${e}`, season: s, episode: e, name: `Titolo ${s}.${e}` }))),
+    ] } });
+    // Un add-on che dà i link: diretti, torrent, YouTube.
+    case 'chiave-segreta/link/manifest.json': return json(res, { id: 'l', name: 'Link di prova', types: ['movie', 'series'], idPrefixes: ['tt'], resources: ['stream'], catalogs: [] });
+    case 'chiave-segreta/link/stream/movie/ttmovie1.json': return json(res, { streams: [
+      { infoHash: 'a'.repeat(40), title: 'Torrent' }, { url: `magnet:?xt=urn:btih:${'b'.repeat(40)}` },
+      { name: 'Diretto', title: '720p\nItaliano', url: `${at}/uno.m3u8`, behaviorHints: { proxyHeaders: { request: { 'X-Prova': 'si' } } } },
+      { name: 'Trailer', ytId: 'abcdefghijk' },
+    ] });
+    case 'chiave-segreta/link/stream/series/ttseries1%3A1%3A2.json': case 'chiave-segreta/link/stream/series/ttseries1%3A1%3A3.json': return json(res, { streams: [
+      { name: 'Altro', url: `${at}/due.m3u8`, behaviorHints: { bingeGroup: 'altro' } }, { name: `Buono ${name.at(-6)}`, url: `${at}/uno.m3u8`, behaviorHints: { bingeGroup: 'buono' } },
+    ] });
+    case 'chiave-segreta/link/stream/series/ttseries1%3A2%3A1.json': return json(res, { streams: [{ infoHash: 'c'.repeat(40) }] });
+    // Un servizio finto: accesso con una casella, riquadri, un video che copre la pagina.
+    case 'sito': case 'sito/netflix': case 'sito/dazn': return html(res, `<h1>Un sito</h1><input id="q" style="font-size:30px"><br>
+      <style>a,button{display:inline-block;width:260px;height:150px;margin:30px;background:#357;color:#fff}</style>
+      ${[1, 2, 3].map((n) => `<a href="/sito/film${n}"><button>Film ${n}</button></a>`).join('')}`);
+    case 'sito/film2': return html(res, `<body style="margin:0"><video src="${at}/filmato.mp4" style="position:fixed;inset:0;width:100vw;height:100vh"></video>
+      <button style="position:fixed;right:40px;bottom:40px;width:200px;height:60px" onclick="document.title='saltata'">Salta intro</button>
+      <script>window.keys=[];addEventListener('keydown', (e) => { if (e.isTrusted) keys.push(e.key); });</script>`);
+    default:
+  }
+  if (name.startsWith('calendario/')) return calendar(name, res);
+  const tmdb = /^3\/([^?]+)\?(.*)$/.exec(name);
+  if (tmdb) return italian(tmdb[1], new URLSearchParams(tmdb[2]), res);
+  if (name.startsWith('results?')) {
+    return html(res, `<ytd-app></ytd-app><style>a{display:inline-block;width:300px;height:170px;margin:30px;background:#357}</style>${
+      Array.from({ length: 8 }, (_, i) => `<a href="/watch?v=video${i + 1}">Video ${i + 1}</a>`).join('')}
+      <div role="dialog" style="display:none;position:fixed;inset:0;background:#fff"><button>Lingua</button><p style="height:300px"></p><button>Rifiuta tutto</button><button>Accetta tutto</button></div>
+      <script>const d = document.querySelector('[role=dialog]'); d.onclick = () => { d.style.display = 'none'; document.cookie = 'risposto=1'; };
+      if (!document.cookie.includes('risposto')) setTimeout(() => { d.style.display = 'block'; }, 1000);</script>`);
+  }
+  if (name.startsWith('watch?')) {
+    return html(res, `<ytd-app></ytd-app><video src="${at}/filmato.mp4" loop muted></video><button class="ytp-fullscreen-button">S</button>
+      <script>document.querySelector('button').onclick = () => document.querySelector('video').requestFullscreen().then(() => { document.title = 'pieno'; });
+      const v = document.querySelector('video'); Object.defineProperty(v, 'readyState', { value: 4 });</script>`);
+  }
+  return false;
+}
+
+/** `film` o `altro`: due parti indipendenti, da lanciare insieme. Senza indicazioni si fanno di seguito. */
+const part = process.argv[3];
+await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STREAMBOX_YOUTUBE: site }) }, async ({ app, tv, phone, step, wait, shot, screenshot, focused, focusIs, key, tab, pair, windowOpen, onAir, site, errors, output, spent }) => {
+  const write = async (text) => { await phone.locator('#box').fill(text); await phone.locator('#box').press('Enter'); };
+  const goTo = async (id) => { await key('home'); await focusOn(`#${id}`); await key('ok'); };
+  const focusOn = (selector) => tv.evaluate((s) => document.querySelector(s).focus(), selector);
+  const text = (selector) => tv.locator(selector).innerText();
+
+  /** Finestra del servizio, vista dal sistema. */
+  const siteWindow = () => { try { return execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^Prova']).toString().trim().split('\n').at(-1); } catch { return ''; } };
+
+  await step('abbinamento', pair);
+
+  if (part !== 'altro') {
+    await step('film: catalogo, file vuote tolte, locandine create man mano, ricerca', async () => {
+      await goTo('apri-film');
+      await focusIs('riquadro Film 1');
+      await wait(async () => JSON.stringify(await tv.locator('#scaffali h2').allInnerTexts()) === '["Popolari","Altri"]' || await tv.locator('#scaffali h2').allInnerTexts(), 'file');
+      assert.ok(await tv.locator('.locandina').count() < 20);
+      assert.equal(await text('#titoli-nota'), '2001 · ★ 7,5');
+      for (let i = 0; i < 12; i++) await key('right');
+      await focusIs('riquadro Film 13');
+      await wait(() => tv.evaluate(() => {
+        const [a, f] = [document.getElementById('scaffali-anello'), document.activeElement].map((e) => e.getBoundingClientRect());
+        const off = [a.left + a.width / 2 - f.left - f.width / 2, a.top + a.height / 2 - f.top - f.height / 2].map(Math.abs);
+        return (Math.max(...off) < 2 && f.right <= innerWidth) || off;
+      }), 'cornice sulla locandina');
+      await key('down');
+      await focusIs('riquadro Film 1');
+      for (const k of ['up', 'up']) await key(k);
+      await focusOn('#titoli-testo');
+      await phone.getByText('Scrivi sulla TV: Cerca un titolo').waitFor();
+      await phone.locator('#box').fill('città 1');
+      await tv.locator('.locandina').getByText('Città 1').waitFor();
+      assert.equal(await tv.locator('.locandina').count(), 1);
+      await phone.locator('#box').press('Enter');
+      await focusIs('riquadro Città 1');
+    });
+
+    await step('senza add-on che diano i link lo si dice; aggiunto dal telefono, il suo indirizzo non arriva alla TV', async () => {
+      await goTo('apri-film');
+      await focusIs('riquadro Film 1');
+      await key('ok');
+      await focusIs('Guarda');
+      await tv.getByText('La trama.').waitFor();
+      await shot(tv, 'tv-scheda');
+      await key('ok');
+      await tv.getByText('Nessun add-on dà i link').waitFor();
+      for (const k of ['back', 'back']) await key(k);
+      await focusOn('#titoli-fonti');
+      await key('ok');
+      await write(`${site}/sito`);
+      await tv.getByText('Qui non c\'è un add-on di Stremio').waitFor();
+      await write(`${site}/chiave-segreta/link/manifest.json`);
+      await tv.getByText('Fonte aggiunta.').waitFor();
+      await tv.locator('#fonti-elenco').getByText('Link di prova').waitFor();
+      assert.doesNotMatch(await tv.evaluate(async () => JSON.stringify([await window.streambox.getSources(), document.body.innerHTML])), /chiave-segreta/);
+      await shot(tv, 'tv-fonti');
+      await key('back');
+    });
+
+    await step('film: torrent esclusi e contati, si guarda, si va avanti e si riparte da lì', async () => {
+      await focusOn('.locandina');
+      await key('ok');
+      await focusIs('Guarda');
+      await key('ok');
+      await wait(async () => (await tv.locator('#link-elenco button').count()) === 2, 'due link');
+      await tv.getByText('2 voci sono torrent e non compaiono.').waitFor();
+      await shot(tv, 'tv-link');
+      await key('ok');
+      await onAir('Film 1', 'In riproduzione');
+      await phone.getByText('sinistra e destra spostano').waitFor();
+      await wait(windowOpen, 'finestra video');
+      for (let i = 0; i < 7; i++) await key('right');
+      await phone.waitForTimeout(700);
+      screenshot('video-film');
+      await key('back');
+      await tv.getByText(/Riparti da 01:\d\d/).waitFor();
+      await wait(() => !windowOpen(), 'finestra video chiusa');
+      for (const k of ['back', 'back']) await key(k);
+      await tv.getByText('Continua a guardare').waitFor();
+      await focusOn('.locandina');
+      await key('ok');
+      await tv.getByText(/Riparti da 01:\d\d/).waitFor();
+      await tv.locator('#link-elenco button').first().waitFor();
+      await key('ok');
+      await onAir('Film 1', 'In riproduzione');
+      // Ripartito verso il minuto e 10, su 90 secondi: arriva in fondo da solo, e a fine film non c'è nulla da riprendere.
+      for (let i = 0; i < 2; i++) await key('right');
+      await wait(async () => (await tv.locator('#link').isVisible()), 'fine del film');
+      assert.equal(await text('#link-messaggio'), '');
+      await wait(() => tv.locator('#link-punto').isHidden(), 'nessun punto da riprendere');
+    });
+
+    await step('serie: stagioni ed episodi; solo torrent, spiegato', async () => {
+      for (const k of ['back', 'back']) await key(k);
+      await tv.locator('#titoli-tipi').getByText('Serie').waitFor();
+      await tv.evaluate(() => [...document.querySelectorAll('#titoli-tipi button')].find((b) => b.textContent === 'Serie').focus());
+      await key('ok');
+      await focusIs('riquadro Serie 1');
+      await key('ok');
+      await focusIs('Stagione 1');
+      assert.deepEqual(await tv.locator('#scheda-azioni button').allInnerTexts(), ['Stagione 1', 'Stagione 2', 'Speciali']);
+      for (const k of ['right', 'down']) await key(k);
+      await focusIs('1  Titolo 2.1');
+      await key('ok');
+      assert.equal(await text('#link-nome'), 'Serie 1 2×01');
+      await tv.getByText('Qui ci sono solo torrent').waitFor();
+      await key('back');
+      await focusIs('1  Titolo 2.1');
+    });
+
+    await step('episodio finito: parte da solo quello dopo, con lo stesso tipo di link; dalla Home si continua', async () => {
+      await key('up');
+      await key('left');
+      await focusIs('Stagione 1');
+      for (const k of ['down', 'down', 'ok']) await key(k);
+      await focusIs('Altro');
+      assert.equal(await text('#link-nome'), 'Serie 1 1×02');
+      for (const k of ['down', 'ok']) await key(k);
+      await onAir('Serie 1 1×02', 'In riproduzione');
+      for (let i = 0; i < 9; i++) await key('right');
+      await tv.getByText(/L'episodio parte tra \d/).waitFor();
+      assert.equal(await text('#link-nome'), 'Serie 1 1×03');
+      await focusIs('Buono 3');
+      await shot(tv, 'tv-prossimo');
+      await phone.waitForTimeout(4500);
+      await onAir('Serie 1 1×03', 'In riproduzione');
+      await key('home');
+      await tv.locator('#home').waitFor();
+      await focusOn('#fila-recenti .riquadro');
+      await focusIs('riquadro Serie 1');
+      await wait(async () => (await text('#home-stato')) === 'Premi OK per continuare' || text('#home-stato'), 'invito a continuare');
+      await shot(tv, 'tv-home-film');
+      await key('ok');
+      await wait(async () => (await text('#link-nome')) === 'Serie 1 1×03' || text('#link-nome'), 'episodio da continuare');
+      await focusIs('Buono 3');
+      await key('back');
+      await focusIs('Stagione 1');
+      await key('back');
+      await focusIs('riquadro Serie 1');
+      await tv.locator('#home').waitFor();
+    });
+
+
+    await step('chiave TMDB dal telefono: catalogo e trame in italiano, servizi e dove si vede', async () => {
+      await goTo('apri-impostazioni');
+      await tv.evaluate(() => [...document.querySelectorAll('#impostazioni-voci button')].find((b) => b.textContent === 'Scegli i servizi').focus());
+      await key('ok');
+      await focusIs('Netflix');
+      await key('ok');
+      await shot(tv, 'tv-servizi');
+      await goTo('apri-film');
+      await focusIs('riquadro Serie 1');
+      await focusOn('#titoli-fonti');
+      await key('ok');
+      await write(KEY.replace('0', 'f'));
+      await tv.getByText('TMDB non riconosce questa chiave').waitFor();
+      await write(KEY);
+      await tv.getByText('Fonte aggiunta.').waitFor();
+      await key('back');
+      await key('back');
+      await goTo('apri-film');
+      // In cima resta la serie già cominciata.
+      await focusIs('riquadro Serie 1');
+      await tv.evaluate(() => [...document.querySelectorAll('#titoli-tipi button')].find((b) => b.textContent === 'Film').focus());
+      await key('ok');
+      await focusIs('riquadro Il film italiano');
+      await wait(async () => (await tv.locator('#scaffali h2').allInnerTexts()).slice(0, 3).join() === 'Del momento,Su Netflix,Al cinema' || await tv.locator('#scaffali h2').allInnerTexts(), 'file in italiano');
+      assert.deepEqual(await tv.locator('#titoli-tipi button').allInnerTexts(), ['Film', 'Serie', 'Netflix']);
+      await shot(tv, 'tv-titoli');
+      await key('ok');
+      await focusIs('Guarda su Netflix');
+      assert.equal(await text('#scheda-nota'), '1999 · ★ 8,2 · 1 h 52 min · Commedia');
+      assert.equal(await text('#scheda-altrove'), 'Anche su Disney+. A noleggio su Apple TV.');
+      await tv.getByText('Una trama in italiano.').waitFor();
+      assert.deepEqual(await tv.locator('#scheda-azioni button').allInnerTexts(), ['Altri link']);
+      await shot(tv, 'tv-dove');
+      assert.doesNotMatch(await tv.evaluate(async () => JSON.stringify([await window.streambox.getSources(), await window.streambox.getSettings()])), new RegExp(KEY));
+    });
+
+    await step('servizio nel browser: schermo intero, frecce, video, Indietro, Home', async () => {
+      await key('ok');
+      await wait(() => requests.includes('sito/netflix'), 'sito del servizio aperto');
+      await wait(() => siteWindow() !== '' || 'nessuna finestra', 'finestra del browser');
+      await phone.waitForTimeout(1500);
+      screenshot('sito');
+      for (const k of ['down', 'right', 'ok']) { await key(k); await phone.waitForTimeout(400); }
+      await wait(() => requests.includes('sito/film2') || requests.slice(-3), 'secondo riquadro aperto');
+      await phone.waitForTimeout(800);
+      screenshot('sito-video');
+      await key('back');
+      await phone.waitForTimeout(800);
+      await key('back');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'dalla prima pagina Indietro chiude');
+      await focusIs('Guarda su Netflix');
+      requests.length = 0;
+      await key('ok');
+      await wait(() => requests.includes('sito/netflix'), 'riaperto');
+      await phone.waitForTimeout(1200);
+      await key('home');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'Home chiude');
+      await tv.locator('#home').waitFor();
+    });
+
+    await step('serie in italiano: solo gli episodi già usciti; tolta la chiave si torna al catalogo di prima', async () => {
+      await goTo('apri-film');
+      await focusIs('riquadro Il film italiano');
+      await tv.evaluate(() => [...document.querySelectorAll('#titoli-tipi button')].find((b) => b.textContent === 'Serie').focus());
+      await key('ok');
+      await focusIs('riquadro Serie 1');
+      await key('down');
+      await focusIs('riquadro La serie italiana');
+      await key('ok');
+      await focusIs('Stagione 1');
+      assert.deepEqual(await tv.locator('#scheda-episodi button').allInnerTexts(), ['1 Pilota']);
+      await key('back');
+      await focusOn('#titoli-fonti');
+      await key('ok');
+      await tv.evaluate(() => document.querySelector('[data-source="tmdb"]').focus());
+      await key('ok');
+      await wait(async () => !(await tv.locator('#fonti-elenco').innerText()).includes('TMDB'), 'TMDB tolto');
+    });
+  }
+
+  if (part !== 'film') {
+    await step('Impostazioni: lo stile Televideo si applica subito e resta', async () => {
+      await focusOn('#apri-impostazioni');
+      await key('ok');
+      await focusIs('Primo piano');
+      await key('right');
+      await key('ok');
+      await focusIs('Televideo');
+      assert.equal(await tv.evaluate(() => document.documentElement.dataset.stile), 'televideo');
+      await tv.reload();
+      await wait(() => tv.evaluate(() => document.documentElement.dataset.stile === 'televideo'), 'stile dopo il ricaricamento');
+    });
+
+    await step('sezioni: quelle spente spariscono dalla Home, anche dopo il ricaricamento', async () => {
+      await goTo('apri-impostazioni');
+      const names = () => tv.locator('#menu button:visible').allInnerTexts();
+      const flip = () => tv.evaluate(() => [...document.querySelectorAll('#impostazioni-voci button')].find((b) => b.textContent === 'Browser').click());
+      await flip();
+      await tv.reload();
+      await wait(async () => (await names()).join() === 'TV,Film e serie,Sport,YouTube,Radio,Impostazioni,Spegni' || names(), 'menu senza Browser');
+      await goTo('apri-impostazioni');
+      await flip();
+      await shot(tv, 'tv-impostazioni');
+      await key('home');
+      await wait(async () => (await names()).includes('Browser') || names(), 'Browser di nuovo');
+    });
+
+    await step('radio: lista a parte dai canali TV, ascolto, preferita sulla Home', async () => {
+      await goTo('apri-radio');
+      await tv.getByText('Per ascoltare la radio serve una lista').waitFor();
+      await key('ok');
+      await phone.getByText('Scrivi sulla TV: Indirizzo della lista').waitFor();
+      await write(`${site}/radio.m3u`);
+      await tv.getByText('Lista aggiunta.').waitFor();
+      await key('back');
+      await tv.locator('.riga').first().waitFor();
+      assert.equal(await tv.locator('.riga').count(), 2);
+      await focusOn('.canale');
+      await key('ok');
+      await onAir('Radio Uno');
+      await key('back');
+      for (const k of ['right', 'ok']) await key(k);
+      await goTo('apri-tv');
+      await tv.getByText('Per vedere i canali serve una lista').waitFor();
+      await key('back');
+      await tv.locator('#fila-preferiti').getByRole('button', { name: 'Radio Uno' }).waitFor();
+      await focusOn('#fila-preferiti .riquadro');
+      await tv.locator('#home-stato').getByText('Premi OK per ascoltare').waitFor();
+      await key('down');
+      await focusIs('TV');
+      await key('up');
+      await focusIs('riquadro Radio Uno');
+      await shot(tv, 'tv-televideo');
+    });
+
+    await step('partite: per giorno, dove si vedono, servizio aperto, squadre seguite in cima', async () => {
+      const list = () => tv.locator('#partite-elenco').innerText();
+      await goTo('apri-sport');
+      // Il calendario arriva un campionato alla volta, per non superare le richieste concesse.
+      await tv.locator('#partite-elenco').getByText('Napoli - Verona').waitFor({ timeout: 15_000 });
+      await wait(async () => /^Oggi, .*Inter - Lecce.*Serie A.*Domani, .*Genoa - Como.*Napoli - Verona.*Coppa Italia$/s.test(await list()) || list(), 'partite per giorno');
+      assert.deepEqual(await tv.locator('#partite-gruppi button').allInnerTexts(), ['Tutte', 'Serie A', 'Coppa Italia']);
+      await wait(async () => /^(In corso|\d\d:\d\d)Inter - Lecce/.test(await focused()) || focused(), 'prima partita scelta');
+      await shot(tv, 'tv-partite');
+      await key('left');
+      await focusIs('Tutte');
+      for (const k of ['down', 'down']) await key(k);
+      await focusIs('Coppa Italia');
+      assert.doesNotMatch(await list(), /Inter/);
+      for (const k of ['up', 'right', 'ok']) await key(k);
+      await focusIs('Apri DAZN');
+      assert.match(await text('#partita-dettagli'), /^Serie A · giornata 17 · Stadio di prova$/);
+      await shot(tv, 'tv-partita');
+      requests.length = 0;
+      await key('ok');
+      await wait(() => requests.includes('sito/dazn') || requests.slice(-3), 'servizio aperto');
+      await wait(() => siteWindow() !== '' || 'nessuna finestra', 'finestra del browser');
+      await phone.waitForTimeout(1200);
+      await key('back');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'servizio chiuso');
+      await focusIs('Apri DAZN');
+      await key('down');
+      await focusIs('Segui Inter');
+      await key('ok');
+      await focusIs('★ Inter');
+      await goTo('apri-sport');
+      await wait(async () => (await tv.locator('#partite-gruppi .scelta').innerText()) === 'Le tue squadre', 'gruppo delle squadre seguite');
+      assert.match(await list(), /Inter - Lecce {1,2}★/);
+      assert.doesNotMatch(await list(), /Genoa/);
+    });
+
+    await step('sport: la stessa casella accetta una lista e un sito', async () => {
+      await goTo('apri-sport');
+      await tv.locator('#partite').waitFor();
+      await tv.evaluate(() => [...document.querySelectorAll('#partite-altro button')].find((b) => b.textContent === 'La tua fonte').focus());
+      await key('ok');
+      await tv.getByText('serve la tua fonte').waitFor();
+      await focusIs('Fonti');
+      await key('ok');
+      await phone.getByText('Scrivi sulla TV: Indirizzo di una lista').waitFor();
+      await write(`${site}/sport.m3u`);
+      await tv.getByText('Fonte aggiunta.').waitFor();
+      await focusOn('#fonte');
+      await phone.getByText('Scrivi sulla TV: Indirizzo di una lista').waitFor();
+      requests.length = 0;
+      await write(`${site}/sito`);
+      await wait(async () => (await tv.locator('#fonti-elenco li').count()) === 2, 'due fonti');
+      await focusOn('#fonte');
+      await phone.getByText('Scrivi sulla TV: Indirizzo di una lista').waitFor();
+      await write('http://127.0.0.1:1/niente');
+      await tv.getByText('Indirizzo non raggiungibile').waitFor();
+      await key('back');
+      await wait(async () => (await tv.locator('#titoli-tipi button').allInnerTexts()).join() === 'Canali,127.0.0.1' || (await tv.locator('#titoli-tipi').innerHTML()), 'canali e sito');
+      await tv.evaluate(() => document.querySelector('#titoli-tipi button:last-child').focus());
+      await key('ok');
+      await wait(() => requests.includes('sito') || requests.slice(-3), 'sito nel browser');
+      await wait(() => siteWindow() !== '' || 'nessuna finestra', 'finestra del browser');
+      await phone.waitForTimeout(1200);
+      await key('back');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'sito chiuso');
+      await focusIs('127.0.0.1');
+      await key('left');
+      await key('ok');
+      await tv.locator('.riga').getByText('Sport Uno').waitFor();
+      await key('back');
+      await focusIs('Canali');
+    });
+
+    await step('YouTube: ricerca dal telefono, frecce tra i video, schermo intero, Indietro, Home', async () => {
+      await goTo('apri-youtube');
+      await phone.getByText('Scrivi sulla TV: Cerca un video').waitFor();
+      await write('gatti è');
+      await wait(() => requests.includes('results?search_query=gatti%20%C3%A8'), 'ricerca');
+      await phone.getByText('Cerca su YouTube').waitFor();
+      const state = (code) => app.evaluate(async ({ webContents }, c) => {
+        const yt = webContents.getAllWebContents().find((w) => /results|watch/.test(w.getURL()));
+        return yt ? yt.executeJavaScript(c) : 'chiuso';
+      }, code).catch(() => 'sta cambiando pagina');
+      const ring = `(() => { const r = [...document.body.children].find((e) => e.style.zIndex === '2147483647'); if (!r || r.style.display === 'none') return null;
+        const b = r.getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.textContent; })()`;
+      const on = (name) => wait(async () => { const x = await state(ring); return x === name || x; }, `cornice su ${name}`);
+      // La finestra dei cookie compare dopo la pagina.
+      await on('Rifiuta tutto');
+      await key('right');
+      await on('Accetta tutto');
+      await key('ok');
+      await on('Video 1');
+      await key('right');
+      await on('Video 2');
+      screenshot('youtube');
+      await key('ok');
+      await wait(async () => (await state('document.title')) === 'pieno' || 'non a schermo intero', 'schermo intero');
+      assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()), true);
+      await key('back');
+      await wait(async () => /results/.test(await state('location.href')), 'di nuovo ai risultati');
+      await phone.locator('#box').fill('cani');
+      await phone.getByRole('button', { name: 'Invia' }).tap();
+      await wait(() => requests.includes('results?search_query=cani'), 'nuova ricerca');
+      await key('home');
+      await wait(async () => (await state('1')) === 'chiuso', 'pagina chiusa');
+      await tv.locator('#home').waitFor();
+      await phone.getByText('Seleziona un campo sulla TV').waitFor();
+    });
+
+    await step('Spegni: chiede conferma, dice se non riesce, manda il comando giusto', async () => {
+      await goTo('spegni');
+      await tv.getByText('Vuoi spegnere?').waitFor();
+      await focusIs('Spegni');
+      await shot(tv, 'tv-spegni');
+      await key('right');
+      await focusIs('Annulla');
+      await key('ok');
+      await focusIs('Spegni');
+      assert.equal(await tv.locator('#home').isVisible(), true);
+      await key('ok');
+      await key('ok');
+      await tv.getByText('Non si è spento').waitFor();
+      await key('ok');
+      await tv.getByText('Si sta spegnendo').waitFor();
+      await wait(() => spent().join() === '/s /t 1,/s /t 1' || spent(), 'comando di spegnimento');
+      await key('home');
+    });
+
+    await step('senza internet la TV dice cosa fare, e l\'avviso sparisce da solo', async () => {
+      internet = false;
+      await goTo('apri-radio');
+      await focusOn('.canale');
+      await key('ok');
+      await tv.getByText('Spegni il modem, aspetta un minuto').waitFor({ timeout: 12_000 });
+      await key('home');
+      await shot(tv, 'tv-senza-internet');
+      internet = true;
+      await wait(() => tv.locator('#avviso').isHidden(), 'avviso tolto');
+    });
+  }
+
+  await step('nel registro nessun indirizzo né ricerca; nessun errore nelle pagine', async () => {
+    assert.doesNotMatch(output(), /127\.0\.0\.1|chiave|gatti|m3u|0123456789abcdef/);
+    assert.deepEqual(errors.filter((e) => !/404|503/.test(e)), []);
+  });
+});

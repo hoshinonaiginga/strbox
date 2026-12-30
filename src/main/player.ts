@@ -1,0 +1,255 @@
+// Canale, radio o film in onda: apertura, cambio, errori. Non resta mai fermo su uno schermo nero.
+import type { NavAction, PlayerInfo } from '../shared/protocol.ts';
+import { MpvMissing, type MpvEvent, type MpvLike } from './mpv.ts';
+
+/** Quello che si può aprire. Un canale di una lista va bene così com'è. */
+export interface Playable {
+  id: string;
+  name: string;
+  logo: string | null;
+  url: string;
+  userAgent: string | null;
+  referrer: string | null;
+  /** I film si spostano avanti e indietro e ripartono da dove si era rimasti. */
+  kind?: 'film';
+  headers?: Record<string, string>;
+  /** Secondi da cui ripartire. */
+  from?: number;
+  subtitles?: { url: string; lang: string }[];
+}
+
+export interface PlayerTimes {
+  /** Tempo massimo perché il canale parta. */
+  start: number;
+  /** Lo stesso per i film, che spesso arrivano da server più lenti. */
+  filmStart: number;
+  /** Tempo massimo fermo ad aspettare dati a canale già partito. */
+  stall: number;
+  /** Attesa prima di aprire il canale, per non aprirli tutti quando si salta di fretta. */
+  zap: number;
+  /** Quanto si deve guardare un canale perché finisca nei recenti: chi salta di canale in canale non li riempie. */
+  seen: number;
+  /** Ogni quanto si segna a che punto è il film. */
+  progress: number;
+}
+
+const TIMES: PlayerTimes = { start: 15_000, filmStart: 30_000, stall: 20_000, zap: 300, seen: 20_000, progress: 5000 };
+const SEEK_SECONDS = 10;
+
+export class Player {
+  #mpv: MpvLike;
+  #onChange: (info: PlayerInfo) => void;
+  #times: PlayerTimes;
+  #queue: Playable[] = [];
+  #index = 0;
+  #step = 0;
+  #active = false;
+  #playing = false;
+  /** Brano o programma annunciato dalla radio. */
+  #title: string | null = null;
+  /** Cresce a ogni apertura: le risposte di quelle superate si ignorano. */
+  #attempt = 0;
+  #entry: unknown = null;
+  #started: unknown = null;
+  #startTimer: NodeJS.Timeout | undefined;
+  #stallTimer: NodeJS.Timeout | undefined;
+  #zapTimer: NodeJS.Timeout | undefined;
+  #seenTimer: NodeJS.Timeout | undefined;
+  #progressTimer: NodeJS.Timeout | undefined;
+  /** Canale guardato abbastanza a lungo da contare come visto. */
+  onSeen: (id: string) => void = () => {};
+  /** A che punto è il film, in secondi; `duration` è 0 se non si conosce. Alla fine arriva `position` uguale a `duration`. */
+  onProgress: (id: string, position: number, duration: number) => void = () => {};
+
+  constructor(mpv: MpvLike, onChange: (info: PlayerInfo) => void, times: Partial<PlayerTimes> = {}) {
+    this.#mpv = mpv;
+    this.#onChange = onChange;
+    this.#times = { ...TIMES, ...times };
+    mpv.onEvent = (e) => this.#event(e);
+    // mpv chiuso mentre si guardava: o è caduto, o l'ha chiuso la tastiera. In ogni caso si torna alla lista.
+    mpv.onExit = () => { if (this.#active && this.#entry !== null) this.#end(null, false); };
+  }
+
+  get channel(): Playable | null {
+    return this.#active ? this.#queue[this.#index] ?? null : null;
+  }
+
+  play(queue: Playable[], index: number): void {
+    if (!queue[index]) return;
+    this.#queue = queue;
+    this.#index = index;
+    this.#step = 0;
+    this.#active = true;
+    this.#open();
+  }
+
+  stop(): void {
+    if (this.#active) this.#end(null);
+  }
+
+  key(action: NavAction | 'playPause'): void {
+    if (!this.#active) return;
+    if (this.channel?.kind === 'film' && this.#playing) {
+      switch (action) {
+        case 'left': this.#send(['osd-msg-bar', 'seek', -SEEK_SECONDS]); return;
+        case 'right': this.#send(['osd-msg-bar', 'seek', SEEK_SECONDS]); return;
+        case 'up': this.#send(['osd-msg', 'cycle', 'audio']); return;
+        case 'down': this.#send(['osd-msg', 'cycle', 'sub']); return;
+        case 'ok': this.#send(['osd-msg-bar', 'cycle', 'pause']); return;
+      }
+    }
+    switch (action) {
+      case 'up': this.#zap(1); break;
+      case 'down': this.#zap(-1); break;
+      case 'back': case 'home': this.stop(); break;
+      case 'ok': this.#showName(); break;
+      case 'playPause': if (this.#playing) this.#send(['cycle', 'pause']); break;
+    }
+  }
+
+  #zap(step: number): void {
+    if (this.#queue.length < 2) return;
+    this.#index = (this.#index + step + this.#queue.length) % this.#queue.length;
+    this.#step = step;
+    this.#clearTimers();
+    this.#attempt++;
+    this.#playing = false;
+    this.#title = null;
+    this.#entry = null;
+    this.#showName();
+    this.#notify();
+    this.#zapTimer = setTimeout(() => this.#open(), this.#times.zap);
+  }
+
+  #open(): void {
+    const channel = this.channel;
+    if (!channel) return;
+    this.#clearTimers();
+    const attempt = ++this.#attempt;
+    const film = channel.kind === 'film';
+    this.#playing = false;
+    this.#title = null;
+    this.#entry = null;
+    this.#notify();
+    this.#startTimer = setTimeout(
+      () => this.#end(`«${channel.name}» non risponde. Può essere spento o non raggiungibile.`), film ? this.#times.filmStart : this.#times.start);
+
+    void (async () => {
+      await this.#mpv.command(['set_property', 'user-agent', channel.userAgent ?? 'libmpv']);
+      await this.#mpv.command(['set_property', 'referrer', channel.referrer ?? '']);
+      await this.#mpv.command(['set_property', 'http-header-fields', Object.entries(channel.headers ?? {}).map(([k, v]) => `${k}: ${v}`)]);
+      await this.#mpv.command(['set_property', 'start', channel.from ? String(channel.from) : 'none']);
+      await this.#mpv.command(['set_property', 'pause', false]);
+      if (attempt !== this.#attempt) return;
+      await this.#mpv.command(['loadfile', channel.url, 'replace'], (data) => {
+        if (attempt === this.#attempt) this.#entry = (data as { playlist_entry_id?: number } | null)?.playlist_entry_id ?? null;
+      });
+      this.#showName();
+    })().catch((error: unknown) => {
+      if (attempt !== this.#attempt) return;
+      this.#end(error instanceof MpvMissing
+        ? 'Manca mpv, il programma che riproduce i video.'
+        : 'Il lettore video si è chiuso. Riprova.', false);
+    });
+  }
+
+  #event(e: MpvEvent): void {
+    if (e.event === 'start-file') this.#started = e.playlist_entry_id;
+    // Tasto premuto con la finestra del video in primo piano.
+    if (e.event === 'client-message' && Array.isArray(e.args) && e.args[0] === 'streambox') this.key(e.args[1]);
+    if (!this.#active || this.#entry === null) return;
+    const name = this.channel?.name;
+    switch (e.event) {
+      case 'playback-restart':
+        if (this.#started !== this.#entry || this.#playing) break;
+        clearTimeout(this.#startTimer);
+        this.#playing = true;
+        if (this.channel?.kind === 'film') this.#filmStarted(this.channel);
+        this.#seenTimer = setTimeout(() => { if (this.channel) this.onSeen(this.channel.id); }, this.#times.seen);
+        this.#notify();
+        void this.#logDecoder();
+        break;
+      case 'end-file':
+        if (e.playlist_entry_id !== this.#entry) break;
+        // Il canale rimanda a un'altra playlist: si segue quella.
+        if (e.reason === 'redirect') this.#entry = e.playlist_insert_id;
+        else if (e.reason === 'error') this.#end(`«${name}» non è disponibile in questo momento.`);
+        else if (e.reason === 'eof' && this.channel?.kind === 'film') {
+          this.onProgress(this.channel.id, 1, 1);
+          this.#playing = false;
+          this.#end(null, true, true);
+        } else if (e.reason === 'eof') this.#end(`«${name}» ha smesso di trasmettere.`);
+        break;
+      case 'property-change':
+        if (e.name === 'metadata/by-key/icy-title') {
+          const title = typeof e.data === 'string' && e.data.trim() ? e.data.trim() : null;
+          if (title === this.#title) break;
+          this.#title = title;
+          this.#notify();
+        }
+        if (e.name !== 'paused-for-cache') break;
+        clearTimeout(this.#stallTimer);
+        if (e.data === true && this.#playing) {
+          this.#stallTimer = setTimeout(() => this.#end(`«${name}» si è interrotto.`), this.#times.stall);
+        }
+        break;
+    }
+  }
+
+  #end(error: string | null, stopMpv = true, finished = false): void {
+    this.#clearTimers();
+    this.#attempt++;
+    const lastId = this.channel?.id ?? null;
+    // Prima di chiudere si chiede a che punto si era: mpv risponde nell'ordine.
+    if (stopMpv && this.#playing && this.channel?.kind === 'film') void this.#markProgress(this.channel);
+    this.#active = this.#playing = false;
+    this.#entry = null;
+    if (stopMpv) this.#send(['stop']);
+    this.#onChange({ channel: null, playing: false, step: 0, lastId, error, finished });
+  }
+
+  #notify(): void {
+    const c = this.channel;
+    if (!c) return;
+    this.#onChange({
+      channel: { id: c.id, name: c.name, image: c.logo, kind: c.kind ?? 'diretta', title: this.#title }, playing: this.#playing, step: this.#step, lastId: c.id, error: null, finished: false,
+    });
+  }
+
+  #showName(): void {
+    // Senza finestra video il comando non fa nulla: il nome lo mostra già la nostra schermata.
+    if (!this.channel) return;
+    const number = this.channel.kind === 'film' ? '' : `${this.#index + 1}  `;
+    this.#send(['show-text', `${number}${this.channel.name}`.replaceAll('$', '$$'), 3000]);
+  }
+
+  #filmStarted(film: Playable): void {
+    for (const s of film.subtitles ?? []) this.#send(['sub-add', s.url, 'auto', s.lang, s.lang]);
+    this.#progressTimer = setInterval(() => void this.#markProgress(film), this.#times.progress);
+  }
+
+  async #markProgress(film: Playable): Promise<void> {
+    const get = (name: string) => this.#mpv.command(['get_property', name]).catch(() => 0);
+    const [position, duration] = await Promise.all([get('time-pos'), get('duration')]);
+    if (typeof position === 'number' && position > 0) this.onProgress(film.id, position, Number(duration) || 0);
+  }
+
+  /** Riga di controllo: dice se la decodifica passa dalla scheda grafica. Niente indirizzi. */
+  async #logDecoder(): Promise<void> {
+    const get = (name: string) => this.#mpv.command(['get_property', name]).catch(() => '-');
+    const [hwdec, codec, width, height] = await Promise.all([get('hwdec-current'), get('video-format'), get('width'), get('height')]);
+    console.log(`video ${codec} ${width}x${height}, decodifica hardware: ${hwdec}`);
+  }
+
+  #send(args: unknown[]): void {
+    this.#mpv.command(args).catch(() => {});
+  }
+
+  #clearTimers(): void {
+    clearTimeout(this.#startTimer);
+    clearTimeout(this.#stallTimer);
+    clearTimeout(this.#zapTimer);
+    clearTimeout(this.#seenTimer);
+    clearInterval(this.#progressTimer);
+  }
+}

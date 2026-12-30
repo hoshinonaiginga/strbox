@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
-  KEYS, MAX_TEXT,
-  type Applied, type Field, type FieldSet, type Key, type NavAction, type PhoneMessage, type ServerMessage,
+  KEYS, MAX_NAME, MAX_TEXT,
+  type Applied, type Field, type FieldSet, type Key, type NavAction, type PhoneMessage, type ServerMessage, type Watching,
 } from '../shared/protocol.ts';
 import type { Device, DeviceStore } from './devices.ts';
 import type { InputDriver } from './input.ts';
@@ -17,6 +17,7 @@ const AUTH_TIMEOUT_MS = 5 * 60_000; // tempo per leggere il codice sulla TV e sc
 const HEARTBEAT_MS = 15_000;
 const MAX_UNPAIRED = 20;
 const NAV_KEYS = new Set<Key>(['up', 'down', 'left', 'right', 'ok', 'back', 'home']);
+const WRITING_KEYS = new Set<Key>(['enter', 'backspace', 'tab', 'escape']);
 
 const FILES: Record<string, { file: string; type: string }> = {
   '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
@@ -26,7 +27,17 @@ const FILES: Record<string, { file: string; type: string }> = {
 
 /** Quello che il server chiede alla schermata TV. */
 export interface Tv {
+  /** Vero anche mentre si guarda un canale, qualunque finestra abbia il focus. */
   isInFront(): boolean;
+  watching(): Watching | null;
+  /** Pagina aperta dentro l'app in cui si può scrivere, o null. */
+  page(): string | null;
+  pageKey(key: Key): void;
+  pageText(text: string): Promise<boolean>;
+  /** Sito di un servizio aperto nel browser: frecce, OK e Indietro vanno a lui. Falso se non c'è o il tasto non è per lui. */
+  siteKey(key: Key): boolean;
+  /** Falso se non c'è nulla da mettere in pausa nella nostra app. */
+  playPause(): boolean;
   nav(action: NavAction): void;
   setField(msg: FieldSet): void;
   bringToFront(): void;
@@ -50,6 +61,8 @@ interface Client {
   device: Device | null;
   ack: number;
   alive: boolean;
+  /** Sta trascinando: il tasto del mouse è giù. */
+  holding: boolean;
   authTimer: NodeJS.Timeout;
 }
 
@@ -74,7 +87,9 @@ export function parseMessage(raw: string): PhoneMessage | null {
   }
   switch (m.t) {
     case 'ping': return { t: 'ping' };
-    case 'click': return { t: 'click' };
+    case 'click': return m.button === 'left' || m.button === 'right' ? { t: 'click', button: m.button } : null;
+    case 'hold': return typeof m.down === 'boolean' ? { t: 'hold', down: m.down } : null;
+    case 'rename': return typeof m.name === 'string' && m.name.length <= MAX_NAME ? { t: 'rename', name: m.name } : null;
     case 'auth': return typeof m.token === 'string' ? { t: 'auth', token: m.token } : null;
     case 'pair': return typeof m.code === 'string' ? { t: 'pair', code: m.code } : null;
     case 'key': return KEYS.includes(m.key as Key) ? { t: 'key', key: m.key as Key } : null;
@@ -82,9 +97,9 @@ export function parseMessage(raw: string): PhoneMessage | null {
     case 'field':
       return isInt(m.session) && isInt(m.seq) && isText(m.value)
         ? { t: 'field', session: m.session, seq: m.seq, value: m.value } : null;
-    case 'move':
+    case 'move': case 'scroll':
       return isInt(m.dx) && isInt(m.dy) && Math.abs(m.dx) <= 2000 && Math.abs(m.dy) <= 2000
-        ? { t: 'move', dx: m.dx, dy: m.dy } : null;
+        ? { t: m.t, dx: m.dx, dy: m.dy } : null;
     default: return null;
   }
 }
@@ -213,6 +228,7 @@ export class RemoteServer {
       device: null,
       ack: 0,
       alive: true,
+      holding: false,
       authTimer: setTimeout(() => socket.close(), AUTH_TIMEOUT_MS),
     };
     this.#clients.add(client);
@@ -221,6 +237,8 @@ export class RemoteServer {
     socket.on('close', () => {
       clearTimeout(client.authTimer);
       this.#clients.delete(client);
+      // Telefono sparito mentre trascinava: il tasto non deve restare premuto.
+      if (client.holding) this.#o.input.hold(false);
       if (client.device) this.#o.onPhonesChanged?.();
     });
     socket.on('message', (data, isBinary) => {
@@ -283,24 +301,43 @@ export class RemoteServer {
         this.#report(client, input.move(msg.dx, msg.dy));
         break;
       case 'click':
-        this.#report(client, input.click());
+        this.#report(client, input.click(msg.button));
         break;
+      case 'hold':
+        client.holding = msg.down;
+        this.#report(client, input.hold(msg.down));
+        break;
+      case 'scroll':
+        this.#report(client, input.scroll(msg.dx, msg.dy));
+        break;
+      case 'rename': {
+        const name = cleanText(msg.name).trim();
+        const id = client.device?.id;
+        if (!name || !id) break;
+        this.#o.devices.rename(id, name);
+        for (const c of this.#clients) {
+          if (c.device?.id !== id) continue;
+          c.device = { ...c.device, name };
+          this.#send(c, { t: 'renamed', name });
+        }
+        this.#o.onPhonesChanged?.();
+        break;
+      }
     }
   }
 
   #key(client: Client, key: Key): void {
     const { tv, input } = this.#o;
+    if (key === 'playPause' && tv.playPause()) return;
     if (key === 'home') {
-      if (!tv.isInFront()) {
-        input.allowForeground();
-        tv.bringToFront();
-      }
+      if (!tv.isInFront()) tv.bringToFront();
       tv.nav('home');
     } else if (tv.isInFront() && NAV_KEYS.has(key)) {
       tv.nav(key as NavAction);
-    } else if (tv.isInFront() && (key === 'enter' || key === 'backspace' || key === 'tab')) {
-      // Servono solo fuori dall'app: qui il testo si modifica direttamente nella casella.
-    } else {
+    } else if (tv.isInFront() && WRITING_KEYS.has(key)) {
+      // Servono dove si scrive un tasto alla volta: nei nostri campi il testo si modifica direttamente nella casella.
+      if (tv.page()) tv.pageKey(key);
+    } else if (!tv.siteKey(key)) {
       this.#report(client, input.key(key));
     }
   }
@@ -308,7 +345,8 @@ export class RemoteServer {
   async #type(client: Client, id: number, text: string): Promise<void> {
     const { tv, input } = this.#o;
     let result: 'ok' | 'app-in-front' | 'unavailable' | 'failed';
-    if (tv.isInFront()) result = 'app-in-front';
+    if (tv.isInFront() && tv.page()) result = (await tv.pageText(text)) ? 'ok' : 'failed';
+    else if (tv.isInFront()) result = 'app-in-front';
     else if (!input.available) result = 'unavailable';
     else result = (await input.text(text)) ? 'ok' : 'failed';
     this.#send(client, { t: 'typed', id, result });
@@ -320,9 +358,10 @@ export class RemoteServer {
 
   #sendState(client: Client): void {
     const appInFront = this.#o.tv.isInFront();
+    const page = appInFront ? this.#o.tv.page() : null;
     this.#send(client, {
-      t: 'state', appInFront, field: appInFront ? this.#field : null,
-      ack: client.ack, canControlPc: this.#o.input.available,
+      t: 'state', appInFront, field: appInFront && !page ? this.#field : null, watching: this.#o.tv.watching(),
+      page, ack: client.ack, canControlPc: this.#o.input.available,
     });
   }
 

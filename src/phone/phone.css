@@ -17,7 +17,9 @@ body {
   background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif;
   touch-action: manipulation; user-select: none; overflow: hidden;
 }
-header { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 14px; }
+header { display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--quiet); font-size: 14px; }
+#status { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rename { min-height: 36px; background: none; color: var(--quiet); padding: 0 8px; }
 #dot { width: 9px; height: 9px; border-radius: 50%; background: #e5795f; }
 .connected #dot { background: #63c58a; }
 
@@ -42,7 +44,9 @@ input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--text); bac
 /* Altezza fissa: i tasti sotto non si spostano quando un campo si attiva. */
 #composer { flex: none; display: grid; gap: 6px; }
 #composer label { font-size: 14px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#box { display: block; resize: none; }
+#box, #secret { display: block; resize: none; height: 70px; }
+#hide { padding: 0 10px; font-size: 14px; }
+#hide[aria-pressed=true] { background: var(--pressed); }
 .row { display: flex; align-items: center; gap: 10px; height: 48px; }
 .row p { flex: 1; font-size: 14px; line-height: 1.25; }
 #send { min-width: 96px; }
@@ -58,9 +62,17 @@ input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--text); bac
 svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+#pc-keys { grid-template-columns: repeat(4, 1fr); }
 .note { color: var(--quiet); font-size: 14px; }
 
 #touchpad { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--surface); border-radius: 18px; color: var(--quiet); touch-action: none; }
+#touchpad span { display: block; margin: 6px 0; }
+#touchpad.holding { background: var(--pressed); }
+.clicks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+dialog { margin: 20vh auto auto; width: calc(100vw - 40px); max-width: 420px; background: var(--bg); color: var(--text); border: 1px solid var(--pressed); border-radius: 18px; padding: 18px; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+#name-form { display: grid; gap: 12px; }
 
 nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--surface); border-radius: 14px; padding: 4px; }
 nav button { min-height: 44px; border-radius: 11px; color: var(--quiet); }

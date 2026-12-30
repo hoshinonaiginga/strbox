@@ -73,6 +73,7 @@ Il telefono non può scrivere nelle finestre UAC, nella schermata di blocco o ne
 5. **YouTube**
 6. **Radio**
 7. **Impostazioni:** liste canali, dispositivi abbinati, avvio, informazioni
+8. **Giochi:** emulatori con RetroArch, telefono come controller. Giochi e BIOS li mette Riccardo; dopo la consegna del 31/12/2026
 
 ### Film e serie
 - Client del **protocollo add-on di Stremio** (`/manifest.json`, `/catalog/...`, `/meta/...`, `/stream/...`), con la nostra grafica.

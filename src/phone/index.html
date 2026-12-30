@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10141b">
+  <!-- Da questo titolo l'app Android riconosce la TV. -->
   <title>Telecomando Streambox</title>
   <link rel="stylesheet" href="/phone.css">
 </head>
@@ -18,7 +19,7 @@
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l6 6M22 9l-6 6"/></symbol>
   </svg>
 
-  <header><span id="dot"></span><span id="status" role="status">Collegamento…</span></header>
+  <header><span id="dot"></span><span id="status" role="status">Collegamento…</span><button type="button" id="rename" hidden>Cambia nome</button></header>
 
   <form id="pair" hidden>
     <h1>Collega questo telefono</h1>
@@ -32,8 +33,10 @@
     <section id="composer">
       <label for="box" id="box-label"></label>
       <textarea id="box" rows="2" autocomplete="off" autocorrect="on" spellcheck="true" enterkeyhint="send"></textarea>
+      <input id="secret" type="password" autocomplete="off" enterkeyhint="send" aria-labelledby="box-label" hidden>
       <div class="row">
         <p id="box-message" role="status"></p>
+        <button type="button" id="hide" aria-pressed="false" hidden>Nascondi</button>
         <button type="button" id="send" class="main"></button>
       </div>
     </section>
@@ -61,13 +64,18 @@
         <button type="button" data-key="enter">Invio</button>
         <button type="button" data-key="backspace" data-repeat>Cancella</button>
         <button type="button" data-key="tab">Tab</button>
+        <button type="button" data-key="escape">Esc</button>
       </div>
+      <p class="note">Esc fa uscire dallo schermo intero nel browser.</p>
       <p class="note">Quello che scrivi passa in chiaro sulla rete di casa: chi la controlla potrebbe leggerlo. Evita le password importanti su reti che non sono tue.</p>
     </section>
 
     <section id="p-touchpad" class="panel" hidden>
-      <div id="touchpad"><span>Scorri per muovere il mouse, tocca per fare clic</span></div>
-      <button type="button" id="click" class="main">Clic</button>
+      <div id="touchpad"><p><span>Un dito muove il mouse, un tocco fa clic.</span><span>Due dita scorrono la pagina.</span><span>Tieni fermo il dito e poi muovilo per trascinare.</span></p></div>
+      <div class="clicks">
+        <button type="button" data-click="left" class="main">Clic</button>
+        <button type="button" data-click="right">Clic destro</button>
+      </div>
     </section>
 
     <nav>
@@ -76,6 +84,17 @@
       <button type="button" data-tab="touchpad" aria-pressed="false">Touchpad</button>
     </nav>
   </main>
+
+  <dialog id="name-dialog">
+    <form method="dialog" id="name-form">
+      <label for="name">Nome di questo telefono</label>
+      <input id="name" type="text" autocomplete="off" required>
+      <div class="clicks">
+        <button type="button" id="name-cancel">Annulla</button>
+        <button type="submit" class="main">Salva</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/phone.js"></script>
 </body>

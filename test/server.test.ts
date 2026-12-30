@@ -9,13 +9,16 @@ import WebSocket from 'ws';
 import { DeviceStore } from '../src/main/devices.ts';
 import { Pairing } from '../src/main/pairing.ts';
 import { cleanText, parseMessage, RemoteServer } from '../src/main/server.ts';
-import type { PhoneMessage, ServerMessage } from '../src/shared/protocol.ts';
+import type { PhoneMessage, ServerMessage, Watching } from '../src/shared/protocol.ts';
 
 let server: RemoteServer;
 let pairing: Pairing;
 let devices: DeviceStore;
 let calls: unknown[][];
 let inFront: boolean;
+let page: string | null;
+let watching: Watching | null;
+let site: boolean;
 const phones: Phone[] = [];
 
 class Phone {
@@ -54,6 +57,8 @@ beforeEach(async () => {
   writeFileSync(join(dir, 'index.html'), 'pagina');
   calls = [];
   inFront = true;
+  watching = page = null;
+  site = false;
   pairing = new Pairing();
   pairing.open();
   devices = new DeviceStore(join(dir, 'telefoni.json'));
@@ -61,9 +66,11 @@ beforeEach(async () => {
   server = new RemoteServer({
     port: 0, phoneDir: dir, pairing,
     devices,
-    tv: { isInFront: () => inFront, nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
+    tv: {
+      isInFront: () => inFront, watching: () => watching, page: () => page, siteKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageKey: log('pageKey'), pageText: async (t) => log('pageText')(t), playPause: () => watching !== null && log('pausa')(),
+      nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
     input: {
-      available: true, key: log('key'), move: log('move'), click: log('click'), allowForeground: log('allow'),
+      available: true, key: log('key'), move: log('move'), click: log('click'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null,
       text: async (t) => log('text')(t),
     },
   });
@@ -76,7 +83,7 @@ afterEach(async () => {
 
 const ALL_COMMANDS: PhoneMessage[] = [
   { t: 'key', key: 'up' }, { t: 'key', key: 'home' }, { t: 'type', id: 1, text: 'x' },
-  { t: 'move', dx: 1, dy: 1 }, { t: 'click' }, { t: 'field', session: 1, seq: 1, value: 'x' },
+  { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'field', session: 1, seq: 1, value: 'x' },
 ];
 
 test('un telefono non abbinato non comanda nulla e non riceve lo stato', async () => {
@@ -136,7 +143,17 @@ test('i tasti vanno alla nostra app se è davanti, altrimenti a Windows', async 
   inFront = false;
   for (const key of ['up', 'backspace', 'home'] as const) phone.send({ t: 'key', key });
   await phone.sync();
-  assert.deepEqual(calls, [['key', 'up'], ['key', 'backspace'], ['allow'], ['front'], ['nav', 'home']]);
+  assert.deepEqual(calls, [['key', 'up'], ['key', 'backspace'], ['front'], ['nav', 'home']]);
+});
+
+test('play/pausa va al canale in onda, se c\'è', async () => {
+  const { phone } = await paired();
+  phone.send({ t: 'key', key: 'playPause' });
+  await phone.sync();
+  watching = { name: 'Rai 1', kind: 'diretta' };
+  phone.send({ t: 'key', key: 'playPause' });
+  await phone.sync();
+  assert.deepEqual(calls, [['key', 'playPause'], ['pausa']]);
 });
 
 test('il testo libero si digita solo fuori dalla nostra app', async () => {
@@ -147,6 +164,47 @@ test('il testo libero si digita solo fuori dalla nostra app', async () => {
   phone.send({ t: 'type', id: 2, text: 'Perché 👍' });
   assert.deepEqual((await phone.until('typed')).at(-1), { t: 'typed', id: 2, result: 'ok' });
   assert.deepEqual(calls, [['text', 'Perché 👍']]);
+});
+
+test('con YouTube aperto si scrive nella pagina e il campo che sta dietro non si vede', async () => {
+  const { phone } = await paired();
+  page = 'YouTube';
+  server.fieldChanged({ session: 1, label: 'Campo', value: '', maxLength: 10 });
+  phone.send({ t: 'type', id: 1, text: 'gatti' });
+  phone.send({ t: 'key', key: 'escape' });
+  const answers = await phone.sync();
+  const state = answers.findLast((m) => m.t === 'state');
+  assert.ok(state?.t === 'state' && state.page === 'YouTube' && state.field === null);
+  assert.deepEqual(calls, [['pageText', 'gatti'], ['pageKey', 'escape']]);
+});
+
+test('sito di un servizio davanti: frecce e Indietro vanno a lui, il resto al PC, Home lo dice alla TV', async () => {
+  const { phone } = await paired();
+  inFront = false;
+  site = true;
+  for (const key of ['up', 'back', 'volumeUp', 'tab', 'home'] as const) phone.send({ t: 'key', key });
+  await phone.sync();
+  assert.deepEqual(calls, [['siteKey', 'up'], ['siteKey', 'back'], ['key', 'volumeUp'], ['key', 'tab'], ['front'], ['nav', 'home']]);
+});
+
+test('nome del telefono: ripulito, salvato, comunicato', async () => {
+  const { phone, token } = await paired();
+  phone.send({ t: 'rename', name: '  ' });
+  phone.send({ t: 'rename', name: ' Divano\n' });
+  assert.deepEqual((await phone.sync()).filter((m) => m.t === 'renamed'), [{ t: 'renamed', name: 'Divano' }]);
+  assert.equal(devices.list()[0]!.name, 'Divano');
+  const again = await new Phone().open();
+  again.send({ t: 'auth', token });
+  assert.deepEqual((await again.sync()).find((m) => m.t === 'welcome'), { t: 'welcome', name: 'Divano' });
+});
+
+test('telefono sparito mentre trascina: il tasto del mouse si rilascia', async () => {
+  const { phone } = await paired();
+  phone.send({ t: 'hold', down: true });
+  await phone.sync();
+  phone.ws.terminate();
+  for (let i = 0; i < 50 && calls.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(calls, [['hold', true], ['hold', false]]);
 });
 
 test('ogni telefono riceve la conferma solo delle proprie modifiche', async () => {

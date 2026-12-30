@@ -58,3 +58,29 @@ test('solo indirizzi di casa, con le schede vere prima di quelle virtuali', () =
     ['192.168.1.9', '172.20.0.1'],
   );
 });
+
+test('in primo piano decide Windows, non Electron', () => {
+  const handle = Buffer.alloc(8);
+  handle.writeBigInt64LE(722066n);
+  let front: number | bigint = 590654;
+  const input = new WindowsInput((count) => count, () => front);
+  assert.equal(input.isForeground(handle), false);
+  front = 722066;
+  assert.equal(input.isForeground(handle), true);
+  front = 722066n;
+  assert.equal(input.isForeground(handle), true);
+});
+
+test('mouse: rotella nel verso del dito, clic destro, trascinamento', () => {
+  const sent: number[][] = [];
+  const input = new WindowsInput((count, b) => {
+    for (let i = 0; i < b.length; i += INPUT_SIZE) sent.push([b.readUInt32LE(i), b.readInt32LE(i + 16), b.readUInt32LE(i + 20)]);
+    return count;
+  });
+  input.scroll(-50, 100);
+  input.scroll(0, 0);
+  input.click('right');
+  input.hold(true);
+  input.hold(false);
+  assert.deepEqual(sent, [[0, 120, 0x800], [0, 60, 0x1000], [0, 0, 0x8], [0, 0, 0x10], [0, 0, 0x2], [0, 0, 0x4]]);
+});

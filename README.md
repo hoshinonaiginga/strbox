@@ -2,11 +2,11 @@
 
 App a schermo intero per il mini PC della TV, comandata dal telefono. Requisiti, regole e tappe sono in [CLAUDE.md](CLAUDE.md).
 
-**Stato:** tappa 1 (telecomando e tastiera) scritta, da provare sul SOYO con la TV e l'S23.
+**Stato:** la versione completa è sul SOYO dal 30/12/2026. Provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
 
 ## Avvio sul SOYO
 
-Servono Git e Node 22.18 o successivo. Prima del primo avvio leggi [SETUP-WINDOWS.md](SETUP-WINDOWS.md): c'è la parte del firewall.
+Servono Node 22.18 o successivo e mpv (`winget install --id mpv-player.mpv`), cercato nel PATH o in `STREAMBOX_MPV`. Prima del primo avvio leggi [SETUP-WINDOWS.md](SETUP-WINDOWS.md): c'è la parte del firewall.
 
 ```powershell
 npm install
@@ -15,27 +15,83 @@ npm start
 
 La TV mostra QR e codice. L'app usa la porta 8787; per cambiarla si imposta la variabile `STREAMBOX_PORT`.
 
-## Prova pratica della tappa 1
+## Liste dei canali
+
+`node strumenti/canali.mjs italia` (o `mondo`) scarica due raccolte pubbliche, Free-TV e iptv-org, scarta canali a pagamento e ripetitori non ufficiali, prova ogni canale con mpv da questo PC e scrive quelli che si aprono in `canali/Italia.m3u` e `canali/Mondo.m3u`. Va lanciato dal SOYO, perché molti canali rispondono solo dall'Italia; richiede qualche minuto. Gli indirizzi cambiano nel tempo: quando troppi canali smettono di funzionare si rilancia, e Streambox legge la lista nuova al riavvio o con «Aggiorna». I preferiti restano.
+
+## Radio
+
+`node strumenti/radio.mjs` prende dal catalogo pubblico radio-browser.info le radio italiane più ascoltate e alcune dal mondo, le prova con mpv e scrive `canali/Radio.m3u`. Sulla TV si aggiunge da Radio → Aggiungi una lista.
+
+## Film e serie
+
+Senza chiave TMDB il catalogo è Cinemeta, in inglese. Con la chiave, gratuita per uso personale (themoviedb.org → Impostazioni → API), catalogo e trame sono in italiano e ogni scheda dice su quali servizi si vede il titolo in Italia. La chiave si incolla dal telefono in Film e serie → Fonti e resta in `impostazioni.json`, nella cartella dati.
+
+- I link diretti li danno gli add-on di Stremio, aggiunti dalla stessa casella. L'indirizzo può contenere chiavi personali, quindi resta in `fonti.json` e non compare sulla TV né nel registro. I torrent vengono scartati, e la TV dice quanti erano.
+- Finito un episodio parte quello dopo, con lo stesso tipo di link, dopo 8 secondi. Dopo quattro di fila serve un OK.
+- I film lasciati a metà sono in Continua a guardare e, i tre più recenti, sulla Home.
+
+## Abbonamenti
+
+Netflix, Prime Video, RaiPlay, DAZN e gli altri si scelgono in Impostazioni → Abbonamenti. Si aprono in Edge a schermo intero, con un profilo solo loro (`browser` nella cartella dati): l'accesso si fa una volta. Frecce e OK spostano una cornice tra le scelte della pagina, Indietro torna alla pagina prima, Home chiude tutto. Mentre si guarda, sinistra, destra e OK vanno al video; su e giù fanno comparire i comandi del sito. Dove la cornice non arriva c'è il touchpad.
+
+Streambox comanda Edge da un canale privato tra i due programmi, senza aprire porte. Netflix, Prime Video, RaiPlay e Apple TV si aprono già sul titolo cercato; gli altri sulla pagina iniziale.
+
+## Sport
+
+Le partite dei prossimi 14 giorni arrivano da TheSportsDB, con la sua chiave pubblica: Serie A, B e C, Coppa Italia, Champions ed Europa League, Formula 1, MotoGP, basket. Si aggiornano ogni sei ore e restano su disco. Con la stella si seguono le squadre, che vanno in un gruppo in cima.
+
+«Dove si vede» è una tabella scritta a mano in `src/main/fixtures.ts` per la stagione 2026-27: va ricontrollata ogni estate. La tua fonte (lista m3u, add-on o sito) si aggiunge da Sport → La tua fonte.
+
+## Liste e rete
+
+Streambox rifà da solo le liste create dagli strumenti: dopo tre giorni se la TV è ferma, dopo dieci anche mentre si guarda, più piano. Se le nuove sono molto più corte tiene le vecchie. Quando manca la rete o internet la TV lo dice, con cosa fare.
+
+## Foglio per chi la usa
+
+`foglio/Streambox-istruzioni.pdf`, una pagina A4 da stampare, nasce da `foglio/foglio.html`.
+
+## YouTube
+
+È il sito normale dentro Streambox, senza account: si cerca dal telefono, frecce e OK scelgono il video, che va da solo a schermo intero. Sinistra e destra spostano di 10 secondi.
+
+## App per il telefono
+
+`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo e usa i tasti del volume del telefono per il volume della TV. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
+
+## Prove pratiche
 
 | # | Cosa fare | Cosa si deve vedere |
 |---|---|---|
-| 1 | Inquadra il QR e scrivi il codice | «Collegato come Telefono Android», la TV passa alla schermata di prova |
-| 2 | Muoviti con le frecce, premi OK | Il riquadro giallo si sposta; «Hai premuto: …» |
-| 3 | Vai sul campo di prova, tocca la casella e scrivi con accenti, emoji, correttore, incolla e dettatura | Lo stesso testo sulla TV mentre scrivi |
-| 4 | «Apri il browser», clic nella ricerca con il touchpad, scrivi e premi Invia | Il testo compare nel browser |
-| 5 | Scheda Tastiera: Invio, Cancella, Tab | Agiscono nel browser |
-| 6 | Premi Home | Torna davanti Streambox |
-| 7 | Blocca il telefono un paio di minuti, poi sbloccalo | Si ricollega da solo in pochi secondi |
-| 8 | Telefoni → Rimuovi | Il telefono torna alla richiesta del codice e non comanda più nulla |
+| 1 | Spegni e riaccendi il SOYO, usando solo il telefono | Streambox si apre da solo e si arriva a un canale |
+| 2 | Radio: apri una radio, poi Indietro | Si sente; sotto il nome compare il brano, se la radio lo dice |
+| 3 | Impostazioni → Stile → Televideo | Tutto cambia subito, e resta dopo aver chiuso e riaperto |
+| 4 | Film e serie → Fonti: incolla l'indirizzo dell'add-on dal telefono | «Fonte aggiunta», poi OK → Guarda mostra i link |
+| 5 | Guarda qualche minuto di un film, Indietro, riaprilo | È in Continua a guardare e riparte da lì |
+| 6 | Sport → La tua fonte → Fonti: incolla la tua fonte | Compare come canali, catalogo o sito |
+| 7 | YouTube: scrivi dal telefono, scegli con le frecce, OK, poi Indietro | Il video parte a schermo intero e si torna ai risultati |
+| 8 | Apri il Browser, scheda Touchpad: due dita, tocco a due dita, dito fermo e poi mosso | La pagina scorre, si apre il menu del clic destro, si trascina |
+| 9 | Tastiera → Nascondi, scrivi e Invia in un campo del browser | Pallini sul telefono, testo giusto sul PC |
+| 10 | Tocca Cambia nome in alto sul telefono | Il nome nuovo si vede in Impostazioni → Telefoni |
+| 11 | Film e serie → Fonti: incolla la chiave TMDB | Trame in italiano; sulle schede c'è «Guarda su…» |
+| 12 | Impostazioni → Abbonamenti: scegli RaiPlay, poi aprilo da Film e serie | Si apre a schermo intero; le frecce muovono la cornice, Home torna a Streambox |
+| 13 | Entra in un servizio scrivendo la password con Nascondi, poi chiudi e riapri | L'accesso è rimasto |
+| 14 | Avvia un film su un servizio, poi prova sinistra, destra, OK, su, Indietro | Il video si sposta e va in pausa; su mostra i comandi; Indietro esce |
+| 15 | Guarda un episodio fino in fondo | Parte da solo quello dopo |
+| 16 | Sport: scegli una partita, segui una squadra | Orari giusti; la squadra compare in «Le tue squadre» |
+| 17 | Home → Spegni → Spegni | Il SOYO si spegne entro pochi secondi |
+| 18 | Impostazioni → Windows → Chiudi Streambox | Compare il desktop di Windows |
 
 ## Sviluppo
 
 - `npm run typecheck` controlla i tipi, `npm test` esegue i test veloci.
-- `npm run test:e2e` prova l'app vera con un telefono simulato; richiede Playwright, che non è tra le dipendenze.
+- `npm run test:e2e` prova l'app vera con mpv, un telefono simulato e canali, add-on e siti finti creati al momento; richiede Playwright, mpv e ffmpeg, che non sono tra le dipendenze.
 
 | Cartella | Contenuto |
 |---|---|
-| `src/main` | Finestra, server del telecomando, abbinamento, tastiera e mouse di Windows |
-| `src/tv` | Schermate sulla TV |
+| `src/main` | Finestra, server del telecomando, abbinamento, tastiera e mouse di Windows, liste canali, mpv, add-on, TMDB, servizi nel browser, partite, YouTube |
+| `src/tv` | Schermate sulla TV. Animazioni: solo trasparenza e posizione, niente che giri a schermo fermo |
 | `src/phone` | Pagina del telefono |
 | `src/shared` | Messaggi scambiati tra le parti |
+| `android` | App per il telefono |
+| `strumenti` | Preparazione delle liste di canali e radio |

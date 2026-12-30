@@ -2,36 +2,192 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https: http:">
   <title>Streambox</title>
   <link rel="stylesheet" href="tv.css">
 </head>
 <body>
-  <main id="prova" class="screen">
-    <h1>Prova del telecomando</h1>
+  <div id="sfondo"></div>
 
-    <form id="form">
-      <label for="campo">Campo di prova</label>
+  <main id="home" class="screen" hidden>
+    <nav id="menu">
+      <button type="button" id="apri-tv">TV</button>
+      <button type="button" id="apri-film">Film e serie</button>
+      <button type="button" id="apri-sport">Sport</button>
+      <button type="button" id="apri-youtube">YouTube</button>
+      <button type="button" id="apri-radio">Radio</button>
+      <button type="button" id="apri-browser">Browser</button>
+      <button type="button" id="apri-impostazioni">Impostazioni</button>
+      <button type="button" id="spegni">Spegni</button>
+    </nav>
+    <div class="scena">
+      <h1 id="home-nome" class="nome-grande"></h1>
+      <p id="home-stato" class="stato" role="status"></p>
+    </div>
+    <div id="file">
+      <section id="fila-preferiti" hidden><h2>Preferiti</h2><div class="fila"></div></section>
+      <section id="fila-recenti" hidden><h2>Visti di recente</h2><div class="fila"></div></section>
+      <div id="anello" class="anello"></div>
+      <p id="home-vuota">Qui compaiono i canali con la stella e quelli che hai guardato.</p>
+    </div>
+  </main>
+
+  <main id="canali" class="screen" hidden>
+    <div id="canali-pieno">
+      <form id="cerca-form" class="line barra">
+        <h1 id="canali-titolo">TV</h1>
+        <label for="cerca" class="nascosta">Cerca un canale</label>
+        <input id="cerca" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Cerca un canale">
+        <button type="button" id="apri-liste">Liste</button>
+      </form>
+      <p id="canali-messaggio" role="status"></p>
+      <div class="due">
+        <div id="categorie"></div>
+        <div id="elenco">
+          <div id="righe"></div>
+          <p id="canali-vuoto" class="quiet" hidden></p>
+        </div>
+      </div>
+    </div>
+    <div id="canali-nessuna" hidden>
+      <h1 id="canali-nessuna-titolo">TV</h1>
+      <p id="canali-nessuna-testo">Per vedere i canali serve una lista m3u.</p>
+      <button type="button" id="vuoto-liste">Aggiungi una lista</button>
+    </div>
+  </main>
+
+  <main id="liste" class="screen" hidden>
+    <h1 id="liste-titolo">Liste canali</h1>
+    <form id="liste-form">
+      <label for="indirizzo">Indirizzo della lista m3u, o percorso di un file su questo PC</label>
       <div class="line">
-        <input id="campo" type="text" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Scrivi dal telefono">
-        <button type="submit">Conferma</button>
+        <input id="indirizzo" type="text" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="Incollalo dal telefono">
+        <button type="submit" id="aggiungi">Aggiungi</button>
       </div>
     </form>
+    <p id="liste-messaggio" role="status"></p>
+    <ul id="liste-elenco" class="elenco"></ul>
+    <div class="line"><button type="button" id="liste-indietro">Indietro</button></div>
+  </main>
 
-    <div class="line" id="tiles">
-      <button type="button">Uno</button>
-      <button type="button">Due</button>
-      <button type="button">Tre</button>
-      <button type="button">Quattro</button>
+  <main id="video" class="screen" hidden>
+    <div class="scena">
+      <h1 id="video-nome" class="nome-grande"></h1>
+      <p id="video-stato" class="stato" role="status"></p>
+      <p id="video-titolo" class="stato"></p>
     </div>
+    <div id="attesa"><div></div></div>
+  </main>
 
-    <p id="esito" role="status">Muoviti con le frecce e premi OK.</p>
+  <main id="titoli" class="screen" hidden>
+    <form id="titoli-form" class="line barra">
+      <h1 id="titoli-titolo"></h1>
+      <div id="titoli-tipi" class="line scelte"></div>
+      <label for="titoli-testo" class="nascosta">Cerca un titolo</label>
+      <input id="titoli-testo" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Cerca un titolo">
+      <button type="button" id="titoli-fonti">Fonti</button>
+    </form>
+    <div id="titoli-scelto">
+      <h2 id="titoli-nome"></h2>
+      <p id="titoli-nota" class="stato" role="status"></p>
+    </div>
+    <div id="scaffali"><div id="scaffali-file"></div><div id="scaffali-anello" class="anello"></div></div>
+  </main>
 
+  <main id="scheda" class="screen" hidden>
+    <div id="scheda-testa">
+      <div id="scheda-immagine"></div>
+      <div>
+        <h1 id="scheda-nome"></h1>
+        <p id="scheda-nota" class="stato" role="status"></p>
+        <p id="scheda-trama"></p>
+      </div>
+    </div>
+    <div id="scheda-dove" class="line scelte" hidden></div>
+    <p id="scheda-altrove" class="quiet" hidden></p>
+    <div id="scheda-azioni" class="line scelte"></div>
+    <div id="scheda-episodi" class="voci"></div>
+  </main>
+
+  <main id="link" class="screen" hidden>
+    <div>
+      <h1 id="link-nome"></h1>
+      <p id="link-messaggio" class="stato" role="status"></p>
+    </div>
+    <div id="link-punto" class="line scelte" hidden></div>
+    <div id="link-elenco" class="voci"></div>
+    <p id="link-torrent" class="quiet" hidden></p>
+  </main>
+
+  <main id="partite" class="screen" hidden>
+    <div class="line barra">
+      <h1>Sport</h1>
+      <div id="partite-altro" class="line scelte"></div>
+    </div>
+    <div class="due">
+      <div id="partite-gruppi" class="gruppi"></div>
+      <div id="partite-elenco" class="voci"></div>
+    </div>
+  </main>
+
+  <main id="partita" class="screen" hidden>
+    <div id="partita-stemmi" class="line"></div>
+    <div>
+      <h1 id="partita-nome"></h1>
+      <p id="partita-quando" class="stato"></p>
+      <p id="partita-dettagli" class="quiet"></p>
+    </div>
+    <p id="partita-dove"></p>
+    <div id="partita-servizi" class="line scelte"></div>
+    <div id="partita-squadre" class="line scelte"></div>
+  </main>
+
+  <main id="youtube" class="screen" hidden>
+    <h1>YouTube</h1>
+    <form id="youtube-form">
+      <label for="youtube-testo">Cerca un video</label>
+      <div class="line">
+        <input id="youtube-testo" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Scrivi dal telefono">
+        <button type="submit">Cerca</button>
+      </div>
+    </form>
+    <p id="youtube-messaggio" class="quiet" role="status"></p>
+  </main>
+
+  <main id="impostazioni" class="screen" hidden>
+    <h1>Impostazioni</h1>
+    <div id="impostazioni-voci"></div>
+    <div id="informazioni" class="quiet"><img src="tmdb.svg" alt="TMDB"><div id="informazioni-testo"></div></div>
+  </main>
+
+  <main id="spegnimento" class="screen" hidden>
+    <h1>Vuoi spegnere?</h1>
+    <p id="spegni-testo" class="stato" role="status"></p>
     <div class="line">
-      <button type="button" id="apri-telefoni">Telefoni</button>
-      <button type="button" id="apri-browser">Apri il browser</button>
-      <button type="button" id="chiudi">Chiudi Streambox</button>
+      <button type="button" id="spegni-si">Spegni</button>
+      <button type="button" id="spegni-no">Annulla</button>
     </div>
+  </main>
+
+  <main id="servizi" class="screen" hidden>
+    <h1>Abbonamenti</h1>
+    <p class="quiet">Scegli quelli di casa: sulle schede dei film compare dove vederli. La prima volta ogni servizio chiede l'accesso, poi se lo ricorda.</p>
+    <div id="servizi-elenco"></div>
+    <div class="line"><button type="button" id="servizi-indietro">Indietro</button></div>
+  </main>
+
+  <main id="fonti" class="screen" hidden>
+    <h1 id="fonti-titolo"></h1>
+    <form id="fonti-form">
+      <label for="fonte" id="fonti-guida"></label>
+      <div class="line">
+        <input id="fonte" type="text" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="Incollalo dal telefono">
+        <button type="submit">Aggiungi</button>
+      </div>
+    </form>
+    <p id="fonti-messaggio" role="status"></p>
+    <ul id="fonti-elenco" class="elenco"></ul>
+    <div class="line"><button type="button" id="fonti-indietro">Indietro</button></div>
   </main>
 
   <main id="telefoni" class="screen" hidden>
@@ -50,12 +206,14 @@
       </section>
       <section id="abbinati">
         <h2>Telefoni abbinati</h2>
-        <ul id="lista"></ul>
+        <ul id="lista" class="elenco"></ul>
         <p id="nessuno" class="quiet">Ancora nessuno.</p>
       </section>
     </div>
-    <div class="line"><button type="button" id="indietro">Indietro</button></div>
+    <div class="line"><button type="button" id="telefoni-indietro">Indietro</button></div>
   </main>
+
+  <p id="avviso" role="alert" hidden></p>
 
   <script src="tv.js"></script>
 </body>

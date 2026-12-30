@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readJson, writeJson } from './settings.ts';
 
 export interface Device {
   id: string;
@@ -17,15 +17,7 @@ export class DeviceStore {
 
   constructor(file: string) {
     this.#file = file;
-    if (!existsSync(file)) return;
-    try {
-      const data: unknown = JSON.parse(readFileSync(file, 'utf8'));
-      if (!Array.isArray(data)) throw new Error('formato inatteso');
-      this.#devices = data as Device[];
-    } catch {
-      // File rovinato: lo si mette da parte e si riparte dall'abbinamento.
-      renameSync(file, `${file}.rovinato`);
-    }
+    this.#devices = readJson(file, [], Array.isArray);
   }
 
   list(): readonly Device[] {
@@ -49,15 +41,17 @@ export class DeviceStore {
     return this.#devices.find((d) => d.tokenHash === tokenHash);
   }
 
+  rename(id: string, name: string): void {
+    this.#devices = this.#devices.map((d) => (d.id === id ? { ...d, name } : d));
+    this.#save();
+  }
+
   remove(id: string): void {
     this.#devices = this.#devices.filter((d) => d.id !== id);
     this.#save();
   }
 
   #save(): void {
-    // Scrittura su file provvisorio e poi scambio: se salta la corrente non resta a metà.
-    const tmp = `${this.#file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.#devices, null, 2));
-    renameSync(tmp, this.#file);
+    writeJson(this.#file, this.#devices);
   }
 }

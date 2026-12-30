@@ -20,3 +20,10 @@ build/
 .env
 .env.*
 *.log
+
+# Liste generate da strumenti/canali.mjs
+/canali/
+
+# App per il telefono: chiave di firma e pacchetto
+/android/chiave.jks
+/android/*.apk

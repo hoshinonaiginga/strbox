@@ -1,4 +1,4 @@
-import { MAX_TEXT, type Key, type PhoneMessage, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
+import { MAX_NAME, MAX_TEXT, type Key, type MouseButton, type PhoneMessage, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const box = $<HTMLTextAreaElement>('box');
@@ -19,6 +19,7 @@ const HEARTBEAT_MS = 5000;
 
 let socket: WebSocket | null = null;
 let ready = false; // token accettato
+let deviceName = '';
 let retries = 0;
 let retryTimer: number | undefined;
 let answerTimer: number | undefined;
@@ -88,12 +89,15 @@ function setReady(value: boolean, name = ''): void {
   ready = value;
   document.body.classList.toggle('connected', value);
   $('status').textContent = value ? `Collegato come ${name}` : 'Collegamento alla TV…';
+  $('rename').hidden = !value;
+  deviceName = name;
   if (value) {
     retries = 0;
     pairForm.hidden = true;
     $('remote').hidden = false;
   } else {
     stopRepeat();
+    release();
     if (pending) finishTyping('Collegamento caduto: controlla sulla TV se il testo è arrivato.');
   }
   updateSendButton();
@@ -130,6 +134,10 @@ function receive(msg: ServerMessage): void {
       pairMessage.textContent = '';
       setReady(true, msg.name);
       break;
+    case 'renamed':
+      deviceName = msg.name;
+      $('status').textContent = `Collegato come ${msg.name}`;
+      break;
     case 'state':
       applyState(msg);
       break;
@@ -153,7 +161,7 @@ pairForm.addEventListener('submit', (e) => {
 
 // --- Casella di testo ---
 // field: rispecchia il campo attivo sulla TV, a ogni modifica passa il valore intero.
-// pc:    un'altra finestra è davanti, si scrive e si preme Invia.
+// pc:    un'altra finestra è davanti, o YouTube dentro l'app: si scrive e si preme Invia.
 // none:  la nostra app è davanti ma nessun campo è selezionato.
 
 type Mode = 'field' | 'pc' | 'none';
@@ -169,8 +177,46 @@ let nextId = 1;
 
 box.maxLength = MAX_TEXT;
 
+// Casella a pallini per le password: la tastiera del telefono non le suggerisce e non le impara.
+const secret = $<HTMLInputElement>('secret');
+const hideButton = $('hide');
+let hidden = false;
+secret.maxLength = MAX_TEXT;
+
+function setHidden(value: boolean): void {
+  if (value && !hidden) secret.value = box.value;
+  // Rimettendo la casella normale il testo nascosto si butta: non deve comparire in chiaro.
+  if (value !== hidden) box.value = draft = '';
+  if (!value) secret.value = '';
+  hidden = value;
+  box.hidden = value;
+  secret.hidden = !value;
+  hideButton.setAttribute('aria-pressed', String(value));
+}
+hideButton.addEventListener('click', () => {
+  const typing = document.activeElement === box || document.activeElement === secret;
+  setHidden(!hidden);
+  if (typing) (hidden ? secret : box).focus();
+});
+secret.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+
+/** Solo nell'app Android: nel browser serve un tocco, qui la tastiera si apre e si chiude da sola. */
+const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void } }).StreamboxApp;
+
+function nativeKeyboard(show: boolean): void {
+  if (!nativeApp) return;
+  if (show) box.focus();
+  else box.blur();
+  nativeApp.keyboard(show);
+}
+
+// I tasti del volume del telefono, passati dall'app Android.
+Object.assign(window, { streamboxKey: (key: Key) => { if (ready) send({ t: 'key', key }); } });
+
 function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
-  const next: Mode = s.field ? 'field' : s.appInFront ? 'none' : 'pc';
+  const next: Mode = s.field ? 'field' : s.appInFront && !s.page ? 'none' : 'pc';
+  if (next !== 'pc') setHidden(false);
+  let opened = false;
   canControlPc = s.canControlPc;
   ack = s.ack;
 
@@ -178,6 +224,7 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
     const sameField = mode === 'field' && session === s.field.session;
     session = s.field.session;
     if (!sameField) {
+      opened = true;
       box.value = s.field.value;
       seq = ack;
     } else if (resend) {
@@ -192,14 +239,21 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
     seq = ack;
   }
   resend = false;
+  const closed = mode === 'field' && next !== 'field';
 
   if (next !== mode) boxMessage.textContent = '';
   mode = next;
   box.disabled = mode === 'none';
-  if (mode === 'pc') boxLabel.textContent = 'Scrivi nella finestra aperta sul PC';
-  if (mode === 'none') boxLabel.textContent = 'Seleziona un campo sulla TV per scrivere';
+  if (mode === 'pc') boxLabel.textContent = s.page ? `Cerca su ${s.page}` : 'Scrivi nella finestra aperta sul PC';
+  hideButton.hidden = mode !== 'pc' || s.page !== null;
+  if (mode === 'none') {
+    boxLabel.textContent = !s.watching ? 'Seleziona un campo sulla TV per scrivere'
+      : s.watching.kind === 'diretta' ? `${s.watching.name}: su e giù cambiano canale`
+        : `${s.watching.name}: sinistra e destra spostano di 10 secondi, su cambia lingua, giù i sottotitoli`;
+  }
+  if (opened || closed) nativeKeyboard(opened);
   sendButton.textContent = mode === 'pc' ? 'Invia' : 'OK';
-  for (const b of $('pc-keys').querySelectorAll('button')) b.disabled = mode !== 'pc';
+  for (const b of $('pc-keys').querySelectorAll('button')) b.disabled = mode !== 'pc' || s.page !== null;
   updateSendButton();
 }
 
@@ -218,12 +272,13 @@ function submit(): void {
     pressKey('ok');
     return;
   }
-  if (!box.value) return;
+  const { value } = hidden ? secret : box;
+  if (!value) return;
   const id = nextId++;
-  if (!send({ t: 'type', id, text: box.value })) return;
+  if (!send({ t: 'type', id, text: value })) return;
   pending = {
     id,
-    text: box.value,
+    text: value,
     timer: window.setTimeout(() => finishTyping('Nessuna conferma dal PC: controlla sulla TV se il testo è arrivato.'), 15_000),
   };
   boxMessage.textContent = 'Invio…';
@@ -232,6 +287,7 @@ function submit(): void {
 
 function typed(result: TypeResult): void {
   if (result === 'ok' && mode === 'pc' && box.value === pending?.text) box.value = draft = '';
+  if (secret.value === pending?.text) secret.value = '';
   finishTyping({
     ok: 'Inviato.',
     'app-in-front': 'Non inviato: davanti c\'è Streambox. Seleziona un campo sulla TV.',
@@ -301,55 +357,112 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-key]'))
   button.addEventListener('click', (e) => { if (e.detail === 0) pressKey(key); });
 }
 document.addEventListener('visibilitychange', stopRepeat);
-document.addEventListener('contextmenu', (e) => { if (e.target !== box && e.target !== pairCode) e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (!(e.target as Element).matches('input, textarea')) e.preventDefault(); });
 
 // --- Touchpad ---
+// Un dito muove, un tocco fa clic, due dita scorrono, due dita che toccano fanno clic destro,
+// dito fermo e poi mosso trascina.
 
 const touchpad = $('touchpad');
 const TAP_MS = 250;
 const TAP_PX = 8;
-let finger: { id: number; x: number; y: number; startX: number; startY: number; at: number; moved: boolean } | null = null;
-let moveX = 0;
-let moveY = 0;
+const HOLD_MS = 450;
+
+const fingers = new Map<number, { x: number; y: number }>();
+/** Dal primo dito appoggiato all'ultimo sollevato. */
+let gesture: { at: number; startX: number; startY: number; most: number; moved: boolean } | null = null;
+let holding = false;
+let holdTimer: number | undefined;
+const travel = { move: { x: 0, y: 0 }, scroll: { x: 0, y: 0 } };
 let frame = 0;
 
 /** Un messaggio per fotogramma; il resto sotto il pixel si tiene per il successivo. */
-function flushMove(): void {
+function flush(): void {
   frame = 0;
-  const dx = Math.trunc(moveX);
-  const dy = Math.trunc(moveY);
-  moveX -= dx;
-  moveY -= dy;
-  if (ready && (dx || dy)) send({ t: 'move', dx, dy });
+  for (const t of ['move', 'scroll'] as const) {
+    const dx = Math.trunc(travel[t].x);
+    const dy = Math.trunc(travel[t].y);
+    travel[t].x -= dx;
+    travel[t].y -= dy;
+    if (ready && (dx || dy)) send({ t, dx, dy });
+  }
+}
+
+function hold(down: boolean): void {
+  if (holding === down) return;
+  holding = down;
+  touchpad.classList.toggle('holding', down);
+  if (ready) send({ t: 'hold', down });
+}
+
+function release(): void {
+  clearTimeout(holdTimer);
+  hold(false);
+  fingers.clear();
+  gesture = null;
 }
 
 touchpad.addEventListener('pointerdown', (e) => {
-  if (finger) return;
   touchpad.setPointerCapture(e.pointerId);
-  finger = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, at: e.timeStamp, moved: false };
-  moveX = moveY = 0;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  clearTimeout(holdTimer);
+  if (!gesture) {
+    gesture = { at: e.timeStamp, startX: e.clientX, startY: e.clientY, most: 1, moved: false };
+    travel.move = { x: 0, y: 0 };
+    travel.scroll = { x: 0, y: 0 };
+    holdTimer = window.setTimeout(() => {
+      hold(true);
+      navigator.vibrate?.(20);
+    }, HOLD_MS);
+  }
+  gesture.most = Math.max(gesture.most, fingers.size);
 });
 touchpad.addEventListener('pointermove', (e) => {
-  if (finger?.id !== e.pointerId) return;
+  const finger = fingers.get(e.pointerId);
+  if (!finger || !gesture) return;
   const dx = e.clientX - finger.x;
   const dy = e.clientY - finger.y;
   finger.x = e.clientX;
   finger.y = e.clientY;
-  if (Math.hypot(e.clientX - finger.startX, e.clientY - finger.startY) > TAP_PX) finger.moved = true;
-  if (!finger.moved) return;
-  // Lento = preciso, veloce = attraversa lo schermo con un gesto.
-  const gain = Math.min(4, 1.3 + Math.hypot(dx, dy) * 0.12);
-  moveX += dx * gain;
-  moveY += dy * gain;
-  frame ||= requestAnimationFrame(flushMove);
+  if (gesture.most > 1 ? Math.hypot(dx, dy) > 1.5 : Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) > TAP_PX) gesture.moved = true;
+  if (!gesture.moved) return;
+  clearTimeout(holdTimer);
+  if (gesture.most === 1) {
+    // Lento = preciso, veloce = attraversa lo schermo con un gesto.
+    const gain = Math.min(4, 1.3 + Math.hypot(dx, dy) * 0.12);
+    travel.move.x += dx * gain;
+    travel.move.y += dy * gain;
+  } else if (fingers.size > 1) {
+    // Media degli spostamenti delle dita, al doppio della velocità: la TV è più grande del telefono.
+    travel.scroll.x += dx * 2 / fingers.size;
+    travel.scroll.y += dy * 2 / fingers.size;
+  }
+  frame ||= requestAnimationFrame(flush);
 });
 touchpad.addEventListener('pointerup', (e) => {
-  if (finger?.id !== e.pointerId) return;
-  if (!finger.moved && e.timeStamp - finger.at < TAP_MS && ready) send({ t: 'click' });
-  finger = null;
+  if (!fingers.delete(e.pointerId) || !gesture || fingers.size > 0) return;
+  const tap = !gesture.moved && !holding && e.timeStamp - gesture.at < TAP_MS;
+  const button = gesture.most === 1 ? 'left' : 'right';
+  if (tap && gesture.most <= 2 && ready) send({ t: 'click', button });
+  release();
 });
-touchpad.addEventListener('pointercancel', () => { finger = null; });
-$('click').addEventListener('click', () => { if (ready) send({ t: 'click' }); });
+touchpad.addEventListener('pointercancel', release);
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-click]')) {
+  button.addEventListener('click', () => { if (ready) send({ t: 'click', button: button.dataset.click as MouseButton }); });
+}
+
+// --- Nome del telefono ---
+
+const nameDialog = $<HTMLDialogElement>('name-dialog');
+const nameBox = $<HTMLInputElement>('name');
+nameBox.maxLength = MAX_NAME;
+$('rename').addEventListener('click', () => {
+  nameBox.value = deviceName;
+  nameDialog.showModal();
+  nameBox.select();
+});
+$('name-cancel').addEventListener('click', () => nameDialog.close());
+$('name-form').addEventListener('submit', () => send({ t: 'rename', name: nameBox.value }));
 
 // --- Schede ---
 

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>La TV con Streambox</title>
+<style>
+@font-face { font-family: Archivo; src: url('../node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 210mm; height: 297mm; padding: 12mm 14mm 10mm; font: 500 13.6pt/1.36 Archivo, sans-serif; color: #111; display: flex; flex-direction: column; gap: 5mm; }
+h1 { font-size: 37pt; font-weight: 850; letter-spacing: -.03em; line-height: 1; }
+h2 { font-size: 17pt; font-weight: 780; letter-spacing: -.01em; line-height: 1.15; margin-bottom: 1.4mm; }
+b { font-weight: 760; }
+.due { display: grid; grid-template-columns: 1fr 74mm; gap: 9mm; }
+.passi { display: grid; gap: 5.2mm; align-content: space-between; }
+.tel { background: #10141b; color: #fff; border-radius: 8mm; padding: 5mm 4.5mm 4mm; display: grid; gap: 2.6mm; align-content: start; font-size: 9.6pt; font-weight: 600; }
+.stato { display: flex; align-items: center; gap: 2mm; color: #b9c1cd; }
+.stato i { width: 3mm; height: 3mm; border-radius: 50%; background: #5fc88f; }
+.croce { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; }
+.croce > * { height: 20mm; }
+.k { background: #212836; border-radius: 3.4mm; display: grid; place-items: center; text-align: center; align-content: center; gap: .8mm; }
+.ok { background: #ffc24a; color: #15110a; font-size: 15pt; font-weight: 800; }
+svg { width: 7mm; height: 7mm; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tasti { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; }
+.tasti .k { height: 19mm; }
+.schede { display: grid; grid-template-columns: repeat(3, 1fr); background: #212836; border-radius: 3.4mm; padding: 1mm; text-align: center; color: #b9c1cd; }
+.schede span { padding: 2.4mm 0; } .schede .qui { background: #37435b; color: #fff; border-radius: 2.6mm; }
+.legenda { display: grid; grid-template-columns: auto 1fr; gap: 1.1mm 4mm; }
+.legenda dt { font-weight: 760; }
+.guai { border-top: .7mm solid #111; padding-top: 5mm; }
+.guai dl { display: grid; grid-template-columns: 58mm 1fr; gap: 2.1mm 6mm; }
+.guai dt { font-weight: 760; } dd { margin: 0; }
+.aiuto { margin-top: auto; background: #ffc24a; border-radius: 3mm; padding: 4mm 5mm; display: flex; align-items: baseline; gap: 4mm; font-weight: 700; }
+.riga { flex: 1; border-bottom: .4mm solid #111; height: 7mm; }
+</style>
+</head>
+<body>
+<h1>La TV con Streambox</h1>
+<div class="due">
+  <div class="passi">
+    <section><h2>Accendere</h2><p>Accendi la TV, poi premi il tasto sulla scatoletta. Dopo circa un minuto compare Streambox.</p></section>
+    <section><h2>Il telecomando è il telefono</h2><p>Apri <b>Streambox</b> sul telefono. Con il pallino verde sei collegato.</p></section>
+    <section><h2>Guardare un canale</h2><p>Con le frecce vai su <b>TV</b> e premi <b>OK</b>. Scegli il canale e premi ancora <b>OK</b>. Mentre guardi, <b>su</b> e <b>giù</b> cambiano canale.</p></section>
+    <section><h2>Cercare e scrivere</h2><p>Sulla TV vai sulla casella «Cerca». Sul telefono compare uno spazio: toccalo e scrivi, oppure detta.</p></section>
+    <section><h2>Spegnere</h2><p>Premi <b>Home</b>, vai su <b>Spegni</b> e conferma. Poi spegni la TV. Va bene anche premere una volta il tasto sulla scatoletta.</p></section>
+  </div>
+  <div class="tel" aria-hidden="true">
+    <div class="stato"><i></i>Collegato</div>
+    <div class="croce">
+      <span></span><div class="k"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></div><span></span>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div><div class="k ok">OK</div><div class="k"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+      <span></span><div class="k"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></div><span></span>
+    </div>
+    <div class="tasti">
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-2"/></svg>Indietro</div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M4 5l9 7-9 7zM17 5v14M21 5v14"/></svg>Play/pausa</div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h5"/></svg>Volume giù</div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l6 6M22 9l-6 6"/></svg>Muto</div>
+      <div class="k"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h6M19 9v6"/></svg>Volume su</div>
+    </div>
+    <div class="schede"><span class="qui">Tasti</span><span>Tastiera</span><span>Touchpad</span></div>
+  </div>
+</div>
+<dl class="legenda">
+  <dt>Indietro</dt><dd>chiude quello che guardi e torna alla schermata prima</dd>
+  <dt>Home</dt><dd>torna sempre all'inizio, da qualunque punto. Se ti perdi, premi questo.</dd>
+</dl>
+<section class="guai">
+  <h2>Se qualcosa non va</h2>
+  <dl>
+    <dt>Il telefono non si collega</dt><dd>Controlla che il telefono usi il Wi-Fi di casa, poi chiudi e riapri Streambox.</dd>
+    <dt>Un canale non parte</dt><dd>Di solito è il canale. Provane un altro e riprova più tardi.</dd>
+    <dt>Non funziona internet</dt><dd>Stacca il modem dalla corrente, aspetta un minuto e riattaccalo. Dopo qualche minuto torna tutto da solo.</dd>
+    <dt>È tutto fermo</dt><dd>Tieni premuto il tasto della scatoletta per dieci secondi. Aspetta un attimo e riaccendila.</dd>
+  </dl>
+</section>
+<p class="aiuto">Serve aiuto? Chiama <span class="riga"></span></p>
+</body>
+</html>

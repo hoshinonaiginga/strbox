@@ -1,14 +1,20 @@
 // Tastiera e mouse fuori dalla nostra app, con l'API Windows SendInput.
-import type { Key } from '../shared/protocol.ts';
+import type { Key, MouseButton } from '../shared/protocol.ts';
 
 export interface InputDriver {
   readonly available: boolean;
   key(key: Key): boolean;
   text(text: string): Promise<boolean>;
   move(dx: number, dy: number): boolean;
-  click(): boolean;
+  click(button: MouseButton): boolean;
+  /** Tiene giù o rilascia il tasto sinistro. */
+  hold(down: boolean): boolean;
+  /** Scorrimento in pixel, nel verso del dito. */
+  scroll(dx: number, dy: number): boolean;
   /** Permette alla nostra finestra di tornare davanti alle altre. */
   allowForeground(): void;
+  /** Se la finestra è davvero quella in primo piano; null dove non si può sapere. */
+  isForeground(handle: Buffer): boolean | null;
 }
 
 // Struttura INPUT a 64 bit: 40 byte, unione a partire dal byte 8.
@@ -21,6 +27,12 @@ const KEYEVENTF_UNICODE = 0x4;
 const MOUSEEVENTF_MOVE = 0x1;
 const MOUSEEVENTF_LEFTDOWN = 0x2;
 const MOUSEEVENTF_LEFTUP = 0x4;
+const MOUSEEVENTF_RIGHTDOWN = 0x8;
+const MOUSEEVENTF_RIGHTUP = 0x10;
+const MOUSEEVENTF_WHEEL = 0x800;
+const MOUSEEVENTF_HWHEEL = 0x1000;
+/** Uno scatto di rotella vale 120 e scorre circa 100 pixel. */
+const WHEEL_PER_PX = 1.2;
 
 interface VirtualKey {
   vk: number;
@@ -37,6 +49,7 @@ const VIRTUAL_KEYS: Partial<Record<Key, VirtualKey>> = {
   enter: { vk: 0x0d, scan: 0x1c },
   backspace: { vk: 0x08, scan: 0x0e },
   tab: { vk: 0x09, scan: 0x0f },
+  escape: { vk: 0x1b, scan: 0x01 },
   back: { vk: 0xa6, extended: true }, // "Indietro" del browser
   mute: { vk: 0xad, extended: true },
   volumeDown: { vk: 0xae, extended: true },
@@ -53,11 +66,12 @@ function keyboardInput(vk: number, scan: number, flags: number): Buffer {
   return b;
 }
 
-function mouseInput(dx: number, dy: number, flags: number): Buffer {
+function mouseInput(dx: number, dy: number, flags: number, data = 0): Buffer {
   const b = Buffer.alloc(INPUT_SIZE);
   b.writeUInt32LE(INPUT_MOUSE, 0);
   b.writeInt32LE(dx, 8);
   b.writeInt32LE(dy, 12);
+  b.writeInt32LE(data, 16);
   b.writeUInt32LE(flags, 20);
   return b;
 }
@@ -101,14 +115,17 @@ export function splitText(text: string, size = 40): string[] {
 }
 
 export type SendInput = (count: number, inputs: Buffer, size: number) => number;
+export type GetForegroundWindow = () => number | bigint;
 
 export class WindowsInput implements InputDriver {
   readonly available = true;
   #sendInput: SendInput;
+  #getForeground: GetForegroundWindow;
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(sendInput: SendInput) {
+  constructor(sendInput: SendInput, getForeground: GetForegroundWindow = () => 0) {
     this.#sendInput = sendInput;
+    this.#getForeground = getForeground;
   }
 
   #send(inputs: Buffer): boolean {
@@ -140,14 +157,32 @@ export class WindowsInput implements InputDriver {
     return this.#send(mouseInput(dx, dy, MOUSEEVENTF_MOVE));
   }
 
-  click(): boolean {
-    return this.#send(Buffer.concat([mouseInput(0, 0, MOUSEEVENTF_LEFTDOWN), mouseInput(0, 0, MOUSEEVENTF_LEFTUP)]));
+  click(button: MouseButton): boolean {
+    const [down, up] = button === 'right' ? [MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP] : [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP];
+    return this.#send(Buffer.concat([mouseInput(0, 0, down), mouseInput(0, 0, up)]));
+  }
+
+  hold(down: boolean): boolean {
+    return this.#send(mouseInput(0, 0, down ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_LEFTUP));
+  }
+
+  scroll(dx: number, dy: number): boolean {
+    // La pagina segue il dito, come sul telefono: dito in giù = rotella in su, dito a sinistra = si va a destra.
+    const wheels = [
+      ...(dy ? [mouseInput(0, 0, MOUSEEVENTF_WHEEL, Math.round(dy * WHEEL_PER_PX))] : []),
+      ...(dx ? [mouseInput(0, 0, MOUSEEVENTF_HWHEEL, Math.round(-dx * WHEEL_PER_PX))] : []),
+    ];
+    return wheels.length === 0 || this.#send(Buffer.concat(wheels));
   }
 
   allowForeground(): void {
     // Windows lascia venire in primo piano solo chi ha prodotto l'ultimo input:
     // un movimento nullo del mouse basta, e non si vede.
-    this.#send(mouseInput(0, 0, 0));
+    this.#send(mouseInput(0, 0, MOUSEEVENTF_MOVE));
+  }
+
+  isForeground(handle: Buffer): boolean {
+    return BigInt(this.#getForeground()) === handle.readBigInt64LE();
   }
 }
 
@@ -158,12 +193,18 @@ class NoInput implements InputDriver {
   text() { return Promise.resolve(false); }
   move() { return false; }
   click() { return false; }
+  hold() { return false; }
+  scroll() { return false; }
   allowForeground() {}
+  isForeground() { return null; }
 }
 
 export async function createInput(): Promise<InputDriver> {
   if (process.platform !== 'win32') return new NoInput();
   const { default: koffi } = await import('koffi');
   const user32 = koffi.load('user32.dll');
-  return new WindowsInput(user32.func('uint32_t __stdcall SendInput(uint32_t cInputs, void *pInputs, int cbSize)'));
+  return new WindowsInput(
+    user32.func('uint32_t __stdcall SendInput(uint32_t cInputs, void *pInputs, int cbSize)'),
+    user32.func('intptr_t __stdcall GetForegroundWindow()'),
+  );
 }

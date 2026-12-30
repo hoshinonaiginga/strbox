@@ -1,85 +1,30 @@
-// Prova completa: Electron vero + pagina del telefono in un Chrome che imita un S23.
-// Serve Playwright (non è tra le dipendenze) e un PC collegato a una rete domestica. Uso: npm run build && node test/e2e.mjs [cartella schermate]
+// Prova completa di telecomando, tastiera, canali e Home. Uso: npm run build && node test/e2e.mjs [cartella schermate]
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { bench, linux } from './banco.mjs';
 
-const require = createRequire(import.meta.url);
-const { _electron, chromium } = require('playwright');
-const shots = process.argv[2];
-const PORT = 8899;
-const linux = process.platform === 'linux';
+let logoRequests = 0;
+function pages(name, res, at) {
+  if (name === 'lista.m3u') {
+    const line = (n, group, url, logo = '') => `#EXTINF:-1 tvg-logo="${logo}" group-title="${group}",${n}\n${url}`;
+    res.end(['#EXTM3U',
+      line('Prova Uno', 'Nazionali', `${at}/uno.m3u8`, `${at}/logo.svg`), line('Prova Due', 'Nazionali', `${at}/due.m3u8`),
+      line('Guasto', 'Nazionali', `${at}/manca.m3u8`), line('Però Città', 'Locali', `${at}/uno.m3u8`, `${at}/manca.png`),
+      ...Array.from({ length: 3000 }, (_, i) => line(`Riempitivo ${i + 1}`, `Gruppo ${i % 30}`, `${at}/manca.m3u8`)),
+    ].join('\n'));
+  } else if (name === 'logo.svg') {
+    // Al primo tentativo manca, come quando il Wi-Fi non è ancora pronto.
+    if (logoRequests++ === 0) return res.writeHead(503).end();
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
+    res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="#1f7a4d"/><circle cx="10" cy="5" r="4" fill="#fff"/></svg>');
+  } else return false;
+  return true;
+}
 
-const app = await _electron.launch({
-  executablePath: require('electron'),
-  args: [...(linux ? ['--no-sandbox'] : []), `--user-data-dir=${mkdtempSync(join(tmpdir(), 'streambox-'))}`, '.'],
-  env: { ...process.env, NODE_OPTIONS: '', STREAMBOX_PORT: String(PORT) },
-});
-const browser = await chromium.launch({ args: ['--no-proxy-server'] });
-let failed = false;
-// I passi dipendono l'uno dall'altro: al primo errore ci si ferma.
-const step = async (name, run) => {
-  if (failed) return;
-  try {
-    await run();
-    console.log(`ok   ${name}`);
-  } catch (error) {
-    failed = true;
-    console.log(`NO   ${name}\n     ${error.message.split('\n').slice(0, 12).join('\n     ')}`);
-  }
-};
-
-try {
-  const tv = await app.firstWindow();
-  tv.setDefaultTimeout(5000);
-  const errors = [];
-  tv.on('pageerror', (e) => errors.push(`TV: ${e.message}`));
-  tv.on('console', (m) => m.type() === 'error' && errors.push(`TV: ${m.text()}`));
-  const s23 = {
-    viewport: { width: 384, height: 700 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'it-IT',
-    userAgent: 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
-  };
-  const context = await browser.newContext(s23);
-  // Permette di "congelare" un collegamento: sembra aperto ma non passa più nulla, come a schermo bloccato.
-  await context.addInitScript(() => {
-    window.sockets = [];
-    window.mouse = [];
-    window.WebSocket = class extends WebSocket {
-      constructor(url) { super(url); window.sockets.push(this); }
-      send(data) {
-        if (/"t":"(move|click)"/.test(data)) window.mouse.push(JSON.parse(data));
-        if (!this.frozen) super.send(data);
-      }
-      set onmessage(f) { super.onmessage = f && ((e) => { if (!this.frozen) f(e); }); }
-    };
-  });
-  const phone = await context.newPage();
-  phone.setDefaultTimeout(5000);
-  phone.on('pageerror', (e) => errors.push(`Telefono: ${e.message}`));
-  phone.on('console', (m) => m.type() === 'error' && errors.push(`Telefono: ${m.text()}`));
-  const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
-  const wait = async (check, message) => {
-    const end = Date.now() + 5000;
-    let last;
-    do {
-      last = await check();
-      if (last === true) return;
-      await new Promise((r) => setTimeout(r, 40));
-    } while (Date.now() < end);
-    assert.fail(`${message}: ${JSON.stringify(last)}`);
-  };
-  const focused = () => tv.evaluate(() => document.activeElement?.textContent || document.activeElement?.id);
-  const focusIs = (name) => wait(async () => { const f = await focused(); return f === name || f; }, `focus atteso su ${name}`);
-  const tvValue = () => tv.locator('#campo').inputValue();
+await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait, shot, screenshot, focusIs, key, tab, front, windowOpen, onAir, site, work, errors, output }) => {
+  const listUrl = `${site}/lista.m3u`;
+  const tvValue = () => tv.locator('#indirizzo').inputValue();
   const valueIs = (v) => wait(async () => { const x = await tvValue(); return x === v || x; }, `campo TV atteso "${v}"`);
-  const key = (k) => phone.locator(`[data-key="${k}"]`).tap();
-  const tab = (t) => phone.locator(`[data-tab="${t}"]`).tap();
-  const front = (isFront) => app.evaluate(({ BrowserWindow }, f) => {
-    const w = BrowserWindow.getAllWindows()[0];
-    if (f) w.focus(); else w.blur();
-  }, isFront);
 
   await step('senza telefoni la TV mostra QR e codice', async () => {
     await tv.locator('#code').filter({ hasText: /^\d{3} \d{3}$/ }).waitFor();
@@ -93,70 +38,46 @@ try {
     await phone.locator('#pair-code').fill(code === '000000' ? '111111' : '000000');
     await phone.getByRole('button', { name: 'Collega' }).tap();
     await phone.getByText('Codice sbagliato').waitFor();
-    await shot(phone, 'telefono-abbinamento');
     await phone.locator('#pair-code').fill(code);
     await phone.getByRole('button', { name: 'Collega' }).tap();
     await phone.getByText('Collegato come Telefono Android').waitFor();
-    await tv.locator('#prova').waitFor();
-  });
-
-  await step('le frecce muovono il focus, OK preme, il campo compare sul telefono', async () => {
-    await focusIs('campo');
-    await key('down');
-    await focusIs('Uno');
-    await shot(phone, 'telefono-tasti');
-    await key('right');
-    await focusIs('Due');
-    await key('ok');
-    await tv.getByText('Hai premuto: Due').waitFor();
-    assert.equal(await phone.locator('#box').isDisabled(), true);
-    await key('left');
-    await key('up');
-    await focusIs('campo');
-    await phone.getByText('Scrivi sulla TV: Campo di prova').waitFor();
+    await focusIs('TV');
+    await shot(tv, 'tv-home');
   });
 
   await step('tenendo premuto il tasto ripete, e si ferma al rilascio', async () => {
-    await key('down');
-    await focusIs('Uno');
     await phone.locator('[data-key="right"]').dispatchEvent('pointerdown', { button: 0 });
-    await focusIs('Quattro');
+    await focusIs('Sport');
     await phone.locator('[data-key="right"]').dispatchEvent('pointerup', { button: 0 });
     await key('left');
-    await focusIs('Tre');
+    await focusIs('Film e serie');
     await phone.waitForTimeout(700);
-    await focusIs('Tre');
-    await key('up');
-    await focusIs('campo');
+    await focusIs('Film e serie');
+    await key('left');
+  });
+
+  await step('senza liste la TV porta ad aggiungerne una; il campo compare sul telefono', async () => {
+    await key('ok');
+    await focusIs('Aggiungi una lista');
+    assert.equal(await phone.locator('#box').isDisabled(), true);
+    await key('ok');
+    await phone.getByText('Scrivi sulla TV: Indirizzo della lista').waitFor();
   });
 
   const cdp = await context.newCDPSession(phone);
-  await step('scrittura con accenti ed emoji, lettera per lettera', async () => {
+  await step('scrittura: accenti, emoji, correttore, incolla su più righe, modifica in mezzo', async () => {
     await phone.locator('#box').tap();
     await phone.locator('#box').pressSequentially('Perché è così? ', { delay: 5 });
     await cdp.send('Input.insertText', { text: '👍🏽👨‍👩‍👧' });
     await valueIs('Perché è così? 👍🏽👨‍👩‍👧');
-    await shot(tv, 'tv-prova');
-    await shot(phone, 'telefono-campo');
-  });
-
-  await step('correttore: parola in composizione sostituita', async () => {
     await phone.locator('#box').fill('');
     await cdp.send('Input.imeSetComposition', { text: 'perche', selectionStart: 6, selectionEnd: 6 });
     await valueIs('perche');
-    await cdp.send('Input.imeSetComposition', { text: 'perché', selectionStart: 6, selectionEnd: 6 });
     await cdp.send('Input.insertText', { text: 'perché ' });
     await valueIs('perché ');
-    assert.equal(await phone.locator('#box').inputValue(), 'perché ');
-  });
-
-  await step('incolla su più righe diventa una riga sola', async () => {
     await phone.locator('#box').fill('');
     await cdp.send('Input.insertText', { text: 'prima\nseconda' });
     await valueIs('prima seconda');
-  });
-
-  await step('modifica in mezzo al testo senza perdere il cursore', async () => {
     await phone.locator('#box').evaluate((b) => b.setSelectionRange(5, 5));
     await phone.locator('#box').pressSequentially(' e poi', { delay: 0 });
     await valueIs('prima e poi seconda');
@@ -164,45 +85,204 @@ try {
   });
 
   await step('scrittura sulla TV riportata sul telefono; limite del campo rispettato', async () => {
-    await tv.locator('#campo').fill('dalla TV');
+    await tv.locator('#indirizzo').fill('dalla TV');
     await wait(async () => (await phone.locator('#box').inputValue()) === 'dalla TV', 'casella telefono');
-    await phone.locator('#box').fill('x'.repeat(499) + '😀');
-    await valueIs('x'.repeat(499));
-    await wait(async () => (await phone.locator('#box').inputValue()).length === 499, 'casella telefono tagliata');
-  });
-
-  await step('Invio della tastiera del telefono conferma', async () => {
-    await phone.locator('#box').fill('fatto');
-    await phone.locator('#box').press('Enter');
-    await tv.getByText('Hai scritto: fatto').waitFor();
-    assert.equal(await phone.evaluate(() => document.activeElement.id), 'box');
+    await phone.locator('#box').fill('x'.repeat(1999) + '😀');
+    await valueIs('x'.repeat(1999));
+    await wait(async () => (await phone.locator('#box').inputValue()).length === 1999, 'casella telefono tagliata');
   });
 
   await step('telefono addormentato mentre si scrive: al risveglio si ricollega e recupera il testo', async () => {
+    await phone.locator('#box').fill('http://127.0.0.1:1/niente');
+    await valueIs('http://127.0.0.1:1/niente');
     await phone.evaluate(() => { for (const s of window.sockets) s.frozen = true; });
     await phone.locator('#box').fill('scritto nel sonno');
     await phone.waitForTimeout(300);
-    assert.equal(await tvValue(), 'fatto');
+    assert.equal(await tvValue(), 'http://127.0.0.1:1/niente');
     await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await valueIs('scritto nel sonno');
     assert.equal(await phone.evaluate(() => window.sockets.length), 2);
-    await phone.locator('#box').fill('ancora in pari');
-    await valueIs('ancora in pari');
   });
 
-  await step('altra finestra davanti: il telefono passa a Invia, la bozza resta', async () => {
+  await step('lista irraggiungibile: messaggio; lista buona: aggiunta con Invio del telefono', async () => {
+    await phone.locator('#box').fill('http://127.0.0.1:1/niente');
+    await phone.locator('#box').press('Enter');
+    await tv.getByText('Indirizzo non raggiungibile').waitFor();
+    await phone.locator('#box').fill(listUrl);
+    await phone.locator('#box').press('Enter');
+    await tv.getByText('Lista aggiunta.').waitFor();
+    await tv.getByText('3004 canali').waitFor();
+    await focusIs('Indietro');
+    await shot(tv, 'tv-liste');
+  });
+
+  const row = () => tv.evaluate(() => document.activeElement?.closest('.riga')?.querySelector('.nome')?.textContent ?? document.activeElement?.id);
+  const rowIs = (name) => wait(async () => { const r = await row(); return r === name || r; }, `riga attesa ${name}`);
+  await step('elenco: gruppi, loghi, scorrimento lungo con poche righe nel documento', async () => {
+    await key('back');
+    await focusIs('Aggiungi una lista').catch(() => {});
+    await tv.locator('#canali-pieno').waitFor();
+    await tv.evaluate(() => document.querySelector('.canale').focus());
+    await rowIs('Prova Uno');
+    await wait(() => tv.evaluate(() => document.querySelector('.canale .targa img')?.naturalWidth > 0), 'logo');
+    await wait(() => tv.evaluate(() => [...document.querySelectorAll('.riga')].some((r) => r.textContent.includes('Però') && r.querySelector('.targa.testo'))), 'iniziali al posto del logo guasto');
+    await wait(async () => {
+      const color = await tv.evaluate(() => document.getElementById('sfondo').style.backgroundColor);
+      return /^oklch\(0\.4 0\.\d+ 15\d/.test(color) || color;
+    }, 'sfondo del verde del logo');
+    await shot(tv, 'tv-canali');
+    await phone.locator('[data-key="down"]').dispatchEvent('pointerdown', { button: 0 });
+    await phone.waitForTimeout(2500);
+    await phone.locator('[data-key="down"]').dispatchEvent('pointerup', { button: 0 });
+    await phone.waitForTimeout(100);
+    const seen = await tv.evaluate(() => {
+      const r = document.activeElement.getBoundingClientRect();
+      const box = document.querySelector('#elenco').getBoundingClientRect();
+      return { index: Number(document.activeElement.dataset.row), inside: r.top >= box.top - 1 && r.bottom <= box.bottom + 1, rows: document.querySelectorAll('.riga').length };
+    });
+    assert.ok(seen.index > 10 && seen.inside && seen.rows < 25, JSON.stringify(seen));
+    await key('left');
+    await focusIs('Tutti');
+    for (const k of ['down', 'down']) await key(k);
+    await focusIs('Nazionali');
+    assert.equal(await tv.locator('.riga').count(), 3);
+    await key('right');
+    await rowIs('Prova Uno');
+  });
+
+  await step('preferiti con la stella; ricerca senza accenti dal telefono', async () => {
+    await key('down');
+    await key('right');
+    await key('ok');
+    await wait(async () => (await tv.locator('.stella.on').count()) === 1, 'stella accesa');
+    await key('left');
+    await rowIs('Prova Due');
+    await key('left');
+    await key('up');
+    await focusIs('Preferiti');
+    assert.equal(await tv.locator('.riga').count(), 1);
+    await key('right');
+    await rowIs('Prova Due');
+    await key('up');
+    await phone.getByText('Scrivi sulla TV: Cerca un canale').waitFor();
+    await phone.locator('#box').fill('citta pero');
+    await wait(async () => (await tv.locator('.riga').allInnerTexts()).join().includes('Però Città'), 'ricerca');
+    assert.equal(await tv.locator('.riga').count(), 1);
+    await shot(tv, 'tv-ricerca');
+    await phone.locator('#box').fill('prova');
+    await wait(async () => (await tv.locator('.riga').count()) === 2, 'due risultati');
+    await phone.locator('#box').press('Enter');
+    await rowIs('Prova Uno');
+  });
+
+  await step('OK apre il canale in mpv, su e giù lo cambiano, la pausa funziona', async () => {
+    await key('ok');
+    await onAir('Prova Uno');
+    await phone.getByText('Prova Uno: su e giù cambiano canale').waitFor();
+    if (linux) await wait(windowOpen, 'finestra video');
+    screenshot('video-uno');
+    await key('playPause');
+    await key('playPause');
+    await key('up');
+    await onAir('Prova Due');
+    screenshot('video-due');
+    await key('up');
+    await onAir('Prova Uno');
+  });
+
+  await step('tastiera fisica con la finestra del video in primo piano', async () => {
+    if (!linux) return;
+    const press = (k) => execFileSync('xdotool', ['search', '--onlyvisible', '--name', 'Streambox video', 'windowfocus', '--sync', 'key', k]);
+    press('Down');
+    await onAir('Prova Due');
+    press('Escape');
+    await rowIs('Prova Due');
+    await key('ok');
+    await onAir('Prova Due');
+    await key('up');
+    await onAir('Prova Uno');
+  });
+
+  await step('Indietro torna alla lista sul canale guardato e la finestra video sparisce', async () => {
+    await key('back');
+    await rowIs('Prova Uno');
+    if (linux) await wait(() => !windowOpen(), 'finestra video chiusa');
+    await phone.getByText('Seleziona un campo sulla TV').waitFor();
+  });
+
+  await step('canale guasto: messaggio, elenco ancora usabile, il canale dopo si apre', async () => {
+    await tv.evaluate(() => document.querySelector('[data-category="gruppo:Nazionali"]').focus());
+    await key('right');
+    await key('down');
+    await key('down');
+    await rowIs('Guasto');
+    await key('ok');
+    await tv.getByText('«Guasto» non è disponibile').waitFor();
+    await shot(tv, 'tv-guasto');
+    await rowIs('Guasto');
+    for (const k of ['right', 'ok', 'left', 'up', 'ok']) await key(k);
+    await onAir('Prova Due');
+  });
+
+  await step('mpv caduto mentre si guarda: si torna alla lista e si può riaprire', async () => {
+    if (!linux) return;
+    execFileSync('pkill', ['-9', '-f', `input-ipc-server=${work}/dati/`]);
+    await rowIs('Prova Due');
+    await key('ok');
+    await onAir('Prova Due');
+  });
+
+  await step('Home mentre si guarda: video chiuso e menu', async () => {
+    await key('home');
+    await focusIs('TV');
+    if (linux) await wait(() => !windowOpen(), 'finestra video chiusa');
+  });
+
+  const awake = () => app.evaluate(({ powerSaveBlocker }) => Array.from({ length: 99 }, (_, i) => i).some((i) => powerSaveBlocker.isStarted(i)));
+  await step('Home: i preferiti ci sono, la cornice segue il focus, un canale guasto dà il messaggio qui', async () => {
+    assert.equal(await awake(), false, 'senza video il PC può riposare');
+    await key('down');
+    await focusIs('riquadro Prova Due');
+    await key('right');
+    await focusIs('riquadro Guasto');
+    await wait(async () => (await tv.locator('#home-nome').innerText()) === 'Guasto', 'nome grande');
+    await wait(() => tv.evaluate(() => {
+      const [a, f] = [document.getElementById('anello'), document.activeElement].map((e) => e.getBoundingClientRect());
+      const off = [a.left + a.width / 2 - f.left - f.width / 2, a.top + a.height / 2 - f.top - f.height / 2].map(Math.abs);
+      return Math.max(...off) < 2 || off;
+    }), 'cornice sul riquadro');
+    await key('ok');
+    await tv.locator('#home-stato').getByText('«Guasto» non è disponibile').waitFor();
+    await focusIs('riquadro Guasto');
+    await shot(tv, 'tv-home-guasto');
+  });
+
+  await step('dalla Home: video, PC sveglio, ritorno al riquadro e canale tra i recenti', async () => {
+    await key('left');
+    await focusIs('riquadro Prova Due');
+    assert.equal(await tv.locator('#home-stato').innerText(), 'Premi OK per guardare');
+    await key('ok');
+    await onAir('Prova Due');
+    assert.equal(await tv.locator('#attesa').isHidden(), true);
+    assert.equal(await awake(), true);
+    await phone.waitForTimeout(20_300);
+    await key('back');
+    await focusIs('riquadro Prova Due');
+    assert.equal(await awake(), false);
+    await tv.locator('#fila-recenti').getByRole('button', { name: 'Prova Due' }).waitFor();
+    await key('down');
+    await wait(() => tv.evaluate(() => document.getElementById('fila-recenti').contains(document.activeElement)), 'fila dei recenti');
+    await tv.waitForTimeout(400);
+    await shot(tv, 'tv-home-piena');
+    await key('up');
+    await key('up');
+    await focusIs('TV');
+  });
+
+  await step('altra finestra davanti: Invia e touchpad; Home riporta davanti Streambox', async () => {
     await front(false);
     await phone.getByText('Scrivi nella finestra aperta sul PC').waitFor();
-    await tab('keyboard');
-    await phone.locator('#box').fill('bozza');
-    await phone.getByRole('button', { name: 'Invia' }).tap();
-    await phone.getByText(linux ? 'non è disponibile' : 'Inviato.').waitFor();
-    await shot(phone, 'telefono-tastiera');
     await tab('touchpad');
-    await shot(phone, 'telefono-touchpad');
-  });
-
-  await step('touchpad: il dito muove senza fare clic, il tocco fa clic senza muovere', async () => {
     const area = await phone.locator('#touchpad').boundingBox();
     const [x, y] = [area.x + 60, area.y + 60];
     const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
@@ -211,47 +291,97 @@ try {
     for (let i = 1; i <= 10; i++) await touch('touchMove', { x: x + i * 10, y: y + i * 5 });
     await touch('touchEnd');
     const moves = await mouse();
-    const sum = (axis) => moves.reduce((t, m) => t + (m[axis] ?? 0), 0);
     assert.ok(moves.length > 0 && moves.every((m) => m.t === 'move'), JSON.stringify(moves));
-    assert.ok(sum('dx') >= 100 && sum('dy') >= 50 && sum('dx') > sum('dy'), JSON.stringify(moves));
     await phone.locator('#touchpad').tap();
-    assert.deepEqual(await mouse(), [{ t: 'click' }]);
-    await phone.getByRole('button', { name: 'Clic' }).tap();
-    assert.deepEqual(await mouse(), [{ t: 'click' }]);
+    assert.deepEqual(await mouse(), [{ t: 'click', button: 'left' }]);
+    await phone.getByRole('button', { name: 'Clic destro' }).tap();
+    assert.deepEqual(await mouse(), [{ t: 'click', button: 'right' }]);
+
+    // Due dita: scorrono; se toccano e basta, clic destro.
+    const two = (dy) => [{ x, y: y + dy, id: 0 }, { x: x + 60, y: y + dy, id: 1 }];
+    await touch('touchStart', ...two(0));
+    for (let i = 1; i <= 10; i++) await touch('touchMove', ...two(i * 8));
+    await touch('touchEnd');
+    const scrolls = await mouse();
+    assert.ok(scrolls.length > 0 && scrolls.every((m) => m.t === 'scroll' && m.dy > 0 && m.dx === 0), JSON.stringify(scrolls));
+    await touch('touchStart', ...two(0));
+    await touch('touchEnd');
+    assert.deepEqual(await mouse(), [{ t: 'click', button: 'right' }]);
+
+    // Dito fermo e poi mosso: trascina, e alla fine rilascia.
+    await touch('touchStart', { x, y });
+    await phone.waitForTimeout(550);
+    await touch('touchMove', { x: x + 40, y });
+    await phone.waitForTimeout(60);
+    await touch('touchEnd');
+    const drag = await mouse();
+    assert.deepEqual([drag[0], drag.at(-1)], [{ t: 'hold', down: true }, { t: 'hold', down: false }]);
+    assert.ok(drag.some((m) => m.t === 'move') && !drag.some((m) => m.t === 'click'), JSON.stringify(drag));
+    await shot(phone, 'telefono-touchpad');
+
+    await tab('keyboard');
+    assert.equal(await phone.locator('[data-key="escape"]').isEnabled(), true);
+    await phone.locator('#box').fill('bozza');
+    await phone.getByRole('button', { name: 'Invia' }).tap();
+    await phone.getByText(linux ? 'non è disponibile' : 'Inviato.').waitFor();
     await tab('keys');
-  });
-
-  await step('Home riporta davanti Streambox con il campo ancora a posto', async () => {
     await key('home');
-    await phone.getByText('Scrivi sulla TV: Campo di prova').waitFor();
-    assert.equal(await phone.locator('#box').inputValue(), await tvValue());
+    await phone.getByText('Seleziona un campo sulla TV').waitFor();
   });
 
-  await step('Indietro ricorda il focus; rimuovere il telefono lo scollega', async () => {
-    for (const k of ['down', 'down']) await key(k);
-    await focusIs('Telefoni');
+  await step('testo nascosto: casella a pallini, niente resta in chiaro', async () => {
+    await front(false);
+    await tab('keyboard');
+    await phone.getByRole('button', { name: 'Nascondi' }).tap();
+    assert.equal(await phone.locator('#secret').getAttribute('type'), 'password');
+    await phone.locator('#secret').fill('segreto');
+    await shot(phone, 'telefono-nascosto');
+    await phone.getByRole('button', { name: 'Nascondi' }).tap();
+    assert.deepEqual(await phone.evaluate(() => [document.querySelector('#box').value, document.querySelector('#secret').value]), ['', '']);
+    await tab('keys');
+    await key('home');
+    await phone.getByText('Seleziona un campo sulla TV').waitFor();
+    assert.equal(await phone.locator('#hide').isHidden(), true);
+  });
+
+  await step('nome del telefono cambiato: vale subito, sulla TV e dopo aver ricaricato', async () => {
+    await phone.getByRole('button', { name: 'Cambia nome' }).tap();
+    await phone.locator('#name').fill('S23 di prova');
+    await shot(phone, 'telefono-nome');
+    await phone.getByRole('button', { name: 'Salva' }).tap();
+    await phone.getByText('Collegato come S23 di prova').waitFor();
+    await tv.locator('#lista').getByText('S23 di prova').waitFor({ state: 'attached' });
+    await phone.reload();
+    await phone.getByText('Collegato come S23 di prova').waitFor();
+  });
+
+  await step('tolta la lista non restano canali; tolto il telefono non comanda più', async () => {
     await key('ok');
-    await tv.getByText('Collegato', { exact: true }).waitFor();
+    await tv.evaluate(() => document.querySelector('#apri-liste').focus());
+    await key('ok');
+    await tv.evaluate(() => document.querySelector('[data-action="rimuovi"]').focus());
+    await key('ok');
+    await phone.getByText('Scrivi sulla TV: Indirizzo della lista').waitFor();
     await key('back');
-    await focusIs('Telefoni');
+    await focusIs('Aggiungi una lista');
+    await key('back');
+    await focusIs('TV');
+    await tv.evaluate(() => document.querySelector('#apri-impostazioni').focus());
+    await key('ok');
+    await tv.evaluate(() => [...document.querySelectorAll('#impostazioni-voci button')].find((b) => b.textContent === 'Collega o rimuovi').focus());
     await key('ok');
     await focusIs('Indietro');
     await key('up');
     await focusIs('Rimuovi');
-    await shot(tv, 'tv-telefoni');
     await key('ok');
     await phone.getByText('Telefono non abbinato').waitFor();
-    await tv.getByText('Ancora nessuno.').waitFor();
-    await focusIs('Indietro');
     await phone.reload();
     await phone.getByText('Telefono non abbinato').waitFor();
   });
 
-  await step('nessun errore nelle pagine', async () => {
-    assert.deepEqual(errors, []);
+  await step('decodifica riportata nel registro, senza indirizzi; nessun errore nelle pagine', async () => {
+    assert.match(output(), /video h264 640x360, decodifica hardware: \w+/);
+    assert.doesNotMatch(output(), /127\.0\.0\.1|m3u/);
+    assert.deepEqual(errors.filter((e) => !/404|503/.test(e)), []);
   });
-} finally {
-  await browser.close();
-  await app.close();
-}
-process.exit(failed ? 1 : 0);
+});

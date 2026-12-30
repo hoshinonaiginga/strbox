@@ -1,23 +1,44 @@
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, shell } from 'electron';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
-import type { Applied, Field, PhonesInfo } from '../shared/protocol.ts';
+import type { Applied, Field, MenuId, NavAction, PhonesInfo, Place, Section, SettingsInfo, SourceInfo, Style, Title, TitleDetail } from '../shared/protocol.ts';
+import { Addons } from './addons.ts';
+import { SiteBrowser } from './browser.ts';
+import { Connection } from './connection.ts';
 import { DeviceStore } from './devices.ts';
+import { Fixtures } from './fixtures.ts';
 import { createInput } from './input.ts';
+import { Library } from './library.ts';
+import { Mpv } from './mpv.ts';
 import { lanAddresses } from './network.ts';
+import { Page } from './page.ts';
 import { Pairing } from './pairing.ts';
+import { Player } from './player.ts';
+import { powerOff } from './power.ts';
+import { Progress } from './progress.ts';
 import { RemoteServer } from './server.ts';
+import { findService, serviceList, serviceUrl } from './services.ts';
+import { Settings } from './settings.ts';
+import { cleanSource, isFile, reachable, SourceError, UNREACHABLE } from './source.ts';
+import { isTmdbKey, Tmdb } from './tmdb.ts';
+import { startTool, Upkeep } from './upkeep.ts';
 
 const PORT = Number(process.env.STREAMBOX_PORT) || 8787;
 const TEST_PAGE = 'https://www.google.com/';
+/** Tipi di add-on che trasmettono in diretta: niente avanti e indietro, niente ripresa. */
+const LIVE = new Set(['tv', 'channel', 'events']);
 
-let win: BrowserWindow | null = null;
+/** Voce di avvio automatico, la stessa descritta in SETUP-WINDOWS.md. */
+const LOGIN = { path: process.execPath, args: [`"${app.getAppPath()}"`] };
+const LOGIN_NAME = 'Streambox';
+const openAtLogin = () => (process.platform === 'win32'
+  ? app.getLoginItemSettings(LOGIN).launchItems.some((i) => i.name === LOGIN_NAME && i.enabled) : null);
 
 function createWindow(): BrowserWindow {
   const w = new BrowserWindow({
     title: 'Streambox',
     fullscreen: true,
-    backgroundColor: '#10141b',
+    backgroundColor: '#2f3237',
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -29,6 +50,11 @@ function createWindow(): BrowserWindow {
   w.webContents.on('will-navigate', (event) => event.preventDefault());
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.session.setPermissionRequestHandler((_wc, _permission, done) => done(false));
+  // Per ricavare il colore dai loghi la pagina deve poterne leggere i punti: il permesso vale solo per le immagini.
+  w.webContents.session.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'], types: ['image'] }, (details, done) => {
+    const kept = Object.entries(details.responseHeaders ?? {}).filter(([name]) => name.toLowerCase() !== 'access-control-allow-origin');
+    done({ responseHeaders: { ...Object.fromEntries(kept), 'Access-Control-Allow-Origin': ['*'] } });
+  });
   w.webContents.on('render-process-gone', (_event, details) => {
     if (details.reason !== 'clean-exit') w.webContents.reload();
   });
@@ -38,33 +64,157 @@ function createWindow(): BrowserWindow {
 async function run(): Promise<void> {
   Menu.setApplicationMenu(null);
 
-  const devices = new DeviceStore(join(app.getPath('userData'), 'telefoni.json'));
+  const dataDir = app.getPath('userData');
+  const devices = new DeviceStore(join(dataDir, 'telefoni.json'));
   const pairing = new Pairing();
   const input = await createInput();
   let serverError: string | null = null;
 
   const w = createWindow();
-  win = w;
   const toTv = (channel: string, arg: unknown) => {
     if (!w.isDestroyed()) w.webContents.send(channel, arg);
   };
 
-  const server = new RemoteServer({
+  // Aperta in sottofondo, come all'accensione, la finestra resta dietro ma Electron la dà per attiva: decide Windows.
+  const isInFront = () => !w.isDestroyed() && (input.isForeground(w.getNativeWindowHandle()) ?? w.isFocused());
+  /** La finestra ci mette un attimo a tornare davanti: i tasti premuti intanto sono già per lei. */
+  let returning = 0;
+  const bringToFront = () => {
+    if (w.isDestroyed() || isInFront()) return;
+    returning = Date.now() + 1000;
+    input.allowForeground();
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+    server.broadcastState();
+  };
+  app.on('second-instance', bringToFront);
+
+  const library = new Library(dataDir, () => toTv('library', library.info()));
+  const mpv = new Mpv(dataDir);
+  app.on('will-quit', () => mpv.quit());
+  const settings = new Settings(join(dataDir, 'impostazioni.json'));
+  const addons = new Addons(join(dataDir, 'fonti.json'), () => toTv('sources', sourcesInfo()), process.env.STREAMBOX_CINEMETA);
+  const tmdb = new Tmdb(() => settings.tmdb, () => settings.services);
+  const sourcesInfo = (): SourceInfo[] => [
+    ...(tmdb.active ? [{ id: 'tmdb', name: 'TMDB', host: 'themoviedb.org', place: 'film' as const, kind: 'tmdb' as const, fixed: false }] : []), ...addons.info(),
+  ];
+  const progress = new Progress(join(dataDir, 'film.json'));
+  const fixtures = new Fixtures(join(dataDir, 'partite.json'), () => settings.teams, () => toTv('sport', fixtures.info()));
+  const wantsSport = () => !settings.hidden.includes('sport');
+  const connection = new Connection((state) => {
+    toTv('network', state);
+    // Tornato internet, si recupera quello che all'avvio non si era potuto scaricare.
+    if (state === 'ok') { void library.refreshAll(); void addons.refresh(); if (wantsSport()) void fixtures.retryNow(); }
+  });
+  app.on('will-quit', () => connection.close());
+  // Con un canale aperto lo schermo non si spegne e il PC non si sospende. Vale solo in quel momento: Windows non viene modificato.
+  let awake: number | null = null;
+  const stayAwake = (on: boolean) => {
+    if (on && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep');
+    if (!on && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+  };
+  const player = new Player(mpv, (info) => {
+    toTv('player', info);
+    stayAwake(info.channel !== null);
+    if (!info.channel) bringToFront();
+    if (info.error) void connection.check();
+    server.broadcastState();
+  });
+  player.onSeen = (id) => { if (library.find([id]).length > 0) library.addRecent(id); };
+  let film: { title: Title; video: string; next: string | null } | null = null;
+  player.onProgress = (id, position, duration) => { if (film?.video === id) progress.mark(film.title, id, position, duration, film.next); };
+
+  const page = new Page(w, (playing) => {
+    stayAwake(playing);
+    server.broadcastState();
+  }, (error) => {
+    toTv('youtube-closed', error);
+    if (error) void connection.check();
+  }, () => toTv('nav', 'home'));
+
+  const browser = new SiteBrowser(dataDir, join(__dirname, 'site-ring.js'), (error) => {
+    toTv('site-closed', error);
+    bringToFront();
+  });
+  app.on('will-quit', () => browser.close());
+  const openSite = (url: string, name: string) => {
+    input.allowForeground();
+    if (!browser.open(url, name)) void shell.openExternal(url);
+  };
+
+  const upkeep = new Upkeep({
+    lists: () => library.sources(), busy: () => player.channel !== null || page.isOpen || browser.isOpen, refresh: (id) => library.refresh(id), start: startTool(join(__dirname, 'strumenti')),
+  });
+  const upkeepTimer = setInterval(() => {
+    if (connection.state !== 'ok') return;
+    upkeep.tick();
+    if (wantsSport()) void fixtures.refresh();
+  }, 30_000);
+  app.on('will-quit', () => { clearInterval(upkeepTimer); upkeep.stop(); });
+
+  /** Prova nell'ordine: lista di canali, add-on, sito. */
+  async function addSource(text: string, place: Place): Promise<string | null> {
+    try {
+      const url = cleanSource(text.trim().replace(/^stremio:\/\//i, 'https://'));
+      if (!url) throw new SourceError('Scrivi o incolla l\'indirizzo.');
+      if (isTmdbKey(text.trim())) {
+        const problem = await tmdb.check(text.trim());
+        if (problem) return problem;
+        settings.tmdb = text.trim();
+        toTv('sources', sourcesInfo());
+        return null;
+      }
+      if (place === 'sport' && (isFile(url) || /\.m3u8?($|\?)|\/get\.php\?/i.test(url))) return await library.add(url, 'sport');
+      if (!URL.canParse(url)) throw new SourceError('Questo indirizzo non è valido.');
+      if (await addons.add(url, place)) return null;
+      if (place === 'film') {
+        throw new SourceError(await reachable(url) ? 'Qui non c\'è un add-on di Stremio. L\'indirizzo giusto finisce di solito con /manifest.json.' : UNREACHABLE);
+      }
+      if (await library.add(url, 'sport') === null) return null;
+      if (!await reachable(url)) throw new SourceError(UNREACHABLE);
+      addons.addSite(url, new URL(url).hostname.replace(/^www\./, ''), place);
+      return null;
+    } catch (error) {
+      return error instanceof SourceError ? error.message : 'Non riesco a salvare questa fonte su questo PC.';
+    }
+  }
+
+  const settingsInfo = (): SettingsInfo => ({ style: settings.style, hidden: settings.hidden, services: serviceList(settings.services), openAtLogin: openAtLogin(), version: app.getVersion() });
+
+  const server: RemoteServer = new RemoteServer({
     port: PORT,
     phoneDir: join(__dirname, 'phone'),
     devices,
     pairing,
     input,
     tv: {
-      isInFront: () => !w.isDestroyed() && w.isFocused(),
-      nav: (action) => toTv('nav', action),
-      setField: (msg) => toTv('field-set', msg),
-      bringToFront: () => {
-        if (w.isDestroyed()) return;
-        if (w.isMinimized()) w.restore();
-        w.show();
-        w.focus();
+      isInFront: () => !w.isDestroyed() && (isInFront() || player.channel !== null || Date.now() < returning),
+      watching: () => player.channel && { name: player.channel.name, kind: player.channel.kind ?? 'diretta' },
+      page: () => (page.isOpen ? 'YouTube' : null),
+      pageKey: (key) => page.key(key),
+      pageText: async (text) => { page.search(text); return true; },
+      playPause: () => {
+        if (page.isOpen) { page.key('playPause'); return true; }
+        const watching = player.channel !== null;
+        player.key('playPause');
+        return watching;
       },
+      siteKey: (key) => browser.isOpen && browser.key(key),
+      nav: (action) => {
+        if (action === 'home') browser.close();
+        if (page.isOpen) {
+          page.key(action);
+          if (action === 'home') toTv('nav', action);
+          return;
+        }
+        // Mentre si guarda, i tasti comandano il video; Home lo chiude e va anche al menu.
+        const watching = player.channel !== null;
+        player.key(action);
+        if (!watching || action === 'home') toTv('nav', action);
+      },
+      setField: (msg) => toTv('field-set', msg),
+      bringToFront,
     },
     onPhonesChanged: () => void pushPhones(),
     onPaired: (name) => toTv('paired', name),
@@ -93,13 +243,78 @@ async function run(): Promise<void> {
     toTv('phones', info);
   }
 
-  w.on('focus', () => server.broadcastState());
+  w.on('focus', () => { returning = 0; server.broadcastState(); });
   w.on('blur', () => server.broadcastState());
 
   ipcMain.on('field', (_e, field: Field | null, applied?: Applied) => server.fieldChanged(field, applied));
   ipcMain.on('revoke', (_e, id: string) => server.revoke(id));
+  ipcMain.handle('get-library', () => library.info());
+  ipcMain.handle('add-list', (_e, source: string, section: Section) => library.add(source, section));
+  ipcMain.handle('refresh-list', (_e, id: string) => library.refresh(id));
+  ipcMain.on('remove-list', (_e, id: string) => library.remove(id));
+  ipcMain.on('toggle-favorite', (_e, id: string) => library.toggleFavorite(id));
+  ipcMain.on('play', (_e, ids: string[], index: number) => {
+    const queue = library.find(ids);
+    player.play(queue, queue.findIndex((c) => c.id === ids[index]));
+  });
+  ipcMain.handle('get-sources', sourcesInfo);
+  ipcMain.handle('add-source', (_e, text: string, place: Place) => addSource(text, place));
+  ipcMain.on('remove-source', (_e, id: string) => {
+    if (id !== 'tmdb') { addons.remove(id); return; }
+    settings.tmdb = null;
+    toTv('sources', sourcesInfo());
+  });
+  ipcMain.on('open-site', (_e, id: string) => { const url = addons.site(id); if (url) openSite(url, new URL(url).hostname); });
+  ipcMain.on('open-service', (_e, id: string, title?: string) => { const s = findService(id); if (s) openSite(serviceUrl(s, title), s.name); });
+  const italian = (place: Place) => place === 'film' && tmdb.active;
+  ipcMain.handle('get-types', (_e, place: Place) => {
+    const types = addons.types(place);
+    if (!italian(place)) return types;
+    return [{ type: 'movie', name: 'Film' }, { type: 'series', name: 'Serie' }, ...types.filter((t) => t.type !== 'movie' && t.type !== 'series')];
+  });
+  ipcMain.handle('get-shelves', (_e, place: Place, type: string, searching: boolean) => [
+    ...(italian(place) ? tmdb.shelves(type, searching) : []), ...addons.shelves(place, type, searching, !italian(place)),
+  ]);
+  ipcMain.handle('get-titles', (_e, shelf: string, search?: string) => (shelf.startsWith('tmdb/') ? tmdb : addons).titles(shelf, search).catch(() => null));
+  ipcMain.handle('get-resume', () => progress.list());
+  ipcMain.handle('get-detail', async (_e, type: string, id: string): Promise<TitleDetail | null> => {
+    const known = tmdb.active && /^(tmdb:|tt)/.test(id) ? await tmdb.detail(type, id).catch(() => null) : null;
+    const detail = known ?? await addons.detail(type, id);
+    return detail && { ...detail, links: addons.hasLinks(type, detail.episodes[0]?.id ?? detail.video) };
+  });
+  ipcMain.handle('get-streams', (_e, type: string, video: string) => addons.streams(type, video));
+  ipcMain.handle('get-position', (_e, video: string) => progress.position(video));
+  ipcMain.on('play-stream', (_e, key: string, title: Title, video: string, name: string, fromStart: boolean, next: string | null) => {
+    const target = addons.target(key);
+    if (target?.kind === 'youtube') page.video(target.id);
+    if (target?.kind === 'pagina') openSite(target.url, name);
+    if (target?.kind !== 'link') return;
+    film = { title, video, next };
+    player.play([{
+      id: video, name, logo: title.image, url: target.url, userAgent: null, referrer: null, headers: target.headers, subtitles: target.subtitles,
+      ...(LIVE.has(title.type) ? {} : { kind: 'film', from: fromStart ? 0 : progress.position(video) }),
+    }], 0);
+  });
+  ipcMain.on('search-youtube', (_e, text: string) => page.search(text));
+  ipcMain.handle('get-settings', settingsInfo);
+  ipcMain.on('set-style', (_e, style: Style) => { settings.style = style; });
+  ipcMain.on('set-hidden', (_e, hidden: MenuId[]) => { settings.hidden = hidden; });
+  ipcMain.on('set-services', (_e, mine: string[]) => { settings.services = mine; });
+  ipcMain.handle('get-sport', () => fixtures.info());
+  ipcMain.on('toggle-team', (_e, id: string) => {
+    const { teams } = settings;
+    settings.teams = teams.includes(id) ? teams.filter((t) => t !== id) : [...teams, id];
+    toTv('sport', fixtures.info());
+  });
+  ipcMain.handle('get-network', () => connection.state);
+  ipcMain.handle('set-open-at-login', (_e, open: boolean) => {
+    if (process.platform === 'win32') app.setLoginItemSettings({ ...LOGIN, name: LOGIN_NAME, openAtLogin: open });
+    return settingsInfo();
+  });
+  ipcMain.on('player-key', (_e, action: NavAction | 'playPause') => player.key(action));
   ipcMain.on('open-browser', () => void shell.openExternal(TEST_PAGE));
   ipcMain.on('quit', () => app.quit());
+  ipcMain.handle('power-off', powerOff);
   ipcMain.handle('get-phones', phonesInfo);
 
   // Con la schermata aperta si tiene aggiornato il codice (scade) e l'indirizzo (può cambiare).
@@ -125,12 +340,16 @@ async function run(): Promise<void> {
   }
 
   await w.loadFile(join(__dirname, 'tv', 'index.html'));
+  bringToFront();
+  void connection.check();
+  void library.refreshAll();
+  void addons.refresh();
+  if (wantsSport()) void fixtures.refresh();
 }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => win?.focus());
   app.on('window-all-closed', () => app.quit());
   void app.whenReady().then(run).catch((error: unknown) => {
     console.error('Avvio non riuscito:', error);

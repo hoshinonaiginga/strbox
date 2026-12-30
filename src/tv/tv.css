@@ -1,50 +1,266 @@
+@font-face {
+  font-family: Archivo; src: url('archivo-latin-ext.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%;
+  unicode-range: U+100-130, U+132-151, U+154-17F, U+18F, U+192, U+1A0-1A1, U+1AF-1B0, U+1C4-1DC, U+1E6-1E7, U+1EA-1EB, U+1FC-21B, U+237, U+259, U+2C7, U+2C9, U+2DD, U+1E24-1E25, U+1E62-1E63, U+1E6C-1E6D, U+1E80-1E85, U+1E9E, U+1EF2-1EF9;
+}
+@font-face {
+  font-family: Archivo; src: url('archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%;
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212;
+}
+
 /* Misure in vh: la schermata resta uguale con qualunque ingrandimento impostato in Windows. */
 :root {
   color-scheme: dark;
-  --bg: #10141b;
-  --surface: #202836;
-  --text: #f3f5f8;
-  --quiet: #aeb8c7;
-  --focus: #ffc24b;
+  --surface: rgb(255 255 255 / .12);
+  --text: #fff;
+  --quiet: rgb(255 255 255 / .76);
+  --ink: #141414;
+  --ease: cubic-bezier(.2, .8, .2, 1);
   font-size: 3vh;
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
-body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; line-height: 1.35; }
+body { background: #2f3237; color: var(--text); font-family: Archivo, 'Segoe UI', system-ui, sans-serif; line-height: 1.35; }
+
+/* Animazioni: solo trasparenza e posizione, che gestisce la scheda grafica, più questo fondo a tinta unita. A schermo fermo non gira nulla. */
+#sfondo { position: fixed; inset: 0; background-color: oklch(0.32 0.012 260); transition: background-color .45s linear; will-change: transform; contain: strict; }
+@keyframes sale { from { transform: translateY(4vh); opacity: 0; } }
+@keyframes appare { from { opacity: 0; } }
+@keyframes scorre { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
 
 /* Margine di sicurezza: molte TV tagliano i bordi. */
-.screen { height: 100%; padding: 5vh 5vw; display: flex; flex-direction: column; gap: 4vh; }
-h1 { font-size: 2.1rem; font-weight: 600; }
-h2 { font-size: 1.3rem; font-weight: 600; }
+.screen { position: relative; height: 100%; padding: 5vh 5vw; display: flex; flex-direction: column; gap: 4vh; animation: appare .2s linear backwards; }
+h1 { font-size: 2.1rem; font-weight: 700; font-stretch: 105%; }
+h2 { font-size: 1.05rem; font-weight: 600; }
 .quiet { color: var(--quiet); }
 .line { display: flex; gap: 1.6vw; }
 .screen > .line:last-child { margin-top: auto; }
+#spegnimento { justify-content: center; }
+#spegnimento > .line:last-child { margin-top: 0; }
 
 label { display: block; margin-bottom: 1vh; color: var(--quiet); }
 button, input {
   font: inherit; color: var(--text); background: var(--surface);
-  border: 0; border-radius: 1.2vh; padding: 1.8vh 2vw; outline: 0;
+  border: 0; border-radius: .8vh; padding: 1.8vh 2vw; outline: 0;
 }
 button { min-width: 12vw; }
 input { flex: 1; min-width: 0; font-size: 1.3rem; }
 input::placeholder { color: var(--quiet); }
-button:focus { background: var(--focus); color: #17130a; }
-input:focus { box-shadow: 0 0 0 .6vh var(--focus); }
+button:focus { background: #fff; color: var(--ink); }
+input:focus { box-shadow: 0 0 0 .6vh #fff; }
 
-#tiles button { flex: 1; padding-block: 5vh; }
-#esito { font-size: 1.3rem; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
+.nascosta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.targa { flex: none; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; background: #f4f4f2; border-radius: .6vh; }
+.targa img { width: 100%; height: 100%; object-fit: contain; }
+.targa.scura { background: #232323; }
+.targa.testo { background: #232323; color: #fff; font-weight: 700; }
+
+/* Il nome sta nello stesso punto nella Home e all'apertura del canale: passando dall'una all'altra resta fermo. */
+#home, #video { animation: none; }
+.scena { position: absolute; left: 5vw; right: 5vw; bottom: 53vh; }
+.nome-grande { font-weight: 800; line-height: .95; letter-spacing: -.03em; margin-left: -.04em; padding-bottom: .05em; overflow-wrap: anywhere; }
+.stato { font-size: 1.25rem; font-weight: 500; margin-top: 1.4vh; min-height: 1.35em; }
+
+#menu { display: flex; gap: 1vw; margin-left: -1.2vw; animation: appare .3s linear backwards; }
+#menu button { min-width: 0; white-space: nowrap; background: none; padding: 1.1vh 1.2vw; font-size: 1.05rem; font-weight: 500; }
+#menu button:focus { background: #fff; }
+
+#file { position: absolute; left: 5vw; right: 0; top: 51vh; animation: sale .42s var(--ease) backwards; }
+#file section { position: relative; height: 23vh; padding-right: 5vw; }
+#file h2 { height: 3.6vh; line-height: 3.6vh; margin-bottom: 1.9vh; }
+.fila { display: flex; gap: 2.2vh; width: max-content; will-change: transform; }
+.fila, .anello, #scaffali-file { transition: transform .22s var(--ease); }
+.riquadro, .riquadro:focus { flex: none; min-width: 0; padding: 0; background: none; }
+.riquadro .targa { width: 23.4vh; height: 13.2vh; }
+.riquadro .targa img { width: 62%; height: 62%; }
+.riquadro .testo { padding: 1vh; font-size: .95rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+/* Numero e nome servono solo allo stile Televideo. */
+.riquadro b, .riquadro .nome { display: none; }
+/* La cornice è una sola e scivola tra i riquadri: si muove lei, non si ridisegna la fila. */
+.anello { position: absolute; left: -1.3vh; top: -1.3vh; width: 26vh; height: 15.8vh; border: .7vh solid #fff; border-radius: 1.6vh; opacity: 0; will-change: transform; pointer-events: none; }
+#file:has(.riquadro:focus) .anello, #scaffali:has(.riquadro:focus) .anello { opacity: 1; }
+#home-vuota { font-size: 1.15rem; color: var(--quiet); }
+
+#attesa { position: absolute; left: 5vw; bottom: 47vh; width: 30vw; height: .7vh; border-radius: 1vh; overflow: hidden; background: rgb(255 255 255 / .25); animation: appare .4s .3s linear backwards; }
+#attesa div { width: 25%; height: 100%; border-radius: inherit; background: #fff; animation: scorre 1.5s ease-in-out infinite; }
+
+#canali-pieno { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.5vh; }
+#canali-nessuna { display: grid; gap: 4vh; justify-items: start; }
+#cerca-form { align-items: center; gap: 3vw; }
+#canali-messaggio { min-height: 1.35em; font-weight: 600; }
+.due { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 2.6fr; gap: 3vw; }
+/* Il margine interno lascia spazio al bordo del focus dentro le zone che scorrono. */
+#categorie, .gruppi { overflow: hidden; display: flex; flex-direction: column; gap: 1vh; }
+#categorie button, .gruppi button { flex: none; width: 100%; text-align: left; background: none; padding-block: 1.3vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#categorie .scelta, .gruppi .scelta { background: var(--surface); }
+#categorie button:focus, .gruppi button:focus { background: #fff; }
+#elenco { position: relative; overflow: clip; }
+.riga { position: absolute; left: 0; right: 0; height: 9vh; display: flex; gap: 1vw; }
+.canale { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1.6vw; padding: 0 1.4vw; text-align: left; }
+.canale .nome { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.15rem; font-weight: 500; }
+.canale .numero { flex: none; width: 2.6em; text-align: right; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.canale:focus .numero { color: inherit; }
+.canale .targa { width: 11.6vh; height: 6.6vh; padding: .8vh; }
+.stella { min-width: 0; width: 9vh; padding: 0; font-size: 1.6rem; line-height: 1; color: var(--quiet); }
+.stella.on { color: #fff; }
+.stella:focus { color: var(--ink); }
+
+/* Scelte affiancate: quella attiva resta segnata anche senza focus. */
+.scelte { align-items: center; }
+.scelte button { min-width: 0; white-space: nowrap; }
+.scelta:not(:focus) { box-shadow: inset 0 -.5vh 0 #fff; }
+#categorie .scelta, .gruppi .scelta { box-shadow: none; }
+
+/* Film e serie. Le misure di locandine e file sono anche in titles.ts. */
+#titoli { padding-bottom: 0; gap: 2.4vh; }
+.barra { align-items: center; }
+.barra h1 { white-space: nowrap; }
+#titoli-tipi:empty { display: none; }
+/* Con tanti servizi la fila scorre, e la ricerca resta usabile. */
+#titoli-tipi { flex: 0 1 auto; min-width: 0; overflow: hidden; padding: .8vh; margin: -.8vh; }
+#titoli-tipi button { flex: none; }
+#titoli-testo { min-width: 16vw; }
+#titoli-scelto { height: 17vh; }
+#titoli-nome { font-size: 2.9rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#titoli-nota { margin-top: .6vh; }
+/* I margini negativi lasciano posto alla cornice, che sporge dalle locandine. */
+#scaffali { position: relative; flex: 1; min-height: 0; margin: 0 -5vw 0 -2vh; padding-left: 2vh; overflow: clip; }
+#scaffali section { height: 46vh; }
+#scaffali h2 { height: 4vh; line-height: 4vh; margin-bottom: 2vh; }
+#scaffali .anello { left: .7vh; top: 4.7vh; width: 26.6vh; height: 38.6vh; }
+.locandina { position: relative; }
+.riquadro.locandina .targa { width: 24vh; height: 36vh; }
+.riquadro.locandina .targa img { width: 100%; height: 100%; object-fit: cover; }
+.riquadro.film { position: relative; }
+.riquadro.film .targa img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.riquadro progress { position: absolute; left: 1.2vh; bottom: 1.2vh; width: 21.6vh; height: .9vh; appearance: none; border: 0; border-radius: 1vh; overflow: hidden; background: rgb(0 0 0 / .6); }
+.riquadro progress::-webkit-progress-bar { background: none; }
+.riquadro progress::-webkit-progress-value { background: #fff; }
+
+#scheda { gap: 3vh; }
+#scheda-testa { display: flex; gap: 3vw; }
+#scheda-immagine .targa { width: 24vh; height: 36vh; }
+#scheda-immagine .targa img { object-fit: cover; }
+#scheda-nome, #link-nome { font-size: 2.9rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+#scheda-trama { margin-top: 1.4vh; max-width: 62vw; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+#scheda-azioni, #scheda-dove { flex: none; overflow: hidden; margin: -1vh; padding: 1vh; }
+#scheda-azioni button, #scheda-dove button { flex: none; }
+#scheda-dove button:not(:focus) { background: #fff3; }
+
+#servizi-elenco { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.2vh 1.4vw; }
+#servizi-elenco button { text-align: left; font-size: 1.2rem; padding-block: 2.4vh; }
+#informazioni { display: flex; align-items: center; gap: 1.6vw; }
+#informazioni img { flex: none; width: 9vw; }
+#informazioni p { font-size: .8rem; }
+.voci { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1.2vh; }
+.voci button { flex: none; width: 100%; text-align: left; font-size: 1.15rem; padding-block: 1.6vh; }
+.voci small { display: block; font-size: .85rem; opacity: .8; }
+
+#partite { padding-bottom: 0; gap: 2.4vh; }
+#partite-elenco { padding-bottom: 5vh; }
+#partite-elenco h2 { flex: none; margin-top: 1.4vh; }
+#partite-elenco h2:first-child { margin-top: 0; }
+/* Scorrendo verso l'alto si vede anche il giorno. */
+#partite-elenco button { display: grid; grid-template-columns: 5.4em minmax(0, 1fr) auto; align-items: baseline; gap: 1vw; min-height: 7.4vh; scroll-margin-top: 6vh; scroll-margin-bottom: 5vh; }
+#partite-elenco span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#partite-elenco small { font-size: .9rem; }
+.ora { font-weight: 700; font-variant-numeric: tabular-nums; }
+#partita-stemmi:empty { display: none; }
+#partita-stemmi .targa { width: 20vh; height: 20vh; padding: 2vh; }
+#partita-nome { font-size: 2.9rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+#partita-squadre { margin-top: 0 !important; }
+#partita-dove { font-size: 1.15rem; max-width: 62vw; }
+
+#youtube-messaggio { font-size: 1.05rem; }
+#impostazioni { gap: 3vh; }
+#impostazioni-voci { display: grid; gap: 1.8vh; }
+#impostazioni-voci .line { gap: 1.1vw; }
+#impostazioni-voci button { padding: 1.5vh 1.4vw; }
+#impostazioni-voci p { width: 18vw; font-size: 1.15rem; }
+
+#liste-messaggio, #fonti-messaggio { min-height: 1.35em; }
+#fonti-elenco { flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+#fonti-elenco div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#fonti-elenco li { min-height: 7vh; }
+#liste-elenco { flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+#liste-elenco div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.9fr 1fr; gap: 4vw; }
 #abbina { display: flex; gap: 3vw; align-items: flex-start; }
-#qr-box { flex: none; width: 42vh; height: 42vh; background: #fff; border-radius: 1.2vh; overflow: hidden; }
+#qr-box { flex: none; width: 42vh; height: 42vh; background: #fff; border-radius: .8vh; overflow: hidden; }
 #qr { width: 100%; height: 100%; display: block; }
 #steps { display: grid; gap: 1.6vh; }
 #url { font-size: 1.15rem; }
 #code { font-size: 3rem; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 #code.message { font-size: 1.1rem; font-weight: 400; letter-spacing: 0; line-height: 1.35; }
 #errore { font-size: 1.3rem; }
-#lista { list-style: none; padding: 0; display: grid; gap: 1.6vh; margin-top: 2vh; }
-#lista li { display: flex; align-items: center; justify-content: space-between; gap: 1vw; }
-#lista button { min-width: 0; }
-#lista small { display: block; color: var(--quiet); font-size: .8rem; }
+.elenco { list-style: none; padding: 0; display: grid; gap: 1.6vh; }
+#abbinati .elenco { margin-top: 2vh; }
+.elenco li { display: flex; align-items: center; justify-content: space-between; gap: 1vw; }
+.elenco li button { min-width: 0; }
+.elenco small { display: block; color: var(--quiet); font-size: .8rem; }
+
+/* Senza rete: sta sopra a tutto, in basso, finché non torna. */
+#avviso { position: fixed; left: 0; right: 0; bottom: 0; padding: 2.4vh 5vw 5vh; background: #ffd23f; color: #141414; font-size: 1.25rem; font-weight: 600; animation: sale .42s var(--ease) backwards; }
+
+/* --- Stile Televideo: fondo nero, numeri e nomi, colori pieni --- */
+@font-face { font-family: 'B612 Mono'; src: url('b612-mono-400.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'B612 Mono'; src: url('b612-mono-700.woff2') format('woff2'); font-weight: 700; }
+[data-stile=televideo] {
+  --surface: #1c1c1c;
+  --quiet: #c8c8c8;
+  --ink: #000;
+
+  body { background: #000; font-family: 'B612 Mono', Consolas, monospace; font-size: .92rem; }
+  #sfondo { display: none; }
+  button, input, .targa { border-radius: 0; }
+  button:focus { background: #ffe500 !important; color: #000; font-weight: 700; }
+  input:focus { box-shadow: 0 0 0 .6vh #ffe500; }
+  .anello { border-color: #ffe500; border-radius: 0; }
+  .scelta:not(:focus) { box-shadow: inset 0 -.5vh 0 #ffe500; }
+  h1, h2, .nome-grande { font-stretch: normal; letter-spacing: 0; }
+  h2 { color: #4fe3ff; font-weight: 700; }
+  .screen > h1, .barra, #canali-nessuna h1 { background: #1a2be0; padding: 1.8vh 1.4vw; }
+  .screen > h1, .barra h1 { font-size: 1.7rem; text-transform: uppercase; }
+  .barra input, .barra button { background: #000; }
+  #scheda-nome, #link-nome, #titoli-nome, #partita-nome { font-size: 2.1rem; color: #ffe500; font-weight: 700; }
+
+  #home { display: grid; grid-template: 11vh minmax(0, 1fr) 7.6vh / minmax(0, 1fr); gap: 3.4vh; }
+  #home .scena { position: static; grid-row: 1; display: flex; justify-content: space-between; align-items: center; gap: 3vw; background: #1a2be0; padding: 0 1.4vw; }
+  #home .scena::before { content: 'STREAMBOX'; font-size: 2.1rem; font-weight: 700; }
+  #home-nome { display: none; }
+  #home-stato { margin: 0; font-size: 1.2rem; font-weight: 400; text-align: right; }
+  #file { position: static; grid-row: 2; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 4vw; animation: none; }
+  #file section { height: 100%; min-height: 0; padding: 0; overflow: clip; }
+  #file h2 { position: relative; z-index: 1; background: #000; font-size: 1.2rem; margin: 0; height: 6vh; }
+  #file .anello { display: none; }
+  #file .fila { flex-direction: column; gap: 0; width: auto; transition: none; }
+  #file .riquadro { display: flex; align-items: center; height: 7.1vh; padding: 0 1vw; font-size: 1.6rem; white-space: nowrap; text-align: left; }
+  #file .riquadro b { display: block; flex: none; width: 4.2ch; color: #4fe3ff; }
+  #file .riquadro .nome { display: block; overflow: hidden; text-overflow: ellipsis; }
+  #file .riquadro .targa, #file .riquadro progress { display: none; }
+  #fila-recenti h2, #fila-recenti .riquadro b { color: #7dff6a; }
+  #file .riquadro:focus b { color: #000; }
+  #home-vuota { grid-column: 1 / -1; }
+  #menu { grid-row: 3; align-items: center; margin: 0; gap: 0; justify-content: space-between; animation: none; }
+  #menu button { font-size: .95rem; font-weight: 700; padding: 1.4vh .8vw; }
+  #menu button::before { content: ''; display: inline-block; width: .62em; height: .85em; margin-right: .5em; background: var(--tasto); vertical-align: -.05em; }
+  #menu button:nth-child(4n + 1 of :not([hidden])) { --tasto: #ff4b3e; }
+  #menu button:nth-child(4n + 2 of :not([hidden])) { --tasto: #7dff6a; }
+  #menu button:nth-child(4n + 3 of :not([hidden])) { --tasto: #ffe500; }
+  #menu button:nth-child(4n of :not([hidden])) { --tasto: #4fe3ff; }
+  #menu button:focus::before { background: #000; }
+
+  /* Qui il menu sta in basso: l'avviso va in alto. */
+  #avviso { bottom: auto; top: 0; padding: 5vh 5vw 2.4vh; background: #ff4b3e; color: #fff; animation: none; }
+
+  .canale .numero { color: #4fe3ff; }
+  .stella.on { color: #ffe500; }
+  .stella.on:focus { color: #000; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, #sfondo { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; }
+  #attesa div { animation: none !important; width: 100%; opacity: .6; }
+}
