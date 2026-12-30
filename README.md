@@ -90,6 +90,8 @@ Il modo più comodo è scegliere dal telefono: nell'app di YouTube si tocca Cond
 
 Oppure si cerca dal telefono e si sceglie sulla TV con frecce e OK. Sinistra e destra spostano di 10 secondi. Chi vuole il proprio account entra una volta dal Browser.
 
+A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scrive «Si è verificato un problema. Aggiorna». Capita con qualsiasi browser, anche senza uBlock; nelle prove sul SOYO del 30/12/2026 capitava quasi sempre con la finestra senza bordi che usiamo noi, molto meno con una normale. Streambox ricarica da solo la pagina e riprende dallo stesso punto: si vede un'interruzione di qualche secondo, che può ripetersi. Dopo due tentativi a vuoto lascia il messaggio.
+
 ## App per il telefono
 
 `android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller e apre sulla TV i collegamenti condivisi dalle altre app. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.

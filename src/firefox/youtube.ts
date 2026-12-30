@@ -90,11 +90,43 @@ async function fullScreen(): Promise<void> {
   }
 }
 
+const RESUMED = 'streambox-ripreso';
+const RESUMES = 2;
+/** Fin dove si è visto il video, in secondi. */
+let watched = 0;
+
+/**
+ * A chi guarda senza account YouTube a volte manda solo il primo minuto, poi dice «Si è verificato un problema. Aggiorna».
+ * Dal divano non si può: lo facciamo noi, dallo stesso punto. Se si riferma subito, o se il video non è mai partito, resta il messaggio.
+ */
+function resume(): void {
+  const player = document.querySelector<HTMLElement>('.html5-video-player');
+  const error = player?.querySelector<HTMLElement>('.ytp-error');
+  if (!error || !shown(error)) {
+    const at = player?.querySelector('video')?.currentTime ?? 0;
+    if (at > 1 && !player!.classList.contains('ad-showing')) watched = at;
+    return;
+  }
+  if (!watched) return;
+  const at = Math.floor(watched);
+  watched = 0;
+  const url = new URL(location.href);
+  const id = url.searchParams.get('v');
+  const last = JSON.parse(sessionStorage.getItem(RESUMED) ?? 'null') as { id: string | null; at: number; tries: number } | null;
+  const tries = last?.id === id && Math.abs(at - last.at) < 20 ? last.tries + 1 : 1;
+  if (tries > RESUMES) return;
+  sessionStorage.setItem(RESUMED, JSON.stringify({ id, at, tries }));
+  url.searchParams.set('t', `${at}s`);
+  location.replace(url);
+}
+
 export function youtubeTick(arrived: boolean): void {
   if (arrived) {
     ring.current = null;
+    watched = 0;
     if (location.pathname === '/watch') void fullScreen();
   }
+  if (location.pathname === '/watch') resume();
   const dialog = openDialog();
   // Una finestra può comparire a pagina già aperta. Finestre chiuse e pagine lasciate restano lì, nascoste.
   if (dialog && !dialog.contains(ring.current)) ring.focus(answer(dialog));

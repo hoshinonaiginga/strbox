@@ -113,11 +113,17 @@ function pages(name, res, at) {
   }
   if (name.startsWith('watch?')) {
     // Come quello vero: il pulsante risponde subito, ma la pagina ingrandisce il lettore solo quando è pronta. Con "rotto" non lo fa mai.
+    // "fermo" si interrompe dopo qualche secondo, solo la prima volta; "sempre" ogni volta; "guasto" non parte proprio.
     return html(res, `<ytd-app></ytd-app><style>body{margin:0}.html5-video-player{width:800px;height:450px;background:#000}.html5-video-player.pieno{width:100vw;height:100vh}video{width:400px;height:200px}</style>
       <div id="guscio"><div class="html5-video-player"><video src="${at}/filmato.webm" autoplay></video><button class="ytp-fullscreen-button">S</button><a href="/watch?v=dopo" style="display:inline-block;width:40px;height:40px">Dopo</a></div></div>
       <script>const shell = document.getElementById('guscio'); const opened = Date.now();
       document.querySelector('button').onclick = () => shell.requestFullscreen();
-      document.onfullscreenchange = () => shell.firstChild.classList.toggle('pieno', document.fullscreenElement === shell && Date.now() - opened > 1500 && !location.search.includes('rotto'));</script>`);
+      document.onfullscreenchange = () => shell.firstChild.classList.toggle('pieno', document.fullscreenElement === shell && Date.now() - opened > 1500 && !location.search.includes('rotto'));
+      const v = document.querySelector('video'); const ask = new URLSearchParams(location.search); const id = ask.get('v');
+      v.currentTime = parseInt(ask.get('t') ?? 0);
+      const stop = () => { v.removeAttribute('src'); v.load(); v.insertAdjacentHTML('afterend', '<div class="ytp-error" style="width:400px;height:60px;color:#fff">Si è verificato un problema. Aggiorna o riprova più tardi.</div>'); };
+      if (id === 'guasto') stop();
+      else if (id === 'sempre' || (id === 'fermo' && !sessionStorage.fermato)) setTimeout(() => { sessionStorage.fermato = 1; stop(); }, 3500);</script>`);
   }
   return false;
 }
@@ -530,6 +536,19 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       for (let i = 0; i < 2 && !(seen.path === '/watch?v=rotto' && seen.full); i++) await phone.waitForTimeout(4000);
       await inSite((x) => x.path === '/watch?v=rotto' && x.full, 'il pulsante non basta: lettore ingrandito da noi');
       screenshot('youtube-ripiego');
+      const loads = (id) => requests.filter((r) => r.startsWith(`watch?v=${id}`));
+      await phone.evaluate(() => window.streamboxOpen('https://youtu.be/fermo'));
+      await inSite((x) => x.path === '/watch?v=fermo' && x.at > 1, 'video che si interromperà');
+      await inSite((x) => /^\/watch\?v=fermo&t=[1-4]s$/.test(x.path), 'video interrotto: pagina ricaricata dallo stesso punto');
+      await inSite((x) => x.full && x.at > 5 && !x.paused, 'e va avanti, a schermo intero');
+      await phone.evaluate(() => window.streamboxOpen('https://youtu.be/guasto'));
+      await inSite((x) => x.path === '/watch?v=guasto', 'video che non parte');
+      await phone.waitForTimeout(3000);
+      assert.equal(loads('guasto').length, 1, 'non si ricarica un video mai partito');
+      await phone.evaluate(() => window.streamboxOpen('https://youtu.be/sempre'));
+      await wait(() => loads('sempre').length === 3 || loads('sempre'), 'primo tentativo e due ripetuti').catch(() => wait(() => loads('sempre').length === 3 || loads('sempre'), 'primo tentativo e due ripetuti'));
+      await phone.waitForTimeout(5500);
+      assert.equal(loads('sempre').length, 3, 'poi si lascia il messaggio');
       await key('home');
       await wait(() => siteWindow() === '' || 'ancora aperta', 'chiuso');
       // Telefono appena risvegliato: il collegamento sembra aperto ma non passa più nulla.
