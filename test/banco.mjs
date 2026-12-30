@@ -135,8 +135,13 @@ export async function bench({ port, pages, env = () => ({}) }, run) {
       return f?.dataset.tile === '' ? `riquadro ${f.getAttribute('aria-label')}` : f?.textContent || f?.id;
     });
     const focusIs = (name) => wait(async () => { const f = await focused(); return f === name || f; }, `focus atteso su ${name}`);
-    const key = (k) => phone.locator(`[data-key="${k}"]`).tap();
     const tab = (t) => phone.locator(`[data-tab="${t}"]`).tap();
+    // Con un sito aperto davanti ci sono i tasti del browser: quelli che lì mancano stanno in "Tasti".
+    const key = async (k) => {
+      const button = phone.locator(`[data-key="${k}"]:visible`);
+      if (await phone.locator('#p-browser').isVisible() && await button.count() === 0) await tab('keys');
+      await button.tap();
+    };
     const front = (isFront) => app.evaluate(({ BrowserWindow }, f) => {
       const w = BrowserWindow.getAllWindows()[0];
       if (f) w.focus(); else w.blur();

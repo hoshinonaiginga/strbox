@@ -48,6 +48,14 @@ export class Ring {
     this.draw();
   }
 
+  /** La pagina è scorsa da sola: la cornice va su una scelta che si vede, senza muoverla di nuovo. */
+  land(): void {
+    const inside = (e: HTMLElement) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; };
+    if (this.current?.isConnected && inside(this.current)) return;
+    this.current = this.#choices().find(inside) ?? this.current;
+    this.draw();
+  }
+
   move(dir: Direction): void {
     const all = this.#choices();
     const { current } = this;

@@ -43,6 +43,7 @@ function choices(): HTMLElement[] {
 }
 
 const ring = new Ring(choices, () => watching() && !onControls());
+export { ring as siteRing };
 
 /** Un tasto vero se si può, altrimenti uno finto: molti siti lo accettano lo stesso. */
 function press(key: 'left' | 'right' | 'space', real: boolean): PageReply {

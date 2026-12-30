@@ -19,6 +19,7 @@ let inFront: boolean;
 let page: string | null;
 let watching: Watching | null;
 let site: boolean;
+let browser: boolean;
 const phones: Phone[] = [];
 
 class Phone {
@@ -58,7 +59,7 @@ beforeEach(async () => {
   calls = [];
   inFront = true;
   watching = page = null;
-  site = false;
+  site = browser = false;
   pairing = new Pairing();
   pairing.open();
   devices = new DeviceStore(join(dir, 'telefoni.json'));
@@ -67,7 +68,7 @@ beforeEach(async () => {
     port: 0, phoneDir: dir, pairing, padSilenceMs: 200,
     devices,
     tv: {
-      isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
+      isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), browser: () => browser, browserAction: log('browser'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
       nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
     input: {
       available: true, key: log('key'), pad: log('tasto'), move: log('move'), click: log('click'), clickAt: log('clickAt'), hold: log('hold'), scroll: log('scroll'), allowForeground: log('allow'), isForeground: () => null,
@@ -83,7 +84,7 @@ afterEach(async () => {
 
 const ALL_COMMANDS: PhoneMessage[] = [
   { t: 'key', key: 'up' }, { t: 'key', key: 'home' }, { t: 'type', id: 1, text: 'x' },
-  { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'open', url: 'https://x.example/' }, { t: 'field', session: 1, seq: 1, value: 'x' },
+  { t: 'browser', action: 'reload' }, { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'open', url: 'https://x.example/' }, { t: 'field', session: 1, seq: 1, value: 'x' },
 ];
 
 test('un telefono non abbinato non comanda nulla e non riceve lo stato', async () => {
@@ -257,4 +258,25 @@ test('messaggi malformati scartati, testo ripulito', () => {
   for (const raw of ['', '{', 'null', '[]', '{"t":"key","key":"format"}', '{"t":"move","dx":1e9,"dy":0}',
     '{"t":"move","dx":"1","dy":0}', `{"t":"type","id":1,"text":"${'x'.repeat(5001)}"}`]) assert.equal(parseMessage(raw), null, raw.slice(0, 40));
   assert.equal(cleanText('a\r\nb\tc\u0007'), 'a b c');
+});
+
+test('i comandi del browser arrivano solo col browser davanti, e solo quelli previsti', async () => {
+  const { phone } = await paired();
+  const state = async () => { server.broadcastState(); const m = (await phone.sync()).findLast((x) => x.t === 'state'); assert.ok(m?.t === 'state'); return m.browser; };
+  browser = true;
+  assert.equal(await state(), false, 'davanti c\'è ancora la nostra app');
+  phone.send({ t: 'browser', action: 'reload' });
+  await phone.sync();
+  assert.deepEqual(calls, []);
+  inFront = false;
+  assert.equal(await state(), true);
+  phone.send({ t: 'browser', action: 'reload' });
+  phone.send({ t: 'browser', action: 'close' });
+  await phone.sync();
+  assert.deepEqual(calls, [['browser', 'reload'], ['browser', 'close']]);
+  browser = false;
+  phone.send({ t: 'browser', action: 'reload' });
+  await phone.sync();
+  assert.equal(calls.length, 2);
+  for (const bad of ['quit', '', 1, null]) assert.equal(parseMessage(JSON.stringify({ t: 'browser', action: bad })), null);
 });

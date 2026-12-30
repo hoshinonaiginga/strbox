@@ -2,8 +2,8 @@
 import type { PadKey } from '../shared/consoles.ts';
 import type { Key, MouseButton } from '../shared/protocol.ts';
 
-/** I tasti del telecomando, più la barra spaziatrice: è la pausa di quasi tutti i siti. */
-export type InputKey = Key | 'space';
+/** I tasti del telecomando, più la barra spaziatrice, che è la pausa di quasi tutti i siti, e quelli con cui si comanda un browser. */
+export type InputKey = Key | 'space' | 'f5' | 'f11' | 'pageUp' | 'pageDown' | 'altLeft' | 'altRight' | 'ctrlPlus' | 'ctrlMinus';
 
 export interface InputDriver {
   readonly available: boolean;
@@ -47,7 +47,12 @@ interface VirtualKey {
   vk: number;
   scan?: number;
   extended?: boolean;
+  /** Da tenere giù insieme. */
+  with?: VirtualKey;
 }
+
+const CTRL: VirtualKey = { vk: 0x11, scan: 0x1d };
+const ALT: VirtualKey = { vk: 0x12, scan: 0x38 };
 
 const VIRTUAL_KEYS: Partial<Record<InputKey, VirtualKey>> = {
   up: { vk: 0x26, scan: 0x48, extended: true },
@@ -65,6 +70,15 @@ const VIRTUAL_KEYS: Partial<Record<InputKey, VirtualKey>> = {
   volumeDown: { vk: 0xae, extended: true },
   volumeUp: { vk: 0xaf, extended: true },
   playPause: { vk: 0xb3, extended: true },
+  f5: { vk: 0x74, scan: 0x3f },
+  f11: { vk: 0x7a, scan: 0x57 },
+  pageUp: { vk: 0x21, scan: 0x49, extended: true },
+  pageDown: { vk: 0x22, scan: 0x51, extended: true },
+  altLeft: { vk: 0x25, scan: 0x4b, extended: true, with: ALT },
+  altRight: { vk: 0x27, scan: 0x4d, extended: true, with: ALT },
+  // Più e meno del tastierino numerico: sono gli stessi con qualunque tastiera.
+  ctrlPlus: { vk: 0x6b, scan: 0x4e, with: CTRL },
+  ctrlMinus: { vk: 0x6d, scan: 0x4a, with: CTRL },
 };
 
 /** Gli stessi tasti scritti nelle impostazioni di RetroArch (retroarch.ts). */
@@ -99,11 +113,9 @@ function mouseInput(dx: number, dy: number, flags: number, data = 0): Buffer {
 export function encodeKey(key: InputKey): Buffer | null {
   const k = VIRTUAL_KEYS[key];
   if (!k) return null;
-  const flags = k.extended ? KEYEVENTF_EXTENDEDKEY : 0;
-  return Buffer.concat([
-    keyboardInput(k.vk, k.scan ?? 0, flags),
-    keyboardInput(k.vk, k.scan ?? 0, flags | KEYEVENTF_KEYUP),
-  ]);
+  const event = (v: VirtualKey, up = 0) => keyboardInput(v.vk, v.scan ?? 0, (v.extended ? KEYEVENTF_EXTENDEDKEY : 0) | up);
+  const held = k.with ? [k.with] : [];
+  return Buffer.concat([...held.map((v) => event(v)), event(k), event(k, KEYEVENTF_KEYUP), ...held.map((v) => event(v, KEYEVENTF_KEYUP))]);
 }
 
 /** Un tasto giù e uno su per ogni unità UTF-16: le emoji sono coppie di unità consecutive. */
