@@ -90,7 +90,7 @@ Il modo più comodo è scegliere dal telefono: nell'app di YouTube si tocca Cond
 
 Oppure si cerca dal telefono e si sceglie sulla TV con frecce e OK. Sinistra e destra spostano di 10 secondi. Chi vuole il proprio account entra una volta dal Browser.
 
-A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scrive «Si è verificato un problema. Aggiorna». Capita con qualsiasi browser, anche senza uBlock; nelle prove sul SOYO del 30/12/2026 capitava quasi sempre con la finestra senza bordi che usiamo noi, molto meno con una normale. Streambox ricarica da solo la pagina e riprende dallo stesso punto: si vede un'interruzione di qualche secondo, che può ripetersi. Dopo due tentativi a vuoto lascia il messaggio.
+A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scrive «Si è verificato un problema. Aggiorna». Capita con qualsiasi browser, anche senza uBlock; nelle prove sul SOYO del 30/12/2026 capitava quasi sempre (13 volte su 14) con la finestra senza bordi usata per gli altri siti, molto meno (3 su 12) con una normale. Per questo YouTube si apre in una finestra normale: sopra l'elenco dei video si vede la barra di Firefox, mentre il video resta a schermo intero. Se si ferma lo stesso, Streambox ricarica da solo la pagina e riprende dallo stesso punto: si vede un'interruzione di qualche secondo, che può ripetersi. Dopo due tentativi a vuoto lascia il messaggio.
 
 ## App per il telefono
 

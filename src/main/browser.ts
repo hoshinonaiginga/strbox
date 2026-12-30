@@ -1,4 +1,4 @@
-// Siti che vogliono un browser vero, YouTube compreso: si aprono a schermo intero in Firefox, comandato dal nostro componente.
+// Siti che vogliono un browser vero, YouTube compreso: si aprono in Firefox, comandato dal nostro componente.
 // I due si parlano dentro questo PC, su una porta a caso che accetta solo chi conosce la parola segreta di quell'avvio.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import type { Order, PageReply, Report } from '../firefox/api.ts';
+import type { Order, PageReply, Report, View } from '../firefox/api.ts';
 import type { Key } from '../shared/protocol.ts';
 import { findFirefox, prepareFirefox } from './firefox.ts';
 import type { InputDriver } from './input.ts';
@@ -23,8 +23,7 @@ const FALLBACK_S = 20;
 interface Wanted {
   url: string;
   name: string;
-  /** Navigazione libera: finestra normale, niente cornice. */
-  free: boolean;
+  view: View;
 }
 
 /** Un avvio di Firefox, dall'apertura alla chiusura. */
@@ -71,21 +70,21 @@ export class SiteBrowser {
 
   /** Vero se davanti c'è YouTube: quello che si scrive dal telefono è una ricerca. */
   get onYouTube(): boolean {
-    return this.#run?.link != null && !this.#run.wanted.free && this.#run.youtube;
+    return this.#run?.link != null && this.#run.wanted.view !== 'free' && this.#run.youtube;
   }
 
   /** Falso se la nostra copia di Firefox non c'è. */
-  open(url: string, name: string, free = false): boolean {
-    const wanted = { url, name, free };
+  open(url: string, name: string, view: View = 'full'): boolean {
+    const wanted = { url, name, view };
     const run = this.#run;
     if (!run) return this.#start(wanted);
     if (run.closing) this.#next = wanted;
-    else if (run.wanted.free !== free) {
+    else if (run.wanted.view !== view) {
       this.close();
       this.#next = wanted;
     } else {
       run.wanted = wanted;
-      if (run.link) void this.#ask(run, { t: 'go', url, free });
+      if (run.link) void this.#ask(run, { t: 'go', url, view });
     }
     return true;
   }
@@ -103,7 +102,7 @@ export class SiteBrowser {
   /** Falso se il tasto non è di quelli che si gestiscono qui. */
   key(key: Key): boolean {
     const run = this.#run;
-    if (!run || run.wanted.free || run.alone || !SITE_KEYS.has(key)) return false;
+    if (!run || run.wanted.view === 'free' || run.alone || !SITE_KEYS.has(key)) return false;
     if (run.link) void this.#press(run, key);
     // Si sta ancora aprendo: si può solo cambiare idea.
     else if (key === 'back') this.close();
@@ -137,7 +136,7 @@ export class SiteBrowser {
     const port = await this.#listen(run);
     if (run.closing) { this.#gone(run, false); return; }
     const child = spawn(exe, [
-      ...(run.wanted.free ? [] : ['--kiosk']), '--no-remote', '--profile', this.#o.profile,
+      ...(run.wanted.view === 'full' ? ['--kiosk'] : []), '--no-remote', '--profile', this.#o.profile,
       ...(process.platform === 'win32' ? ['--wait-for-browser'] : []), `http://127.0.0.1:${port}/${run.token}`,
     ], { stdio: 'ignore' });
     run.child = child;
@@ -167,7 +166,7 @@ export class SiteBrowser {
     for (const done of run.replies.values()) done(null);
     const next = this.#next;
     this.#next = null;
-    if (next && !failed) { this.open(next.url, next.name, next.free); return; }
+    if (next && !failed) { this.open(next.url, next.name, next.view); return; }
     this.#o.onChange();
     this.#o.onClosed(failed ? `Non riesco ad aprire ${run.wanted.name}.` : null);
   }
@@ -226,7 +225,7 @@ export class SiteBrowser {
       setTimeout(() => this.#kill(run), CLOSE_MS).unref();
     });
     if (run.closing) void this.#ask(run, { t: 'close' });
-    else void this.#ask(run, { t: 'go', url: run.wanted.url, free: run.wanted.free });
+    else void this.#ask(run, { t: 'go', url: run.wanted.url, view: run.wanted.view });
   }
 
   #ask(run: Run, order: Order extends infer O ? O extends Order ? Omit<O, 'id'> : never : never): Promise<PageReply> {

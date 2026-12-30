@@ -9,7 +9,7 @@ const json = (res, data) => { res.writeHead(200, { 'Content-Type': 'application/
 const TELL = `<script>window.keys = []; addEventListener('keydown', (e) => keys.push(e.code)); let told; addEventListener('pageshow', () => { told = null; }); setInterval(() => {
   const r = [...document.body.children, ...(document.fullscreenElement?.children ?? [])].find((e) => e.style.zIndex === '2147483647');
   const b = r && r.style.display !== 'none' && r.getBoundingClientRect(); const v = document.querySelector('video');
-  const now = JSON.stringify({ path: location.pathname + location.search, title: document.title, full: document.fullscreenElement !== null && (document.querySelector('.html5-video-player') ?? document.fullscreenElement).getBoundingClientRect().width === innerWidth, keys, wide: innerWidth > screen.width * 0.95, at: v && Math.round(v.currentTime), paused: v?.paused,
+  const now = JSON.stringify({ path: location.pathname + location.search, title: document.title, full: document.fullscreenElement !== null && (document.querySelector('.html5-video-player') ?? document.fullscreenElement).getBoundingClientRect().width === innerWidth, keys, wide: innerWidth > screen.width * 0.95, bare: innerHeight === screen.height, at: v && Math.round(v.currentTime), paused: v?.paused,
     ring: b ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.textContent : null, pointer: getComputedStyle(document.body).cursor });
   if (now !== told) { told = now; fetch('/racconta?' + encodeURIComponent(now)); } }, 100)</script>`;
 let seen = {};
@@ -443,6 +443,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await wait(() => requests.includes('sito/dazn') || requests.slice(-3), 'servizio aperto');
       await wait(() => siteWindow() !== '' || 'nessuna finestra', 'finestra del browser');
       await phone.waitForTimeout(1200);
+      assert.equal(seen.bare, true, 'il sito ha tutto lo schermo');
       await key('back');
       await wait(() => siteWindow() === '' || 'ancora aperta', 'servizio chiuso');
       await focusIs('Apri DAZN');
@@ -508,6 +509,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await on('Video 1');
       await key('right');
       await on('Video 2');
+      assert.deepEqual([seen.wide, seen.bare], [true, false], 'finestra normale, ingrandita');
       screenshot('youtube');
       await key('ok');
       await inSite((x) => x.path === '/watch?v=video2' && x.full && x.at > 0 && !x.paused && x.ring === null, 'video a schermo intero');

@@ -66,7 +66,7 @@ test('Firefox: comanda solo chi ha la parola segreta e arriva da un componente',
 
   const { ws, orders } = await component(address);
   await until(() => orders.length === 1);
-  assert.deepEqual({ ...orders[0], id: 0 }, { id: 0, t: 'go', url: 'https://sito.example/', free: false });
+  assert.deepEqual({ ...orders[0], id: 0 }, { id: 0, t: 'go', url: 'https://sito.example/', view: 'full' });
   await refused(address, 'moz-extension://altro');
   ws.terminate();
 });
@@ -85,6 +85,25 @@ test('Firefox: un tasto diventa un clic o un tasto vero, come dice la pagina; qu
   assert.equal(browser.onYouTube, false);
   ws.send(JSON.stringify({ youtube: true }));
   await until(() => browser.onYouTube);
+  ws.terminate();
+});
+
+test('Firefox: YouTube ha una finestra normale, comandata lo stesso; da un sito a YouTube si riapre', { skip: windows }, async () => {
+  browser.open('https://sito.example/', 'Sito');
+  const site = await component((await opened(1)).at(-1)!);
+  await until(() => site.orders.length === 1);
+  browser.open('https://video.example/', 'YouTube', 'window');
+  await until(() => site.orders.at(-1)!.t === 'close');
+  site.ws.close();
+  quit();
+  const args = await opened(2);
+  assert.equal(args.includes('--kiosk'), false);
+  const { ws, orders } = await component(args.at(-1)!);
+  await until(() => orders.length === 1);
+  assert.deepEqual({ ...orders[0], id: 0 }, { id: 0, t: 'go', url: 'https://video.example/', view: 'window' });
+  assert.equal(browser.key('ok'), true);
+  await until(() => orders.at(-1)!.t === 'key');
+  assert.deepEqual(closed, [], 'nel mezzo non si torna alla TV');
   ws.terminate();
 });
 

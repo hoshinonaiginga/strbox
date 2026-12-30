@@ -36,9 +36,15 @@ export interface FromPage { youtube: boolean }
  */
 export type PageReply = null | boolean | { press: 'left' | 'right' | 'space' } | { at: { x: number; y: number } };
 
+/**
+ * La finestra: tutta per il sito; normale ma comandata dal telecomando, per YouTube, che in quella senza bordi si ferma quasi
+ * sempre dopo un minuto; normale e libera, senza cornice, con tasti e mouse che vanno direttamente a Firefox.
+ */
+export type View = 'full' | 'window' | 'free';
+
 /** Da Streambox. */
 export type Order =
-  | { id: number; t: 'go'; url: string; free: boolean }
+  | { id: number; t: 'go'; url: string; view: View }
   | { id: number; t: 'key'; key: Key; native: boolean }
   | { id: number; t: 'close' };
 

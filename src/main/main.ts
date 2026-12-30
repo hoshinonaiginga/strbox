@@ -22,6 +22,7 @@ import { Settings } from './settings.ts';
 import { cleanSource, isFile, reachable, SourceError, UNREACHABLE } from './source.ts';
 import { isTmdbKey, Tmdb } from './tmdb.ts';
 import { startTool, Upkeep } from './upkeep.ts';
+import type { View } from '../firefox/api.ts';
 import { linkIn, youtubeLink, youtubeSearch, youtubeVideo } from './youtube.ts';
 
 const PORT = Number(process.env.STREAMBOX_PORT) || 8787;
@@ -148,20 +149,22 @@ async function run(): Promise<void> {
   });
   app.on('will-quit', () => games.close());
 
-  const openSite = (url: string, name: string, free = false) => {
+  const openSite = (url: string, name: string, view?: View) => {
     player.stop();
     games.close();
     input.allowForeground();
-    if (!browser.open(url, name, free)) void shell.openExternal(url);
+    if (!browser.open(url, name, view)) void shell.openExternal(url);
   };
+  const openYouTube = (url: string) => openSite(url, 'YouTube', 'window');
   const openLink = (url: string) => {
     const video = youtubeLink(url);
-    openSite(video ?? url, video ? 'YouTube' : new URL(url).hostname);
+    if (video) openYouTube(video);
+    else openSite(url, new URL(url).hostname);
   };
   const searchYouTube = (text: string) => {
     const link = linkIn(text);
     if (link) openLink(link);
-    else openSite(youtubeSearch(text), 'YouTube');
+    else openYouTube(youtubeSearch(text));
   };
 
   const upkeep = new Upkeep({
@@ -306,7 +309,7 @@ async function run(): Promise<void> {
   ipcMain.handle('get-position', (_e, video: string) => progress.position(video));
   ipcMain.on('play-stream', (_e, key: string, title: Title, video: string, name: string, fromStart: boolean, next: string | null) => {
     const target = addons.target(key);
-    if (target?.kind === 'youtube') openSite(youtubeVideo(target.id), 'YouTube');
+    if (target?.kind === 'youtube') openYouTube(youtubeVideo(target.id));
     if (target?.kind === 'pagina') openSite(target.url, name);
     if (target?.kind !== 'link') return;
     film = { title, video, next };
@@ -342,7 +345,7 @@ async function run(): Promise<void> {
     return settingsInfo();
   });
   ipcMain.on('player-key', (_e, action: NavAction | 'playPause') => player.key(action));
-  ipcMain.on('open-browser', () => openSite(FIRST_PAGE, 'il browser', true));
+  ipcMain.on('open-browser', () => openSite(FIRST_PAGE, 'il browser', 'free'));
   ipcMain.on('quit', () => app.quit());
   ipcMain.handle('power-off', powerOff);
   ipcMain.handle('get-phones', phonesInfo);
