@@ -60,23 +60,18 @@ input:disabled, textarea:disabled { background: none; border-color: var(--presse
 #send { min-width: 96px; }
 
 .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-/* La croce è un disco: ogni freccia ne prende uno spicchio, fino al bordo. */
-#disc { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+/* Cinque tasti staccati: con le dita, e senza guardare, OK non deve confondersi con le frecce. */
 #pad {
-  /* Con la tastiera aperta lo spazio è poco: anelli e scritte si stringono insieme al disco. */
-  --anello: min(6px, 2.4cqmin);
-  position: relative; width: calc(100cqmin - 6 * var(--anello)); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--orange); color: var(--cream);
-  box-shadow: 0 0 0 var(--anello) var(--bg), 0 0 0 calc(2 * var(--anello)) var(--accent), 0 0 0 calc(3 * var(--anello)) var(--teal);
+  flex: 1; min-height: 0; display: grid; gap: 10px; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  grid-template-areas: '. up .' 'left ok right' '. down .';
 }
-#pad button { position: absolute; min-height: 0; padding: 7cqmin; border-radius: 0; background: none; color: inherit; display: grid; }
+#pad button { display: grid; place-items: center; min-height: 0; font-size: 26px; font-weight: 800; background: var(--orange); color: var(--cream); }
 #pad button:active { background: #b8390c; }
-#pad svg { width: min(34px, 15cqmin); height: min(34px, 15cqmin); stroke-width: 2.6; }
-#pad [data-key=up] { inset: 0 0 50%; clip-path: polygon(0 0, 100% 0, 50% 100%); place-items: start center; }
-#pad [data-key=down] { inset: 50% 0 0; clip-path: polygon(0 100%, 100% 100%, 50% 0); place-items: end center; }
-#pad [data-key=left] { inset: 0 50% 0 0; clip-path: polygon(0 0, 100% 50%, 0 100%); place-items: center start; }
-#pad [data-key=right] { inset: 0 0 0 50%; clip-path: polygon(100% 0, 0 50%, 100% 100%); place-items: center end; }
-#pad [data-key=ok] { inset: 29%; padding: 0; border-radius: 50%; place-items: center; background: var(--cream); color: var(--brick); font-size: min(28px, 13cqmin); font-weight: 800; }
-#pad [data-key=ok]:active { background: var(--accent); }
+#pad svg { width: 34px; height: 34px; stroke-width: 2.6; }
+#pad [data-key=up] { grid-area: up; } #pad [data-key=down] { grid-area: down; }
+#pad [data-key=left] { grid-area: left; } #pad [data-key=right] { grid-area: right; }
+#pad [data-key=ok] { grid-area: ok; background: var(--brick); }
+#pad [data-key=ok]:active { background: #641c0a; }
 svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 600; background: var(--teal); color: var(--cream); }
