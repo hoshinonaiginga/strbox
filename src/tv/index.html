@@ -8,6 +8,8 @@
 </head>
 <body>
   <div id="sfondo"></div>
+  <div id="fondale"></div>
+  <div id="strisce"><i></i><i></i><i></i><i></i></div>
 
   <main id="home" class="screen" hidden>
     <nav id="menu">
@@ -22,12 +24,13 @@
       <button type="button" id="spegni">Spegni</button>
     </nav>
     <div class="scena">
-      <h1 id="home-nome" class="nome-grande"></h1>
+      <h1 id="home-nome"></h1>
       <p id="home-stato" class="stato" role="status"></p>
     </div>
     <div id="file">
       <section id="fila-preferiti" hidden><h2>Preferiti</h2><div class="fila"></div></section>
       <section id="fila-recenti" hidden><h2>Visti di recente</h2><div class="fila"></div></section>
+      <section id="fila-film" hidden><h2>Film del momento</h2><div class="fila"></div></section>
       <div id="anello" class="anello"></div>
       <p id="home-vuota">Qui compaiono i canali con la stella e quelli che hai guardato.</p>
     </div>
@@ -39,6 +42,7 @@
         <h1 id="canali-titolo">TV</h1>
         <label for="cerca" class="nascosta">Cerca un canale</label>
         <input id="cerca" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Cerca un canale">
+        <button type="button" id="scegli-preferiti">Scegli preferiti</button>
         <button type="button" id="apri-liste">Liste</button>
       </form>
       <p id="canali-messaggio" role="status"></p>

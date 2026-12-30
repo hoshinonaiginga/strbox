@@ -2,7 +2,7 @@
 import type { Place, Resume, SourceInfo, Title } from '../shared/protocol.ts';
 import { openSection } from './channels.ts';
 import { openDetail, resumeVideo } from './detail.ts';
-import { plate, tint } from './logo.ts';
+import { plate } from './logo.ts';
 import { myServices } from './settings.ts';
 import { openSources } from './sources.ts';
 import { $, button, currentScreen, onMove, onShow, open, scrollStart, tv } from './ui.ts';
@@ -204,7 +204,6 @@ export function openTitles(next: Place): void {
   typesBox.replaceChildren();
   arriving = true;
   open('titoli');
-  tint(null);
   void load();
 }
 
@@ -244,7 +243,6 @@ onMove((from, dir) => {
   return true;
 });
 
-let color: ReturnType<typeof setTimeout> | undefined;
 $('titoli').addEventListener('focusin', (e) => {
   const tile = e.target as HTMLElement;
   // Riquadro scelto con il mouse.
@@ -255,12 +253,6 @@ $('titoli').addEventListener('focusin', (e) => {
     settle();
   }
   describe();
-  clearTimeout(color);
-  color = setTimeout(() => {
-    if (currentScreen() !== 'titoli') return;
-    const item = rows[active]?.titles[rows[active]!.index];
-    tint(row >= 0 && item ? { logo: item.image } : null);
-  }, 220);
 });
 window.addEventListener('resize', () => { if (currentScreen() === 'titoli') settle(); });
 

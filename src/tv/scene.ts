@@ -1,5 +1,4 @@
-// Il nome enorme di ciò che è scelto. Entra dal lato verso cui ci si muove.
-export type From = 'up' | 'down' | 'left' | 'right';
+// Il nome enorme del canale o del film che si apre. Entra dal lato verso cui ci si muove.
 
 /** Corpo, larghezza dei caratteri e righe: i nomi lunghi prima si stringono, poi rimpiccioliscono, poi vanno a capo. */
 const FITS: [size: number, stretch: number, lines: number][] = [[21, 112, 1], [21, 90, 1], [18, 78, 1], [15, 70, 1], [12, 80, 2], [9.5, 70, 2]];
@@ -26,7 +25,7 @@ function fit(title: HTMLElement, text: string): void {
   if (document.fonts.status === 'loaded') chosen.set(text, i);
 }
 
-export function setName(title: HTMLElement, text: string, from?: From): void {
+export function setName(title: HTMLElement, text: string, from?: 'up' | 'down'): void {
   if (title.textContent === text) return;
   title.textContent = text;
   fit(title, text);
@@ -35,7 +34,7 @@ export function setName(title: HTMLElement, text: string, from?: From): void {
   last = now;
   for (const a of title.getAnimations()) a.cancel();
   if (!from || hurry || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const shift = { left: '-5vw, 0', right: '5vw, 0', up: '0, -5vh', down: '0, 5vh' }[from];
+  const shift = { up: '0, -5vh', down: '0, 5vh' }[from];
   title.animate([{ transform: `translate(${shift})`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EASE });
 }
 

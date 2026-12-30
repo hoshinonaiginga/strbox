@@ -191,6 +191,8 @@ export interface Episode {
 
 export interface TitleDetail extends Title {
   description: string;
+  /** Immagine larga da mettere dietro alla scheda. */
+  background: string | null;
   /** Vuoto per i film. */
   episodes: Episode[];
   /** Codice con cui si chiedono i link di un film. */
@@ -253,7 +255,7 @@ export interface GamesInfo {
   games: GameInfo[];
 }
 
-export type Style = 'primo-piano' | 'televideo';
+export type Style = 'carosello' | 'televideo';
 
 /** Voci della Home che si possono nascondere. */
 export const MENU_IDS = ['tv', 'film', 'sport', 'youtube', 'radio', 'giochi', 'browser'] as const;

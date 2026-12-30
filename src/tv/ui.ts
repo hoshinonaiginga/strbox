@@ -16,12 +16,14 @@ let screen: ScreenId = 'home';
 /** Ultimo elemento a fuoco di ogni schermata, per ritrovarlo tornando indietro. */
 const remembered = new Map<ScreenId, HTMLElement>();
 const showListeners: ((screen: ScreenId) => void)[] = [];
-/** Movimenti che una parte della schermata gestisce da sé; vero se ci ha pensato lei. */
+/** Movimenti, o Indietro, che una parte della schermata gestisce da sé; vero se ci ha pensato lei. */
 const movers: ((from: HTMLElement, dir: Direction) => boolean)[] = [];
+const backs: (() => boolean)[] = [];
 
 export const currentScreen = () => screen;
 export const onShow = (cb: (screen: ScreenId) => void) => showListeners.push(cb);
 export const onMove = (cb: (from: HTMLElement, dir: Direction) => boolean) => movers.push(cb);
+export const onBack = (cb: () => boolean) => backs.push(cb);
 
 const visible = (e: HTMLElement) => e.isConnected && e.offsetParent !== null;
 const focusables = () => [...$(screen).querySelectorAll<HTMLElement>('button, input')].filter(visible);
@@ -33,6 +35,8 @@ export function restoreFocus(): void {
 
 export function show(next: ScreenId): void {
   screen = next;
+  // Ogni schermata ha il suo colore di fondo.
+  document.body.dataset.schermo = next;
   for (const s of document.querySelectorAll<HTMLElement>('.screen')) s.hidden = s.id !== next;
   for (const cb of showListeners) cb(next);
   // Chi ascolta può aver già scelto dove mettere il focus.
@@ -92,7 +96,7 @@ export function nav(action: NavAction): void {
       show('home');
       break;
     case 'back':
-      if (parent[screen]) show(parent[screen]!);
+      if (!backs.some((back) => back()) && parent[screen]) show(parent[screen]!);
       break;
     case 'ok':
       if (!current) restoreFocus();

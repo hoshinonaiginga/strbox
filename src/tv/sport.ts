@@ -1,10 +1,10 @@
 // Sport: le partite dei prossimi giorni e, per ognuna, dove si vede.
 import type { Fixture, SportInfo } from '../shared/protocol.ts';
 import { openSection } from './channels.ts';
-import { plate, tint } from './logo.ts';
+import { plate } from './logo.ts';
 import { allServices } from './settings.ts';
 import { openTitles } from './titles.ts';
-import { $, button, currentScreen, onMove, onShow, open, show, tv } from './ui.ts';
+import { $, button, currentScreen, onMove, open, show, tv } from './ui.ts';
 
 const others = $('partite-altro');
 const groupsBox = $('partite-gruppi');
@@ -113,7 +113,6 @@ function land(): void {
 
 export function openSport(): void {
   group = '';
-  tint(null);
   void Promise.all([tv.getSport(), tv.getLibrary()]).then(([next, library]) => {
     others.replaceChildren(
       ...(library.lists.some((l) => l.section === 'sport') ? [button('Canali', () => openSection('sport'))] : []),
@@ -126,7 +125,6 @@ export function openSport(): void {
 }
 
 tv.onSport(render);
-onShow((screen) => { if (screen === 'partite') tint(null); });
 
 onMove((from, dir) => {
   if (currentScreen() !== 'partite') return false;
@@ -160,7 +158,6 @@ function openMatch(f: Fixture): void {
   drawTeams();
   show('partita');
   $('partita-servizi').querySelector('button')?.focus();
-  tint({ logo: f.teams[0]?.badge ?? null });
 }
 
 function drawTeams(): void {

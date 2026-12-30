@@ -116,6 +116,7 @@ export function parseDetail(data: unknown, type: string): Omit<TitleDetail, 'lin
     ...title,
     note: [title.note, text(meta.runtime, 20), genres].filter(Boolean).join('  ·  '),
     description: text(meta.description, 1200),
+    background: web(meta.background),
     video: title.id,
     offers: [],
     episodes: single ? [] : videos.map((v, i) => ({

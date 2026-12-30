@@ -41,6 +41,8 @@ test('scheda: episodi in ordine, film con un solo video senza episodi', () => {
   assert.deepEqual(parseDetail({ meta: { id: 's', name: 'S', videos } }, 'series')!.episodes.map((e) => [e.id, e.name]), [['a', 'Uno'], ['b', 'Due']]);
   assert.deepEqual(parseDetail({ meta: { id: 'f', name: 'F', videos: [{ id: 'f' }] } }, 'movie')!.episodes, []);
   assert.equal(parseDetail({ meta: null }, 'movie'), null);
+  const behind = (background: unknown) => parseDetail({ meta: { id: 'f', name: 'F', background } }, 'movie')!.background;
+  assert.deepEqual(['https://x/a.jpg', 'file:///C:/a.jpg', 7].map(behind), ['https://x/a.jpg', null, null]);
 });
 
 let web: Server;

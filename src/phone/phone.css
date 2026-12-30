@@ -1,11 +1,16 @@
+/* Gli stessi colori dello stile Carosello sulla TV. */
 :root {
-  color-scheme: dark;
-  --bg: #10141b;
-  --surface: #202836;
-  --pressed: #36425a;
-  --text: #f3f5f8;
-  --quiet: #aeb8c7;
-  --accent: #ffc24b;
+  color-scheme: light;
+  --bg: #fff3da;
+  --surface: #f3deb3;
+  --pressed: #e3c589;
+  --text: #3b1408;
+  --quiet: #75452f;
+  --accent: #f7b733;
+  --teal: #0b4a4c;
+  --orange: #d9480f;
+  --brick: #8c2a12;
+  --cream: #fff3da;
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -22,20 +27,21 @@ header { display: flex; align-items: center; gap: 8px; min-height: 36px; color: 
 /* Senza collegamento qui c'è scritto che cosa fare: va letto tutto. */
 body:not(.connected) #status { white-space: normal; }
 #rename { min-height: 36px; background: none; color: var(--quiet); padding: 0 8px; }
-#dot { width: 9px; height: 9px; border-radius: 50%; background: #e5795f; }
-.connected #dot { background: #63c58a; }
+#dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #c8321a; }
+.connected #dot { background: #1f9254; }
 
 button {
   font: inherit; color: var(--text); background: var(--surface); border: 0; border-radius: 14px;
   min-height: 48px; padding: 0 14px; touch-action: manipulation;
 }
 button:active { background: var(--pressed); }
-button.main { background: var(--accent); color: #17130a; font-weight: 600; }
-button.main:active { background: #e0a22d; }
+button.main { background: var(--teal); color: var(--cream); font-weight: 700; }
+button.main:active { background: #14696b; }
 button:disabled { opacity: .45; }
-input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--text); background: var(--surface); border: 0; border-radius: 12px; padding: 10px 12px; width: 100%; user-select: text; }
+input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--text); background: #fff; border: 2px solid var(--teal); border-radius: 14px; padding: 8px 12px; width: 100%; user-select: text; }
+input:disabled, textarea:disabled { background: none; border-color: var(--pressed); }
 
 #pair { display: grid; gap: 16px; margin-top: 8vh; }
 #pair h1 { font-size: 24px; }
@@ -54,22 +60,35 @@ input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--text); bac
 #send { min-width: 96px; }
 
 .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+/* La croce è un disco: ogni freccia ne prende uno spicchio, fino al bordo. */
+#disc { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
 #pad {
-  flex: 1; min-height: 0; display: grid; gap: 8px; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-  grid-template-areas: '. up .' 'left ok right' '. down .';
+  /* Con la tastiera aperta lo spazio è poco: anelli e scritte si stringono insieme al disco. */
+  --anello: min(6px, 2.4cqmin);
+  position: relative; width: calc(100cqmin - 6 * var(--anello)); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--orange); color: var(--cream);
+  box-shadow: 0 0 0 var(--anello) var(--bg), 0 0 0 calc(2 * var(--anello)) var(--accent), 0 0 0 calc(3 * var(--anello)) var(--teal);
 }
-#pad button { min-height: 0; font-size: 20px; }
-#pad [data-key=up] { grid-area: up; } #pad [data-key=down] { grid-area: down; }
-#pad [data-key=left] { grid-area: left; } #pad [data-key=right] { grid-area: right; } #pad [data-key=ok] { grid-area: ok; }
+#pad button { position: absolute; min-height: 0; padding: 7cqmin; border-radius: 0; background: none; color: inherit; display: grid; }
+#pad button:active { background: #b8390c; }
+#pad svg { width: min(34px, 15cqmin); height: min(34px, 15cqmin); stroke-width: 2.6; }
+#pad [data-key=up] { inset: 0 0 50%; clip-path: polygon(0 0, 100% 0, 50% 100%); place-items: start center; }
+#pad [data-key=down] { inset: 50% 0 0; clip-path: polygon(0 100%, 100% 100%, 50% 0); place-items: end center; }
+#pad [data-key=left] { inset: 0 50% 0 0; clip-path: polygon(0 0, 100% 50%, 0 100%); place-items: center start; }
+#pad [data-key=right] { inset: 0 0 0 50%; clip-path: polygon(100% 0, 0 50%, 100% 100%); place-items: center end; }
+#pad [data-key=ok] { inset: 29%; padding: 0; border-radius: 50%; place-items: center; background: var(--cream); color: var(--brick); font-size: min(28px, 13cqmin); font-weight: 800; }
+#pad [data-key=ok]:active { background: var(--accent); }
 svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 600; background: var(--teal); color: var(--cream); }
+.keys button:active { background: #14696b; }
+.keys [data-key^=volume], .keys [data-key=mute] { background: var(--accent); color: var(--text); }
+.keys [data-key^=volume]:active, .keys [data-key=mute]:active { background: #e09c17; }
 #pc-keys { grid-template-columns: repeat(4, 1fr); }
 .note { color: var(--quiet); font-size: 14px; }
 
-#touchpad { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--surface); border-radius: 18px; color: var(--quiet); touch-action: none; }
+#touchpad { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--teal); border-radius: 22px; color: var(--cream); touch-action: none; }
 #touchpad span { display: block; margin: 6px 0; }
-#touchpad.holding { background: var(--pressed); }
+#touchpad.holding { background: var(--brick); }
 .clicks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 dialog { margin: 20vh auto auto; width: calc(100vw - 40px); max-width: 420px; background: var(--bg); color: var(--text); border: 1px solid var(--pressed); border-radius: 18px; padding: 18px; }
@@ -77,8 +96,8 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
 #name-form { display: grid; gap: 12px; }
 
 nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 4px; background: var(--surface); border-radius: 14px; padding: 4px; }
-nav button { min-height: 44px; border-radius: 11px; color: var(--quiet); }
-nav button[aria-pressed=true] { background: var(--pressed); color: var(--text); font-weight: 600; }
+nav button { min-height: 44px; border-radius: 11px; color: var(--quiet); font-weight: 600; }
+nav button[aria-pressed=true] { background: var(--brick); color: var(--cream); }
 
 /* Con la scheda del controller diventano quattro. */
 nav button { min-width: 0; }
@@ -86,6 +105,7 @@ nav:has([data-tab=pad]:not([hidden])) button { font-size: 15px; padding-inline: 
 
 /* Controller. In piedi: dorsali, croce e tasti, levette, tasti centrali. In orizzontale come un controller vero. */
 .gioco header, .gioco #composer, .gioco nav { display: none; }
+.gioco { --bg: #0b4a4c; --surface: #1c6467; --pressed: #2d7f82; --text: #fff3da; --quiet: #cfdcc9; }
 #p-pad {
   display: grid; gap: 10px; touch-action: none; --lato: min(44vw, 100%);
   grid-template: 'ds dd' 54px 'croce tasti' 1fr 'centro centro' auto / 1fr 1fr;
@@ -93,7 +113,9 @@ nav:has([data-tab=pad]:not([hidden])) button { font-size: 15px; padding-inline: 
 #p-pad:not([data-levette='0']) { grid-template: 'ds dd' 54px 'croce tasti' 1fr 'leva destra' 1fr 'centro centro' auto / 1fr 1fr; }
 .zona { touch-action: none; }
 .tasto { display: grid; place-items: center; background: var(--surface); border-radius: 14px; font-weight: 700; pointer-events: none; }
-.tasto.giu { background: var(--accent); color: #17130a; }
+.frontali .tasto { background: var(--orange); }
+.frontali.c .tasto { background: var(--accent); color: #3b1408; }
+.tasto.giu, .frontali .tasto.giu { background: var(--cream); color: #3b1408; }
 
 .dorsali { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .dorsali.sinistri { grid-area: ds; } .dorsali.destri { grid-area: dd; }
@@ -112,7 +134,7 @@ nav:has([data-tab=pad]:not([hidden])) button { font-size: 15px; padding-inline: 
 .croce[data-verso~=left]::after { translate: -200% 0; } .croce[data-verso~=right]::after { translate: 200% 0; }
 .croce[data-verso='up left']::after { translate: -140% -140%; } .croce[data-verso='up right']::after { translate: 140% -140%; }
 .croce[data-verso='down left']::after { translate: -140% 140%; } .croce[data-verso='down right']::after { translate: 140% 140%; }
-.pomello { position: absolute; inset: 25%; border-radius: 50%; background: var(--pressed); border: 2px solid var(--quiet); pointer-events: none; }
+.pomello { position: absolute; inset: 25%; border-radius: 50%; background: var(--accent); border: 3px solid var(--cream); pointer-events: none; }
 
 .frontali { grid-area: tasti; }
 .frontali .tasto { position: absolute; width: 38%; height: 38%; border-radius: 50%; font-size: 24px; }
@@ -121,13 +143,13 @@ nav:has([data-tab=pad]:not([hidden])) button { font-size: 15px; padding-inline: 
 .n6 .tasto { width: 31%; height: 31%; font-size: 20px; }
 .n6 .t1 { left: 0; top: 24%; } .n6 .t2 { left: 34.5%; top: 14%; } .n6 .t3 { right: 0; top: 4%; }
 .n6 .t4 { left: 0; bottom: 4%; } .n6 .t5 { left: 34.5%; bottom: 14%; } .n6 .t6 { right: 0; bottom: 24%; }
-.c .tasto { font-size: 18px; color: var(--accent); } .c .tasto.giu { color: #17130a; }
+.c .tasto { font-size: 18px; }
 
 .centro { grid-area: centro; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; }
 .piccoli { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; min-height: 46px; }
 .piccoli .tasto { min-height: 44px; font-size: 14px; border-radius: 23px; }
 .centro button { font-size: 14px; color: var(--quiet); padding: 0 6px; }
-.centro button.sicuro { background: #e5795f; color: #17130a; font-weight: 700; }
+.centro button.sicuro { background: var(--orange); color: var(--cream); font-weight: 700; }
 
 @media (orientation: landscape) {
   #p-pad {

@@ -1,17 +1,17 @@
 // Loghi dei canali: ognuno sta su una targhetta chiara o scura, quella su cui si vede meglio,
-// e dà il colore allo sfondo quando il suo canale è quello scelto.
+// e dà il colore allo sfondo mentre il suo canale si apre.
 
 interface Picture {
   logo: string | null;
 }
 
-const NEUTRAL = 'oklch(0.32 0.012 260)';
 const SIZE = 32;
 /** All'accensione del PC il Wi-Fi può arrivare dopo l'app: un logo mancato si riprova. */
 const RETRY_MS = [4_000, 15_000, 60_000];
 
 interface Look {
-  color: string;
+  /** Null se il logo è in bianco e nero: vale il colore della schermata. */
+  color: string | null;
   /** Logo chiaro su trasparente: sulla targhetta bianca sparirebbe. */
   dark: boolean;
 }
@@ -59,7 +59,7 @@ function analyse(img: HTMLImageElement): Look {
   const main = hues.reduce((x, y) => (y.weight > x.weight ? y : x));
   const chroma = Math.min(0.12, Math.hypot(main.a, main.b) / (main.weight || 1) * 0.8);
   return {
-    color: main.weight < opaque * 0.012 ? NEUTRAL : `oklch(0.4 ${chroma.toFixed(3)} ${(Math.atan2(main.b, main.a) * 180 / Math.PI).toFixed(1)})`,
+    color: main.weight < opaque * 0.012 ? null : `oklch(0.4 ${chroma.toFixed(3)} ${(Math.atan2(main.b, main.a) * 180 / Math.PI).toFixed(1)})`,
     // Un rettangolo pieno ha già il suo fondo: resta sulla targhetta chiara.
     dark: opaque < xs.size * ys.size * 0.85 && light > opaque * 0.8,
   };
@@ -98,7 +98,7 @@ export function plate(channel: Picture, fallback: string): HTMLElement {
         try {
           looks.set(logo!, analyse(img));
         } catch {
-          looks.set(logo!, { color: NEUTRAL, dark: false });
+          looks.set(logo!, { color: null, dark: false });
         }
       }
       box.classList.remove('testo');
@@ -110,9 +110,9 @@ export function plate(channel: Picture, fallback: string): HTMLElement {
   }
 }
 
-const paint = () => { backdrop.style.backgroundColor = (wanted && looks.get(wanted)?.color) || NEUTRAL; };
+const paint = () => { backdrop.style.backgroundColor = (wanted && looks.get(wanted)?.color) || ''; };
 
-/** Colora lo sfondo con la tinta del canale, o lo riporta neutro. */
+/** Colora lo sfondo con la tinta del canale, o lo riporta al colore della schermata. */
 export function tint(channel: Picture | null | undefined): void {
   wanted = channel?.logo ?? null;
   paint();

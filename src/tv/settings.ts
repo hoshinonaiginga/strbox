@@ -10,7 +10,7 @@ let settings: SettingsInfo;
 let changes = 0;
 
 const MENU: [MenuId, string][] = [['tv', 'TV'], ['film', 'Film e serie'], ['sport', 'Sport'], ['youtube', 'YouTube'], ['radio', 'Radio'], ['giochi', 'Giochi'], ['browser', 'Browser']];
-const STYLES: [Style, string][] = [['primo-piano', 'Primo piano'], ['televideo', 'Televideo']];
+const STYLES: [Style, string][] = [['carosello', 'Carosello'], ['televideo', 'Televideo']];
 
 function applyStyle(style: Style): void {
   settings.style = style;

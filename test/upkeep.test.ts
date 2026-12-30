@@ -124,4 +124,7 @@ test('impostazioni: sezioni nascoste salvate, voci sconosciute ignorate', () => 
   s.hidden = ['film', 'browser'];
   const again = new Settings(file);
   assert.deepEqual([again.hidden, again.style], [['film', 'browser'], 'televideo']);
+  // Lo stile di prima si chiamava così: al suo posto c'è il Carosello.
+  writeFileSync(file, JSON.stringify({ style: 'primo-piano' }));
+  assert.equal(new Settings(file).style, 'carosello');
 });

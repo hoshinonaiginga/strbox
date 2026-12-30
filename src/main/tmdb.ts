@@ -6,7 +6,8 @@ import { isObject } from './settings.ts';
 import { download, SourceError } from './source.ts';
 
 const API = process.env.STREAMBOX_TMDB || 'https://api.themoviedb.org/3';
-const IMAGES = 'https://image.tmdb.org/t/p/w342';
+const IMAGES = 'https://image.tmdb.org/t/p';
+const image = (path: unknown, width: number) => (/^\/[\w.-]+$/.test(text(path)) ? `${IMAGES}/w${width}${text(path)}` : null);
 const TIMEOUT_MS = 15_000;
 const MAX_BYTES = 10 * 1024 * 1024;
 const CACHE_MS = 30 * 60_000;
@@ -49,9 +50,8 @@ function parseTitle(m: Json, type: string): Title | null {
   const year = text(m.release_date ?? m.first_air_date).slice(0, 4);
   // Con pochi voti la media non dice nulla.
   const rating = Number(m.vote_count) >= 20 ? Number(m.vote_average).toFixed(1).replace('.', ',') : '';
-  const poster = text(m.poster_path);
   return {
-    type, id: `tmdb:${String(m.id)}`, name, image: /^\/[\w.-]+$/.test(poster) ? `${IMAGES}${poster}` : null,
+    type, id: `tmdb:${String(m.id)}`, name, image: image(m.poster_path, 342),
     note: [year, rating && `★ ${rating}`].filter(Boolean).join('  ·  '),
   };
 }
@@ -145,6 +145,7 @@ export class Tmdb {
     const genres = objects(m.genres).map((g) => text(g.name)).slice(0, 3).join(', ');
     return {
       ...title, id, video, description,
+      background: image(m.backdrop_path, 1280),
       note: [title.note, kind === 'movie' ? length(Number(m.runtime) || 0) : '', genres].filter(Boolean).join('  ·  '),
       episodes: kind === 'tv' ? await this.#episodes(path, objects(m.seasons).map((s) => Number(s.season_number)).filter((n) => n > 0), video) : [],
       offers: parseOffers(m['watch/providers'], this.#mine()),

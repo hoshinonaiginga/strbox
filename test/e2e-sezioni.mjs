@@ -75,7 +75,8 @@ function pages(name, res, at) {
     case 'catalog/movie/vuoto.json': return json(res, { metas: [] });
     case 'catalog/movie/top/search=citt%C3%A0%201.json': return json(res, { metas: [{ id: 'tt77', type: 'movie', name: 'Città 1' }] });
     case 'catalog/series/top.json': return json(res, { metas: metas('series', 2) });
-    case 'meta/movie/ttmovie1.json': return json(res, { meta: { ...metas('movie', 1)[0], description: 'La trama.', runtime: '90 min', genres: ['Commedia'] } });
+    case 'meta/movie/ttmovie1.json': return json(res, { meta: { ...metas('movie', 1)[0], description: 'La trama.', runtime: '90 min', genres: ['Commedia'], background: `${at}/sfondo.svg` } });
+    case 'sfondo.svg': res.writeHead(200, { 'Content-Type': 'image/svg+xml' }); return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9" width="1280" height="720"><rect width="16" height="9" fill="#357"/><circle cx="11" cy="4" r="3" fill="#fc8"/></svg>');
     case 'meta/series/ttseries1.json': return json(res, { meta: { ...metas('series', 1)[0], videos: [
       { id: 'ttseries1:0:1', season: 0, episode: 1, name: 'Speciale' },
       ...[1, 2].flatMap((s) => [1, 2, 3].map((e) => ({ id: `ttseries1:${s}:${e}`, season: s, episode: e, name: `Titolo ${s}.${e}` }))),
@@ -178,6 +179,9 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await key('ok');
       await focusIs('Guarda');
       await tv.getByText('La trama.').waitFor();
+      // Dietro alla scheda c'è l'immagine del film; se manca, si vede la locandina.
+      await tv.locator('#fondale.pronto img').waitFor();
+      assert.equal(await tv.locator('#scheda-immagine').isVisible(), false);
       await shot(tv, 'tv-scheda');
       await key('ok');
       await tv.getByText('Nessun add-on dà i link').waitFor();
@@ -213,7 +217,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await tv.getByText(/Riparti da 01:\d\d/).waitFor();
       await wait(() => !windowOpen(), 'finestra video chiusa');
       for (const k of ['back', 'back']) await key(k);
-      await tv.getByText('Continua a guardare').waitFor();
+      await tv.locator('#scaffali').getByText('Continua a guardare').waitFor();
       await focusOn('.locandina');
       await key('ok');
       await tv.getByText(/Riparti da 01:\d\d/).waitFor();
@@ -235,6 +239,8 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await focusIs('riquadro Serie 1');
       await key('ok');
       await focusIs('Stagione 1');
+      assert.equal(await tv.locator('#fondale img').count(), 0);
+      assert.equal(await tv.locator('#scheda-immagine').isVisible(), true);
       assert.deepEqual(await tv.locator('#scheda-azioni button').allInnerTexts(), ['Stagione 1', 'Stagione 2', 'Speciali']);
       for (const k of ['right', 'down']) await key(k);
       await focusIs('1  Titolo 2.1');
@@ -263,7 +269,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await onAir('Serie 1 1×03', 'In riproduzione');
       await key('home');
       await tv.locator('#home').waitFor();
-      await focusOn('#fila-recenti .riquadro');
+      await focusOn('#fila-film .riquadro');
       await focusIs('riquadro Serie 1');
       await wait(async () => (await text('#home-stato')) === 'Premi OK per continuare' || text('#home-stato'), 'invito a continuare');
       await shot(tv, 'tv-home-film');
@@ -372,7 +378,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
     await step('Impostazioni: lo stile Televideo si applica subito e resta', async () => {
       await focusOn('#apri-impostazioni');
       await key('ok');
-      await focusIs('Primo piano');
+      await focusIs('Carosello');
       await key('right');
       await key('ok');
       await focusIs('Televideo');

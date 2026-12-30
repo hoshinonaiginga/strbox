@@ -45,7 +45,7 @@ export class Settings {
   }
 
   get style(): Style {
-    return this.#saved.style === 'televideo' ? 'televideo' : 'primo-piano';
+    return this.#saved.style === 'televideo' ? 'televideo' : 'carosello';
   }
 
   set style(style: Style) {

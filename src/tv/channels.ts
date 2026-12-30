@@ -1,10 +1,10 @@
 // Schermate dei canali (TV, radio e sport), delle liste e del video.
 import type { ChannelInfo, LibraryInfo, PlayerInfo, Section } from '../shared/protocol.ts';
-import { playNext } from './detail.ts';
+import { backdrop, playNext } from './detail.ts';
 import { backHome } from './home.ts';
 import { plate, tint } from './logo.ts';
 import { setName } from './scene.ts';
-import { $, button, currentScreen, nav, onMove, onShow, open, restoreFocus, scrollStart, show, tv, type ScreenId } from './ui.ts';
+import { $, button, currentScreen, nav, onBack, onMove, onShow, open, restoreFocus, scrollStart, show, televideo, tv, type ScreenId } from './ui.ts';
 
 const SECTIONS: Record<Section, { title: string; search: string; empty: string }> = {
   tv: { title: 'TV', search: 'Cerca un canale', empty: 'Per vedere i canali serve una lista m3u.' },
@@ -34,15 +34,39 @@ const listMessage = $('liste-messaggio');
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // --- Elenco canali: si disegnano solo le righe vicine a quella scelta, così regge liste di migliaia di canali ---
+// Una griglia di loghi, oppure una riga per canale nello stile Televideo.
 
-const ROW_VH = 10;
 const EXTRA_ROWS = 3;
 let shown: ChannelInfo[] = [];
 let index = 0;
 let top = 0;
+let columns = 1;
+let rowVh = 0;
+/** Un elemento per canale, con il suo posto nell'elenco. */
 const rows = new Map<number, HTMLElement>();
 
-const rowsPerPage = () => Math.max(1, Math.floor(viewport.clientHeight / (window.innerHeight * ROW_VH / 100)));
+const rowsPerPage = () => Math.max(1, Math.floor(viewport.clientHeight / (window.innerHeight * rowVh / 100)));
+
+/** Mentre si scelgono i preferiti OK mette o toglie la stella, invece di aprire il canale. */
+let choosing = false;
+function setChoosing(on: boolean): void {
+  choosing = on;
+  message.textContent = on ? 'Premi OK sui canali che vuoi tra i preferiti. Quando hai finito, Indietro.' : '';
+  $('scegli-preferiti').textContent = on ? 'Fatto' : 'Scegli preferiti';
+  $('scegli-preferiti').classList.toggle('scelta', on);
+  $('canali').classList.toggle('stelle', on);
+}
+$('scegli-preferiti').addEventListener('click', () => {
+  setChoosing(!choosing);
+  drawRows();
+  if (choosing && shown.length > 0) focusRow(index);
+});
+onBack(() => {
+  if (currentScreen() !== 'canali' || !choosing) return false;
+  setChoosing(false);
+  drawRows();
+  return true;
+});
 
 const initials = (name: string) => name.replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('');
 
@@ -50,14 +74,16 @@ function starLabel(star: HTMLElement, channel: ChannelInfo): void {
   const on = favorites.has(channel.id);
   star.textContent = on ? '★' : '☆';
   star.classList.toggle('on', on);
-  star.setAttribute('aria-label', on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti');
+  if (star instanceof HTMLButtonElement) star.setAttribute('aria-label', on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti');
 }
 
 function makeRow(i: number): HTMLElement {
   const channel = shown[i]!;
   const row = document.createElement('div');
   row.className = 'riga';
-  row.style.top = `${i * ROW_VH}vh`;
+  row.style.top = `${Math.floor(i / columns) * rowVh}vh`;
+  row.style.left = `${(i % columns) * 100 / columns}%`;
+  row.style.width = `${100 / columns}%`;
   const open = document.createElement('button');
   open.type = 'button';
   open.className = 'canale';
@@ -70,27 +96,40 @@ function makeRow(i: number): HTMLElement {
   number.textContent = String(i + 1);
   open.append(number, plate(channel, initials(channel.name)), name);
   open.addEventListener('click', () => {
+    if (choosing) { tv.toggleFavorite(channel.id); return; }
     message.textContent = '';
     tv.play(shown.map((c) => c.id), i);
   });
-  const star = document.createElement('button');
-  star.type = 'button';
+  // Nella griglia la stella si vede e basta: a destra c'è già il canale dopo.
+  const star = document.createElement(columns > 1 ? 'span' : 'button');
   star.className = 'stella';
-  star.dataset.row = String(i);
+  if (star instanceof HTMLButtonElement) {
+    star.type = 'button';
+    star.dataset.row = String(i);
+    star.addEventListener('click', () => tv.toggleFavorite(channel.id));
+  }
   starLabel(star, channel);
-  star.addEventListener('click', () => tv.toggleFavorite(channel.id));
   row.append(open, star);
   return row;
 }
 
 /** Porta in vista la riga scelta e tiene nel documento solo quelle intorno. */
 function drawRows(): void {
+  // Le stesse misure sono in tv.css.
+  const wanted = televideo() ? 1 : 4;
+  if (columns !== wanted || rowVh === 0) {
+    columns = wanted;
+    rowVh = televideo() ? 10 : 19.6;
+    top = 0;
+    rows.clear();
+    rowsBox.replaceChildren();
+  }
   const page = rowsPerPage();
   index = Math.max(0, Math.min(index, shown.length - 1));
-  top = scrollStart(top, index, page, shown.length);
-  rowsBox.style.transform = `translateY(${-top * ROW_VH}vh)`;
-  const from = Math.max(0, top - EXTRA_ROWS);
-  const to = Math.min(shown.length, top + page + EXTRA_ROWS);
+  top = scrollStart(top, Math.floor(index / columns), page, Math.ceil(shown.length / columns));
+  rowsBox.style.transform = `translateY(${-top * rowVh}vh)`;
+  const from = Math.max(0, top - EXTRA_ROWS) * columns;
+  const to = Math.min(shown.length, (top + page + EXTRA_ROWS) * columns);
   for (const [i, row] of rows) {
     if (i < from || i >= to) {
       row.remove();
@@ -127,8 +166,17 @@ onMove((from, dir) => {
     return false;
   }
   const star = from.classList.contains('stella');
-  if (dir === 'down') {
-    if (row < shown.length - 1) focusRow(row + 1, star);
+  const last = shown.length - 1;
+  if (columns > 1) {
+    const line = Math.floor(row / columns);
+    if (dir === 'left' && row % columns === 0) categoriesBox.querySelector<HTMLElement>('.scelta')?.focus();
+    else if (dir === 'left') focusRow(row - 1);
+    else if (dir === 'right') { if (row < last && row % columns < columns - 1) focusRow(row + 1); }
+    else if (dir === 'up') { if (line === 0) search.focus(); else focusRow(row - columns); }
+    // L'ultima riga può essere più corta.
+    else if (line < Math.floor(last / columns)) focusRow(Math.min(row + columns, last));
+  } else if (dir === 'down') {
+    if (row < last) focusRow(row + 1, star);
   } else if (dir === 'up') {
     if (row === 0) search.focus();
     else focusRow(row - 1, star);
@@ -164,7 +212,8 @@ function filter(keepId?: string): void {
   $('canali-vuoto').hidden = shown.length > 0 || library.lists.length === 0;
   $('canali-vuoto').textContent = words.length > 0
     ? 'Nessun canale con questo nome.'
-    : 'Ancora nessun preferito. Su un canale premi la freccia destra e poi OK sulla stella.';
+    : columns > 1 ? 'Ancora nessun preferito. Aggiungili con «Scegli preferiti», qui in alto.'
+      : 'Ancora nessun preferito. Su un canale premi la freccia destra e poi OK sulla stella.';
 }
 
 function drawCategories(): void {
@@ -209,6 +258,8 @@ $('vuoto-liste').addEventListener('click', () => open('liste'));
 
 /** Cambia sezione; con `lists` va dritto alle sue liste. */
 export function openSection(next: Section, lists = false): void {
+  document.body.dataset.sezione = next;
+  setChoosing(false);
   if (next !== section) {
     section = next;
     category = ALL;
@@ -227,14 +278,6 @@ export function openSection(next: Section, lists = false): void {
   if (!lists && shown.length > 0 && document.activeElement === search) focusRow(index);
 }
 onShow((screen) => { if (screen === 'canali') drawRows(); });
-
-// Lo sfondo segue il canale scelto, ma solo quando ci si ferma: scorrendo l'elenco non lampeggia.
-let settle: ReturnType<typeof setTimeout> | undefined;
-$('canali').addEventListener('focusin', (e) => {
-  clearTimeout(settle);
-  const row = (e.target as HTMLElement).dataset.row;
-  if (row !== undefined) settle = setTimeout(() => { if (currentScreen() === 'canali') tint(shown[Number(row)]); }, 220);
-});
 
 // --- Liste canali ---
 
@@ -332,6 +375,8 @@ export function renderLibrary(info: LibraryInfo): void {
 let openedFrom: ScreenId = 'canali';
 const videoTitle = $('video-titolo');
 
+onShow((screen) => { if (screen !== 'video') tint(null); });
+
 tv.onPlayer((info: PlayerInfo) => {
   if (info.channel) {
     const opening = currentScreen() !== 'video';
@@ -345,7 +390,9 @@ tv.onPlayer((info: PlayerInfo) => {
     videoTitle.textContent = info.channel.title;
     // A canale partito la nostra schermata sta dietro al video: niente deve più muoversi.
     $('attesa').hidden = info.playing;
-    tint({ logo: info.channel.image });
+    // Dietro a un film resta la sua immagine, dietro a un canale c'è la tinta del logo.
+    if (!film) backdrop(null);
+    tint(film ? null : { logo: info.channel.image });
     return;
   }
   if (openedFrom === 'home') {

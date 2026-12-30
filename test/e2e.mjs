@@ -49,14 +49,14 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
   });
 
   await step('tenendo premuto il tasto ripete, e si ferma al rilascio', async () => {
-    await phone.locator('[data-key="right"]').dispatchEvent('pointerdown', { button: 0 });
+    await phone.locator('[data-key="down"]').dispatchEvent('pointerdown', { button: 0 });
     await focusIs('Sport');
-    await phone.locator('[data-key="right"]').dispatchEvent('pointerup', { button: 0 });
-    await key('left');
+    await phone.locator('[data-key="down"]').dispatchEvent('pointerup', { button: 0 });
+    await key('up');
     await focusIs('Film e serie');
     await phone.waitForTimeout(700);
     await focusIs('Film e serie');
-    await key('left');
+    await key('up');
   });
 
   await step('senza liste la TV porta ad aggiungerne una; il campo compare sul telefono', async () => {
@@ -121,6 +121,14 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
 
   const row = () => tv.evaluate(() => document.activeElement?.closest('.riga')?.querySelector('.nome')?.textContent ?? document.activeElement?.id);
   const rowIs = (name) => wait(async () => { const r = await row(); return r === name || r; }, `riga attesa ${name}`);
+  /** Dalla prima riga: in alto, il pulsante, e di nuovo sul canale di prima; poi eventuali frecce e OK. */
+  const star = async (from, ...moves) => {
+    for (const k of ['up', 'right']) await key(k);
+    await focusIs('Scegli preferiti');
+    await key('ok');
+    await rowIs(from);
+    for (const k of [...moves, 'ok']) await key(k);
+  };
   await step('elenco: gruppi, loghi, scorrimento lungo con poche righe nel documento', async () => {
     await key('back');
     await focusIs('Aggiungi una lista').catch(() => {});
@@ -129,11 +137,12 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await rowIs('Prova Uno');
     await wait(() => tv.evaluate(() => document.querySelector('.canale .targa img')?.naturalWidth > 0), 'logo');
     await wait(() => tv.evaluate(() => [...document.querySelectorAll('.riga')].some((r) => r.textContent.includes('Però') && r.querySelector('.targa.testo'))), 'iniziali al posto del logo guasto');
-    await wait(async () => {
-      const color = await tv.evaluate(() => document.getElementById('sfondo').style.backgroundColor);
-      return /^oklch\(0\.4 0\.\d+ 15\d/.test(color) || color;
-    }, 'sfondo del verde del logo');
     await shot(tv, 'tv-canali');
+    // Griglia: a destra fino al bordo, giù di una riga, e ritorno.
+    for (const k of ['right', 'right', 'right', 'right', 'down', 'left']) await key(k);
+    await rowIs('Riempitivo 3');
+    for (const k of ['left', 'left', 'up']) await key(k);
+    await rowIs('Prova Uno');
     await phone.locator('[data-key="down"]').dispatchEvent('pointerdown', { button: 0 });
     await phone.waitForTimeout(2500);
     await phone.locator('[data-key="down"]').dispatchEvent('pointerup', { button: 0 });
@@ -143,7 +152,7 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
       const box = document.querySelector('#elenco').getBoundingClientRect();
       return { index: Number(document.activeElement.dataset.row), inside: r.top >= box.top - 1 && r.bottom <= box.bottom + 1, rows: document.querySelectorAll('.riga').length };
     });
-    assert.ok(seen.index > 10 && seen.inside && seen.rows < 25, JSON.stringify(seen));
+    assert.ok(seen.index > 40 && seen.index % 4 === 0 && seen.inside && seen.rows <= 48, JSON.stringify(seen));
     await key('left');
     await focusIs('Tutti');
     for (const k of ['down', 'down']) await key(k);
@@ -153,15 +162,15 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await rowIs('Prova Uno');
   });
 
-  await step('preferiti con la stella; ricerca senza accenti dal telefono', async () => {
-    await key('down');
-    await key('right');
-    await key('ok');
-    await wait(async () => (await tv.locator('.stella.on').count()) === 1, 'stella accesa');
-    await key('left');
+  await step('«Scegli preferiti»: OK mette la stella, Indietro finisce; ricerca senza accenti dal telefono', async () => {
+    await star('Prova Uno', 'right');
     await rowIs('Prova Due');
-    await key('left');
-    await key('up');
+    await wait(async () => (await tv.locator('.stella.on').count()) === 1, 'stella accesa');
+    await shot(tv, 'tv-scegli-preferiti');
+    await key('back');
+    await rowIs('Prova Due');
+    assert.equal(await tv.locator('#scegli-preferiti').innerText(), 'Scegli preferiti');
+    for (const k of ['left', 'left', 'up']) await key(k);
     await focusIs('Preferiti');
     assert.equal(await tv.locator('.riga').count(), 1);
     await key('right');
@@ -178,11 +187,13 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await rowIs('Prova Uno');
   });
 
+  const tint = () => tv.evaluate(() => document.getElementById('sfondo').style.backgroundColor);
   await step('OK apre il canale in mpv, su e giù lo cambiano, la pausa funziona', async () => {
     await key('ok');
     await onAir('Prova Uno');
     await phone.getByText('Prova Uno: su e giù cambiano canale').waitFor();
     if (linux) await wait(windowOpen, 'finestra video');
+    await wait(async () => /^oklch\(0\.4 0\.\d+ 15\d/.test(await tint()) || tint(), 'sfondo del verde del logo');
     screenshot('video-uno');
     await key('playPause');
     await key('playPause');
@@ -209,21 +220,21 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
   await step('Indietro torna alla lista sul canale guardato e la finestra video sparisce', async () => {
     await key('back');
     await rowIs('Prova Uno');
+    assert.equal(await tint(), '');
     if (linux) await wait(() => !windowOpen(), 'finestra video chiusa');
     await phone.getByText('Seleziona un campo sulla TV').waitFor();
   });
 
   await step('canale guasto: messaggio, elenco ancora usabile, il canale dopo si apre', async () => {
     await tv.evaluate(() => document.querySelector('[data-category="gruppo:Nazionali"]').focus());
-    await key('right');
-    await key('down');
-    await key('down');
+    for (const k of ['right', 'right', 'right']) await key(k);
     await rowIs('Guasto');
     await key('ok');
     await tv.getByText('«Guasto» non è disponibile').waitFor();
     await shot(tv, 'tv-guasto');
     await rowIs('Guasto');
-    for (const k of ['right', 'ok', 'left', 'up', 'ok']) await key(k);
+    await star('Guasto');
+    for (const k of ['back', 'left', 'ok']) await key(k);
     await onAir('Prova Due');
   });
 
@@ -244,7 +255,7 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
   const awake = () => app.evaluate(({ powerSaveBlocker }) => Array.from({ length: 99 }, (_, i) => i).some((i) => powerSaveBlocker.isStarted(i)));
   await step('Home: i preferiti ci sono, la cornice segue il focus, un canale guasto dà il messaggio qui', async () => {
     assert.equal(await awake(), false, 'senza video il PC può riposare');
-    await key('down');
+    await key('right');
     await focusIs('riquadro Prova Due');
     await key('right');
     await focusIs('riquadro Guasto');
@@ -278,7 +289,7 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await tv.waitForTimeout(400);
     await shot(tv, 'tv-home-piena');
     await key('up');
-    await key('up');
+    await key('left');
     await focusIs('TV');
   });
 
@@ -397,8 +408,10 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
 
   await step('tolta la lista non restano canali; tolto il telefono non comanda più', async () => {
     await key('ok');
+    await tv.locator('#canali').waitFor();
     await tv.evaluate(() => document.querySelector('#apri-liste').focus());
     await key('ok');
+    await tv.locator('#liste').waitFor();
     await tv.evaluate(() => document.querySelector('[data-action="rimuovi"]').focus());
     await key('ok');
     await phone.getByText('Scrivi sulla TV: Indirizzo della lista').waitFor();

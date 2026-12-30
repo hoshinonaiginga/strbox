@@ -1,6 +1,6 @@
 // Scheda di un titolo (trama, stagioni, episodi) e scelta del link da aprire.
 import type { Episode, Offer, Resume, Title, TitleDetail } from '../shared/protocol.ts';
-import { plate, tint } from './logo.ts';
+import { plate } from './logo.ts';
 import { $, button, currentScreen, onShow, open, show, tv } from './ui.ts';
 
 const actions = $('scheda-azioni');
@@ -47,6 +47,23 @@ function choice(label: string, on: boolean, click: () => void): HTMLButtonElemen
 
 // --- Scheda ---
 
+const scene = $('fondale');
+
+/** L'immagine del film dietro alla scheda, ai link e all'apertura del video. Senza, a destra resta la locandina. */
+export function backdrop(url: string | null): void {
+  scene.classList.remove('pronto');
+  scene.replaceChildren();
+  $('scheda').classList.toggle('senza-fondale', url === null);
+  if (!url) return;
+  const img = document.createElement('img');
+  img.alt = '';
+  img.referrerPolicy = 'no-referrer';
+  img.src = url;
+  scene.append(img);
+  // Decodificata prima di mostrarla: compare tutta insieme.
+  img.decode().then(() => { if (img.isConnected) scene.classList.add('pronto'); }, () => { if (img.isConnected) backdrop(null); });
+}
+
 function drawHead(t: Title, description: string): void {
   $('scheda-nome').textContent = t.name;
   $('scheda-nota').textContent = t.note;
@@ -62,11 +79,13 @@ export function openDetail(next: Title): Promise<TitleDetail | null> {
   actions.replaceChildren();
   episodesBox.replaceChildren();
   drawOffers(next.name, []);
+  backdrop(null);
+  $('scheda').classList.remove('senza-fondale');
   open('scheda');
-  tint({ logo: next.image });
   $('scheda-nota').textContent = 'Carico la scheda…';
   return tv.getDetail(next.type, next.id).then((detail) => {
     if (mine !== request) return null;
+    backdrop(detail?.background ?? null);
     episodes = detail?.episodes ?? [];
     drawHead(detail ?? next, detail?.description ?? '');
     const services = detail ? drawOffers(detail.name, detail.offers) : 0;
