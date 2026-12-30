@@ -2,7 +2,7 @@
 
 App a schermo intero per il mini PC della TV, comandata dal telefono. Requisiti, regole e tappe sono in [CLAUDE.md](CLAUDE.md).
 
-**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. La 1.2 aggiunge i Giochi: nel container girano tutte le console tranne la PlayStation 2, che aspetta il BIOS di Riccardo; sul SOYO vanno fatte le prove da 23 a 27. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
+**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. La 1.2, con i Giochi, è sul SOYO dallo stesso giorno: lì nove console su dieci fanno partire un gioco libero a velocità piena, i tasti arrivano e la chiusura è pulita. La PlayStation 2 aspetta il BIOS di Riccardo e non è mai stata provata; con il telefono in mano vanno fatte le prove da 23 a 27. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
 
 ## Avvio sul SOYO
 
