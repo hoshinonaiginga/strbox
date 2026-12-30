@@ -226,6 +226,8 @@ async function run(): Promise<void> {
       watching: () => player.channel && { name: player.channel.name, kind: player.channel.kind ?? 'diretta' },
       page: () => (browser.onYouTube ? 'YouTube' : null),
       pageText: searchYouTube,
+      browser: () => browser.takesCommands,
+      browserAction: (action) => browser.command(action),
       open: openLink,
       playPause: () => {
         const watching = player.channel !== null;

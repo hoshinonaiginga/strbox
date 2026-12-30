@@ -117,3 +117,10 @@ test('mouse: rotella nel verso del dito, clic destro, trascinamento', () => {
   input.hold(false);
   assert.deepEqual(sent, [[0, 120, 0x800], [0, 60, 0x1000], [0, 0, 0x8], [0, 0, 0x10], [0, 0, 0x2], [0, 0, 0x4]]);
 });
+
+test('i tasti con Alt e Ctrl si tengono giù intorno all\'altro, e si rilasciano', () => {
+  const keys = (b: Buffer) => Array.from({ length: b.length / INPUT_SIZE }, (_, i) => [b.readUInt16LE(i * INPUT_SIZE + 8), (b.readUInt32LE(i * INPUT_SIZE + 12) & 2) !== 0]);
+  assert.deepEqual(keys(encodeKey('altLeft')!), [[0x12, false], [0x25, false], [0x25, true], [0x12, true]]);
+  assert.deepEqual(keys(encodeKey('ctrlPlus')!), [[0x11, false], [0x6b, false], [0x6b, true], [0x11, true]]);
+  assert.deepEqual(keys(encodeKey('f5')!), [[0x74, false], [0x74, true]]);
+});

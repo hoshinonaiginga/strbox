@@ -140,3 +140,33 @@ test('Firefox: un sito chiesto mentre si chiude si apre subito dopo; senza la no
   process.env.STREAMBOX_BROWSER = join(dir, 'manca');
   assert.equal(browser.open('https://tre.example/', 'Tre'), false);
 });
+
+test('Firefox: i comandi vanno al componente in ogni vista; senza, si premono i tasti di Firefox', { skip: windows }, async () => {
+  browser.command('reload');
+  assert.equal(browser.takesCommands, false);
+  browser.open('https://sito.example/', 'Sito', 'free');
+  const first = (await opened(1)).at(-1)!;
+  assert.equal(browser.takesCommands, false, 'si sta ancora aprendo');
+  const { ws, orders } = await component(first);
+  await until(() => orders.length === 1 && browser.takesCommands);
+  browser.command('zoomIn');
+  await until(() => orders.at(-1)!.t === 'do');
+  assert.equal((orders.at(-1) as unknown as { action: string }).action, 'zoomIn');
+  browser.command('pageDown');
+  await until(() => orders.length === 3);
+  ws.send(JSON.stringify({ id: orders.at(-1)!.id, reply: { press: 'pageDown' } }));
+  await until(() => pressed.length === 1);
+  assert.deepEqual(pressed, [['key', 'pageDown']]);
+  browser.command('close');
+  await until(() => orders.at(-1)!.t === 'close');
+  assert.equal(browser.takesCommands, false);
+  ws.close();
+  quit();
+  await until(() => !browser.isOpen);
+  browser.open('https://sito.example/', 'Sito');
+  const second = (await opened(2)).at(-1)!;
+  await fetch(`${second}/vai`, { redirect: 'manual' });
+  assert.equal(browser.takesCommands, true);
+  for (const a of ['reload', 'back', 'fullscreen'] as const) browser.command(a);
+  assert.deepEqual(pressed.slice(1), [['key', 'f5'], ['key', 'altLeft'], ['key', 'f11']]);
+});

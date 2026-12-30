@@ -6,8 +6,8 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PAD_ALL } from '../shared/consoles.ts';
 import {
-  KEYS, MAX_NAME, MAX_TEXT, MAX_URL,
-  type Applied, type Field, type FieldSet, type Key, type NavAction, type PhoneMessage, type Playing, type ServerMessage, type Watching,
+  BROWSER_ACTIONS, KEYS, MAX_NAME, MAX_TEXT, MAX_URL,
+  type Applied, type BrowserAction, type Field, type FieldSet, type Key, type NavAction, type PhoneMessage, type Playing, type ServerMessage, type Watching,
 } from '../shared/protocol.ts';
 import type { Device, DeviceStore } from './devices.ts';
 import type { InputDriver } from './input.ts';
@@ -38,6 +38,9 @@ export interface Tv {
   pageText(text: string): void;
   /** Apre un indirizzo web nel browser. */
   open(url: string): void;
+  /** Vero se il sito aperto accetta i comandi del browser. */
+  browser(): boolean;
+  browserAction(action: BrowserAction): void;
   /** Gioco aperto, o null. */
   game(): Playing | null;
   /** Tasti del controller tenuti giù, un bit ciascuno. */
@@ -104,6 +107,7 @@ export function parseMessage(raw: string): PhoneMessage | null {
     case 'hold': return typeof m.down === 'boolean' ? { t: 'hold', down: m.down } : null;
     case 'rename': return typeof m.name === 'string' && m.name.length <= MAX_NAME ? { t: 'rename', name: m.name } : null;
     case 'open': return typeof m.url === 'string' && m.url.length <= MAX_URL && URL.canParse(m.url) && /^https?:$/.test(new URL(m.url).protocol) ? { t: 'open', url: m.url } : null;
+    case 'browser': return BROWSER_ACTIONS.includes(m.action as BrowserAction) ? { t: 'browser', action: m.action as BrowserAction } : null;
     case 'auth': return typeof m.token === 'string' ? { t: 'auth', token: m.token } : null;
     case 'pair': return typeof m.code === 'string' ? { t: 'pair', code: m.code } : null;
     case 'key': return KEYS.includes(m.key as Key) ? { t: 'key', key: m.key as Key } : null;
@@ -340,6 +344,10 @@ export class RemoteServer {
       case 'open':
         tv.open(msg.url);
         break;
+      case 'browser':
+        // Un attimo prima di tornare alla TV il telefono può avere ancora davanti questi tasti.
+        if (!tv.isInFront() && tv.browser()) tv.browserAction(msg.action);
+        break;
       case 'rename': {
         const name = cleanText(msg.name).trim();
         const id = client.device?.id;
@@ -408,7 +416,7 @@ export class RemoteServer {
     const page = appInFront ? null : this.#o.tv.page();
     this.#send(client, {
       t: 'state', appInFront, field: appInFront ? this.#field : null, watching: this.#o.tv.watching(),
-      page, game: this.#o.tv.game(), ack: client.ack, canControlPc: this.#o.input.available,
+      page, browser: !appInFront && this.#o.tv.browser(), game: this.#o.tv.game(), ack: client.ack, canControlPc: this.#o.input.available,
     });
   }
 

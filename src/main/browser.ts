@@ -6,12 +6,16 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import type { Order, PageReply, Report, View } from '../firefox/api.ts';
-import type { Key } from '../shared/protocol.ts';
+import type { Order, PageAction, PageReply, Report, View } from '../firefox/api.ts';
+import type { BrowserAction, Key } from '../shared/protocol.ts';
 import { findFirefox, prepareFirefox } from './firefox.ts';
-import type { InputDriver } from './input.ts';
+import type { InputDriver, InputKey } from './input.ts';
 
 const SITE_KEYS = new Set<Key>(['up', 'down', 'left', 'right', 'ok', 'back', 'playPause']);
+/** Senza il componente si premono i tasti che Firefox ha per le stesse cose. */
+const ALONE_KEYS: Record<PageAction, InputKey> = {
+  reload: 'f5', fullscreen: 'f11', back: 'altLeft', forward: 'altRight', zoomIn: 'ctrlPlus', zoomOut: 'ctrlMinus', pageUp: 'pageUp', pageDown: 'pageDown',
+};
 const REPLY_MS = 4000;
 /** Quanto si aspetta che Firefox si chiuda da solo, salvando gli accessi, prima di chiuderlo noi. */
 const CLOSE_MS = 4000;
@@ -19,6 +23,9 @@ const CLOSE_MS = 4000;
 const LOST_MS = 10_000;
 /** Se il componente non parte il sito si apre lo stesso, da usare col touchpad: mai una pagina ferma. */
 const FALLBACK_S = 20;
+
+/** Il numero lo mette chi lo manda. */
+type NewOrder = Order extends infer O ? O extends Order ? Omit<O, 'id'> : never : never;
 
 interface Wanted {
   url: string;
@@ -73,6 +80,12 @@ export class SiteBrowser {
     return this.#run !== null && !this.#run.arrived;
   }
 
+  /** Vero se il sito è aperto e ne accetta i comandi: Ricarica, Schermo intero e gli altri. */
+  get takesCommands(): boolean {
+    const run = this.#run;
+    return run !== null && !run.closing && (run.link !== null || (run.alone && this.#o.input.available));
+  }
+
   /** Vero se davanti c'è YouTube: quello che si scrive dal telefono è una ricerca. */
   get onYouTube(): boolean {
     return this.#run?.link != null && this.#run.wanted.view !== 'free' && this.#run.youtube;
@@ -101,6 +114,7 @@ export class SiteBrowser {
     const run = this.#run;
     if (!run || run.closing) return;
     run.closing = true;
+    this.#o.onChange();
     if (run.link) void this.#ask(run, { t: 'close' });
     else this.#kill(run);
     setTimeout(() => this.#kill(run), CLOSE_MS).unref();
@@ -110,15 +124,24 @@ export class SiteBrowser {
   key(key: Key): boolean {
     const run = this.#run;
     if (!run || run.wanted.view === 'free' || run.alone || !SITE_KEYS.has(key)) return false;
-    if (run.link) void this.#press(run, key);
+    if (run.link) void this.#tell(run, { t: 'key', key, native: this.#o.input.available });
     // Si sta ancora aprendo: si può solo cambiare idea.
     else if (key === 'back') this.close();
     return true;
   }
 
-  async #press(run: Run, key: Key): Promise<void> {
+  /** Un comando del browser. Vale in tutte le viste, anche navigando liberi. */
+  command(action: BrowserAction): void {
+    const run = this.#run;
+    if (!run || !this.takesCommands) return;
+    if (action === 'close') this.close();
+    else if (run.link) void this.#tell(run, { t: 'do', action });
+    else this.#o.input.key(ALONE_KEYS[action]);
+  }
+
+  async #tell(run: Run, order: NewOrder): Promise<void> {
     const { input } = this.#o;
-    const reply = await this.#ask(run, { t: 'key', key, native: input.available });
+    const reply = await this.#ask(run, order);
     if (!reply || typeof reply !== 'object') return;
     if ('press' in reply) input.key(reply.press);
     else input.clickAt(reply.at.x, reply.at.y);
@@ -197,6 +220,7 @@ export class SiteBrowser {
       } else if (known && req.url === `/${run.token}/vai`) {
         run.arrived = run.alone = true;
         res.writeHead(302, { Location: run.wanted.url, 'Referrer-Policy': 'no-referrer' }).end();
+        this.#o.onChange();
       } else res.writeHead(404).end();
     });
     const sockets = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
@@ -233,11 +257,12 @@ export class SiteBrowser {
       run.closing = true;
       setTimeout(() => this.#kill(run), CLOSE_MS).unref();
     });
+    this.#o.onChange();
     if (run.closing) void this.#ask(run, { t: 'close' });
     else void this.#ask(run, { t: 'go', url: run.wanted.url, view: run.wanted.view });
   }
 
-  #ask(run: Run, order: Order extends infer O ? O extends Order ? Omit<O, 'id'> : never : never): Promise<PageReply> {
+  #ask(run: Run, order: NewOrder): Promise<PageReply> {
     return new Promise((resolve) => {
       const id = this.#nextId++;
       const done = (reply: PageReply) => { clearTimeout(timer); run.replies.delete(id); resolve(reply); };

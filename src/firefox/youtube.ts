@@ -34,6 +34,7 @@ function choices(): HTMLElement[] {
 }
 
 const ring = new Ring(choices, () => document.fullscreenElement !== null);
+export { ring as youtubeRing };
 
 export function youtubeKey(key: Key): PageReply {
   const video = document.querySelector('video');

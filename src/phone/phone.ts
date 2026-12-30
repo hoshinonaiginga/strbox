@@ -1,5 +1,5 @@
 import { Controller } from './pad.ts';
-import { MAX_NAME, MAX_TEXT, type Key, type MouseButton, type PhoneMessage, type Playing, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
+import { MAX_NAME, MAX_TEXT, type BrowserAction, type Key, type MouseButton, type PhoneMessage, type Playing, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const box = $<HTMLTextAreaElement>('box');
@@ -252,6 +252,7 @@ Object.assign(window, {
 
 function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
   setGame(s.game);
+  setBrowser(s.browser);
   const next: Mode = s.field ? 'field' : s.appInFront || s.game ? 'none' : 'pc';
   if (next !== 'pc') setHidden(false);
   let opened = false;
@@ -376,24 +377,29 @@ function pressKey(key: Key): boolean {
   return ready && send({ t: 'key', key });
 }
 
+const pressBrowser = (action: BrowserAction) => ready && send({ t: 'browser', action });
+
 function stopRepeat(): void {
   clearTimeout(repeatTimer);
 }
 
-for (const button of document.querySelectorAll<HTMLButtonElement>('[data-key]')) {
-  const key = button.dataset.key as Key;
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-key], [data-browser]')) {
+  const { key, browser } = button.dataset as { key?: Key; browser?: BrowserAction };
+  const press = () => (key ? pressKey(key) : pressBrowser(browser!));
+  // Una pagina è un salto più grande di una freccia: tenendo premuto si va più piano.
+  const every = key ? 120 : 400;
   button.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     stopRepeat();
-    if (!pressKey(key) || !('repeat' in button.dataset)) return;
+    if (!press() || !('repeat' in button.dataset)) return;
     const again = () => {
-      if (pressKey(key)) repeatTimer = window.setTimeout(again, 120);
+      if (press()) repeatTimer = window.setTimeout(again, every);
     };
     repeatTimer = window.setTimeout(again, 450);
   });
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, stopRepeat);
   // Attivazione senza dito (lettore di schermo, tastiera): nessun pointerdown prima.
-  button.addEventListener('click', (e) => { if (e.detail === 0) pressKey(key); });
+  button.addEventListener('click', (e) => { if (e.detail === 0) press(); });
 }
 document.addEventListener('visibilitychange', stopRepeat);
 document.addEventListener('contextmenu', (e) => { if (!(e.target as Element).matches('input, textarea')) e.preventDefault(); });
@@ -516,9 +522,23 @@ function openTab(name: string): void {
   }
   // Il controller prende tutto lo schermo.
   document.body.classList.toggle('gioco', name === 'pad');
+  document.body.classList.toggle('browser', name === 'browser');
   nativeApp?.game?.(name === 'pad');
 }
 for (const tab of tabs) tab.addEventListener('click', () => openTab(tab.dataset.tab!));
+
+// --- Browser ---
+
+const browserTab = document.querySelector<HTMLElement>('[data-tab=browser]')!;
+/** Aperto un sito compaiono i suoi tasti, ma solo a chi ha davanti quelli normali e non sta scrivendo. */
+function setBrowser(open: boolean): void {
+  if (browserTab.hidden === !open) return;
+  browserTab.hidden = !open;
+  const current = tabs.find((t) => t.getAttribute('aria-pressed') === 'true')?.dataset.tab;
+  const typing = document.activeElement === box || document.activeElement === secret;
+  if (open && current === 'keys' && !typing) openTab('browser');
+  if (!open && current === 'browser') openTab('keys');
+}
 
 // --- Controller ---
 

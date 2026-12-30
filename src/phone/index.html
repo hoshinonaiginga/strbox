@@ -17,6 +17,15 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h5"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 12h6M19 9v6"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l6 6M22 9l-6 6"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 5v5h-5M19.5 10A8 8 0 104 13"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></symbol>
+    <symbol id="i-less" viewBox="0 0 24 24"><path d="M10 17a7 7 0 100-14 7 7 0 000 14zM15 15l6 6M7 10h6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M10 17a7 7 0 100-14 7 7 0 000 14zM15 15l6 6M7 10h6M10 7v6"/></symbol>
+    <symbol id="i-pgup" viewBox="0 0 24 24"><path d="M5 12l7-7 7 7M5 19l7-7 7 7"/></symbol>
+    <symbol id="i-pgdown" viewBox="0 0 24 24"><path d="M5 5l7 7 7-7M5 12l7 7 7-7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
   <header><span id="dot"></span><span id="status" role="status">Collegamento…</span><button type="button" id="rename" hidden>Cambia nome</button></header>
@@ -42,7 +51,7 @@
     </section>
 
     <section id="p-keys" class="panel">
-      <div id="pad">
+      <div class="croci">
         <button type="button" data-key="up" data-repeat aria-label="Su"><svg><use href="#i-arrow"/></svg></button>
         <button type="button" data-key="left" data-repeat aria-label="Sinistra"><svg class="l"><use href="#i-arrow"/></svg></button>
         <button type="button" data-key="ok">OK</button>
@@ -78,10 +87,37 @@
       </div>
     </section>
 
+    <section id="p-browser" class="panel" hidden>
+      <div class="croci">
+        <button type="button" data-key="up" data-repeat aria-label="Su"><svg><use href="#i-arrow"/></svg></button>
+        <button type="button" data-key="left" data-repeat aria-label="Sinistra"><svg class="l"><use href="#i-arrow"/></svg></button>
+        <button type="button" data-key="ok">OK</button>
+        <button type="button" data-key="right" data-repeat aria-label="Destra"><svg class="r"><use href="#i-arrow"/></svg></button>
+        <button type="button" data-key="down" data-repeat aria-label="Giù"><svg class="d"><use href="#i-arrow"/></svg></button>
+      </div>
+      <div class="keys">
+        <button type="button" data-browser="back"><svg><use href="#i-prev"/></svg>Pagina indietro</button>
+        <button type="button" data-browser="forward"><svg><use href="#i-next"/></svg>Pagina avanti</button>
+        <button type="button" data-browser="reload"><svg><use href="#i-reload"/></svg>Ricarica</button>
+        <button type="button" data-browser="fullscreen"><svg><use href="#i-full"/></svg>Schermo intero</button>
+        <button type="button" data-browser="zoomOut" aria-label="Riduci"><svg><use href="#i-less"/></svg>Zoom −</button>
+        <button type="button" data-browser="zoomIn" aria-label="Ingrandisci"><svg><use href="#i-more"/></svg>Zoom +</button>
+        <button type="button" data-browser="pageUp" data-repeat><svg><use href="#i-pgup"/></svg>Pagina su</button>
+        <button type="button" data-browser="pageDown" data-repeat><svg><use href="#i-pgdown"/></svg>Pagina giù</button>
+        <button type="button" data-key="volumeDown" data-repeat><svg><use href="#i-down"/></svg>Volume giù</button>
+        <button type="button" data-key="mute"><svg><use href="#i-mute"/></svg>Muto</button>
+        <button type="button" data-key="volumeUp" data-repeat><svg><use href="#i-up"/></svg>Volume su</button>
+        <button type="button" data-key="playPause"><svg><use href="#i-play"/></svg>Play/pausa</button>
+        <button type="button" data-key="home"><svg><use href="#i-home"/></svg>Home</button>
+        <button type="button" data-browser="close"><svg><use href="#i-close"/></svg>Chiudi browser</button>
+      </div>
+    </section>
+
     <section id="p-pad" class="panel" hidden></section>
 
     <nav>
       <button type="button" data-tab="pad" aria-pressed="false" hidden>Controller</button>
+      <button type="button" data-tab="browser" aria-pressed="false" hidden>Browser</button>
       <button type="button" data-tab="keys" aria-pressed="true">Tasti</button>
       <button type="button" data-tab="keyboard" aria-pressed="false">Tastiera</button>
       <button type="button" data-tab="touchpad" aria-pressed="false">Touchpad</button>

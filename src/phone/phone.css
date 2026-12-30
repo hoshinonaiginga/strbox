@@ -61,17 +61,17 @@ input:disabled, textarea:disabled { background: none; border-color: var(--presse
 
 .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 /* Cinque tasti staccati: con le dita, e senza guardare, OK non deve confondersi con le frecce. */
-#pad {
+.croci {
   flex: 1; min-height: 0; display: grid; gap: 10px; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   grid-template-areas: '. up .' 'left ok right' '. down .';
 }
-#pad button { display: grid; place-items: center; min-height: 0; font-size: 26px; font-weight: 800; background: var(--orange); color: var(--cream); }
-#pad button:active { background: #b8390c; }
-#pad svg { width: 34px; height: 34px; stroke-width: 2.6; }
-#pad [data-key=up] { grid-area: up; } #pad [data-key=down] { grid-area: down; }
-#pad [data-key=left] { grid-area: left; } #pad [data-key=right] { grid-area: right; }
-#pad [data-key=ok] { grid-area: ok; background: var(--brick); }
-#pad [data-key=ok]:active { background: #641c0a; }
+.croci button { display: grid; place-items: center; min-height: 0; font-size: 26px; font-weight: 800; background: var(--orange); color: var(--cream); }
+.croci button:active { background: #b8390c; }
+.croci svg { width: 34px; height: 34px; stroke-width: 2.6; }
+.croci [data-key=up] { grid-area: up; } .croci [data-key=down] { grid-area: down; }
+.croci [data-key=left] { grid-area: left; } .croci [data-key=right] { grid-area: right; }
+.croci [data-key=ok] { grid-area: ok; background: var(--brick); }
+.croci [data-key=ok]:active { background: #641c0a; }
 svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 600; background: var(--teal); color: var(--cream); }
@@ -79,6 +79,13 @@ svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
 .keys [data-key^=volume], .keys [data-key=mute] { background: var(--accent); color: var(--text); }
 .keys [data-key^=volume]:active, .keys [data-key=mute]:active { background: #e09c17; }
 #pc-keys { grid-template-columns: repeat(4, 1fr); }
+/* Browser: quattro per riga, e Chiudi in fondo, lontano da OK. */
+#p-browser .keys { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#p-browser .keys button { min-height: 50px; padding: 4px 1px; font-size: 12px; line-height: 1.1; gap: 3px; }
+#p-browser .keys svg { width: 22px; height: 22px; }
+#p-browser .keys [data-key=home], #p-browser .keys [data-browser=close] { grid-column: span 2; flex-direction: row; gap: 8px; font-size: 14px; }
+#p-browser .keys [data-browser=close] { background: var(--surface); color: var(--brick); }
+@media (min-height: 800px) { #p-browser .keys button { min-height: 60px; padding-inline: 10px; } }
 .note { color: var(--quiet); font-size: 14px; }
 
 #touchpad { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--teal); border-radius: 22px; color: var(--cream); touch-action: none; }
@@ -94,9 +101,9 @@ nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto);
 nav button { min-height: 44px; border-radius: 11px; color: var(--quiet); font-weight: 600; }
 nav button[aria-pressed=true] { background: var(--brick); color: var(--cream); }
 
-/* Con la scheda del controller diventano quattro. */
+/* Con la scheda del controller, o del browser, diventano quattro. */
 nav button { min-width: 0; }
-nav:has([data-tab=pad]:not([hidden])) button { font-size: 15px; padding-inline: 4px; }
+nav:has([data-tab=pad]:not([hidden]), [data-tab=browser]:not([hidden])) button { font-size: 15px; padding-inline: 4px; }
 
 /* Controller. In piedi: dorsali, croce e tasti, levette, tasti centrali. In orizzontale come un controller vero. */
 .gioco header, .gioco #composer, .gioco nav { display: none; }
@@ -157,4 +164,15 @@ nav:has([data-tab=pad]:not([hidden])) button { font-size: 15px; padding-inline: 
   }
   .piccoli { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   .piccoli .tasto:only-child { grid-column: 1 / -1; }
+}
+
+/* Telefoni bassi: con i tasti del browser la casella sta su una riga sola, con Invia accanto. */
+@media (max-height: 760px) {
+  .browser #composer { grid-template-columns: 1fr auto; }
+  .browser #composer label { grid-column: 1 / -1; }
+  .browser #box, .browser #secret { height: 48px; }
+  .browser #composer .row { display: contents; }
+  .browser #hide { display: none; }
+  .browser #box-message { grid-column: 1 / -1; grid-row: 3; }
+  .browser #box-message:empty { display: none; }
 }
