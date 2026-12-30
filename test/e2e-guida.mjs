@@ -37,6 +37,8 @@ await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, fo
   }, name), `riga della guida ${name}`);
 
   await step('elenco canali: programma sotto il nome, adesso e dopo del canale scelto', async () => {
+    // Le proporzioni di una TV: senza gestore di finestre lo schermo intero non le prende.
+    await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.setFullScreen(false); w.setBounds({ x: 0, y: 0, width: 1920, height: 1080 }); });
     await pair();
     await tv.evaluate((u) => window.streambox.addList(u, 'tv'), `${site}/lista.m3u`);
     await focusIs('TV');
@@ -63,6 +65,7 @@ await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, fo
     await textIs('guida-ora', 'Adesso');
     await textIs('guida-nome', 'L\'Eredità');
     await textIs('guida-nota', 'Rai 1 · Adesso, fino alle');
+    await tv.waitForTimeout(300);
     await shot(tv, 'guida-adesso');
     await key('right');
     await textIs('guida-nome', 'Tg1');
@@ -110,6 +113,7 @@ await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, fo
     await focusIs('riquadro Rai 1');
     await textIs('home-stato', 'Adesso: L\'Eredità');
     await textIs('home-stato', 'fino alle');
+    await tv.waitForTimeout(500);
     await shot(tv, 'guida-home');
     await send();
     await focusIs('riquadro Rai 1');
@@ -120,8 +124,10 @@ await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, fo
     await key('home');
     await tv.waitForTimeout(200);
     await shot(tv, 'guida-tele-home');
-    await tv.evaluate(() => document.querySelector('#apri-tv').click());
-    await tv.evaluate(() => document.querySelector('.canale').focus());
+    await key('ok');
+    await tv.locator('#canali').waitFor();
+    for (const k of ['down', 'down']) await key(k);
+    await tv.waitForTimeout(300);
     await shot(tv, 'guida-tele-canali');
     await tv.evaluate(() => document.querySelector('#apri-guida').click());
     await tv.waitForTimeout(200);

@@ -104,8 +104,9 @@ input:focus { box-shadow: 0 0 0 .6vh #fff; }
 progress { appearance: none; border: 0; height: .9vh; border-radius: 1vh; overflow: hidden; background: rgb(255 255 255 / .3); }
 progress::-webkit-progress-bar { background: none; }
 progress::-webkit-progress-value { background: #fff; }
-#canali-adesso { flex: none; height: 9vh; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; }
-#canali-messaggio:not(:empty) + #canali-adesso { display: none; }
+#canali-adesso { flex: none; height: 11vh; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; align-items: center; }
+/* Sta al posto del messaggio: mai tutti e due. */
+#canali-messaggio:not(:empty) + #canali-adesso, #canali-messaggio:empty:has(+ #canali-adesso:not([hidden])) { display: none; }
 #canali-adesso > div { min-width: 0; }
 #adesso-nome, #dopo-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1.35rem; font-weight: 750; line-height: 1.3; }
 #dopo-nome { font-size: 1.15rem; font-weight: 600; }
