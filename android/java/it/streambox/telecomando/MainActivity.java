@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -122,7 +121,7 @@ public class MainActivity extends Activity {
 
     message = new TextView(this);
     message.setTextSize(20);
-    message.setTextColor(Color.WHITE);
+    message.setTextColor(getColor(R.color.testo));
     column.addView(message);
 
     search = new Button(this);
@@ -233,6 +232,11 @@ public class MainActivity extends Activity {
     setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
     if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    // Le barre di Android seguono il fondo della pagina, scuro per il controller e chiaro per il resto.
+    int color = getColor(on ? R.color.ottanio : R.color.fondo);
+    getWindow().setStatusBarColor(color);
+    getWindow().setNavigationBarColor(color);
+    getWindow().getDecorView().setSystemUiVisibility(on ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
   }
 
   /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, e mettersi in posizione per giocare. */
