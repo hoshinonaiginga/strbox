@@ -78,8 +78,12 @@ export async function openGames(): Promise<void> {
   message.textContent = '';
   info = await tv.getGames();
   draw();
+  // Aprendosi, la schermata mette il focus sulla prima console e la sceglie: poi si torna a quella di prima.
+  const before = chosen;
   show('giochi');
-  if (chosen) focusRow(row(last.get(chosen)));
+  if (!before) return;
+  if (chosen !== before) choose(before);
+  focusRow(row(last.get(before)));
 }
 
 // Passando su una console se ne vedono subito i giochi.

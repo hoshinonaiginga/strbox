@@ -132,7 +132,7 @@ async function run(): Promise<void> {
     onChange: () => server.broadcastState(),
     onClosed: (error) => {
       toTv('site-closed', error);
-      bringToFront();
+      if (!games.isOpen) bringToFront();
     },
   });
   app.on('will-quit', () => browser.close());
@@ -142,7 +142,8 @@ async function run(): Promise<void> {
     onClosed: (error) => {
       stayAwake(false);
       toTv('game-closed', error);
-      bringToFront();
+      // Un video condiviso dal telefono chiude il gioco e prende il suo posto.
+      if (!browser.isOpen) bringToFront();
     },
   });
   app.on('will-quit', () => games.close());
