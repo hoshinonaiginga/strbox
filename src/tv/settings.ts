@@ -2,7 +2,7 @@
 import { STYLES, type MenuId, type SettingsInfo, type Style } from '../shared/protocol.ts';
 import { openSection } from './channels.ts';
 import { openSources } from './sources.ts';
-import { $, button, careful, currentScreen, nav, onShow, show, tv } from './ui.ts';
+import { $, button, careful, currentScreen, nav, onMove, onShow, show, tv } from './ui.ts';
 
 const box = $('impostazioni-voci');
 let settings: SettingsInfo;
@@ -68,6 +68,18 @@ function draw(): void {
   $('informazioni-testo').replaceChildren(...notes.map((text) => Object.assign(document.createElement('p'), { textContent: text })));
   if (index >= 0 && currentScreen() === 'impostazioni') box.querySelectorAll('button')[index]?.focus();
 }
+
+/** Su e giù vanno alla riga accanto, sul pulsante più vicino: le righe hanno lunghezze diverse e non se ne salta nessuna. */
+onMove((from, dir) => {
+  const line = from.closest('#impostazioni-voci .line');
+  if (!line || dir === 'left' || dir === 'right') return false;
+  const next = dir === 'up' ? line.previousElementSibling : line.nextElementSibling;
+  if (!next) return false;
+  const left = from.getBoundingClientRect().left;
+  const away = (b: HTMLElement) => Math.abs(b.getBoundingClientRect().left - left);
+  [...next.querySelectorAll('button')].reduce((a, b) => (away(b) < away(a) ? b : a)).focus();
+  return true;
+});
 
 function drawServices(): void {
   const box = $('servizi-elenco');

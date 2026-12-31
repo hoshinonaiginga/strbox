@@ -1,5 +1,6 @@
 // Il telefono come controller: tasti veri della console aperta sulla TV, più dita insieme.
 // Si manda sempre l'elenco completo dei tasti giù: se un messaggio si perde, il successivo rimette tutto a posto.
+import { buzz } from './native.ts';
 import { CONSOLES, padBit, type PadButton, type PadKey, type PadLayout } from '../shared/consoles.ts';
 import type { Playing } from '../shared/protocol.ts';
 
@@ -162,7 +163,7 @@ export class Controller {
     const active = new Set([...this.#fingers.values()].map((f) => f.zone));
     for (const knob of this.#root.querySelectorAll<HTMLElement>('.pomello')) if (!active.has(knob.parentElement!)) knob.style.translate = '';
     if (held === this.#held) return;
-    if (held & ~this.#held) navigator.vibrate?.(8);
+    if (held & ~this.#held) buzz(8);
     this.#held = held;
     for (const b of this.#root.querySelectorAll<HTMLElement>('[data-pad]')) b.classList.toggle('giu', (held & Number(b.dataset.pad)) !== 0);
     const cross = this.#root.querySelector<HTMLElement>('.croce');

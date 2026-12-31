@@ -1,4 +1,5 @@
 import { Help } from './help.ts';
+import { buzz, nativeApp } from './native.ts';
 import { Controller } from './pad.ts';
 import { MAX_NAME, MAX_TEXT, type BrowserAction, type Key, type MouseButton, type PhoneMessage, type Playing, type ServerMessage, type TypeResult } from '../shared/protocol.ts';
 
@@ -228,26 +229,16 @@ hideButton.addEventListener('click', () => {
 });
 secret.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
 
-/** Solo nell'app Android: la tastiera si apre e si chiude da sola, e per giocare lo schermo si mette in orizzontale e resta acceso. */
-const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void; game?(on: boolean): void; share?(text: string): void; bars?(color: string, light: boolean): void } }).StreamboxApp;
-
+/** Solo nell'app Android: nel browser la tastiera la apre un tocco. */
 function nativeKeyboard(show: boolean): void {
-  clearTimeout(keyboardTimer);
   if (!nativeApp) return;
   if (show) box.focus();
   else box.blur();
   nativeApp.keyboard(show);
 }
 
-/** Con le frecce si passa sopra una casella per andare altrove: la tastiera si apre solo se ci si ferma. */
-const STOPPED_MS = 700;
-let keyboardTimer: number | undefined;
-let lastArrow = -Infinity;
-function fieldOpened(): void {
-  clearTimeout(keyboardTimer);
-  if (performance.now() - lastArrow > STOPPED_MS) nativeKeyboard(true);
-  else keyboardTimer = window.setTimeout(() => nativeKeyboard(true), STOPPED_MS);
-}
+/** La tastiera si apre solo con OK (o con un clic dal touchpad). Le frecce, e Indietro, su una casella ci passano e basta. */
+let chosen = false;
 
 /** Dopo Esegui e Cerca si scrive: la casella si prepara appena la finestra di Windows è davanti. */
 let writeUntil = 0;
@@ -259,7 +250,7 @@ function readyToWrite(): void {
 }
 const help = new Help({
   send: (msg) => ready && send(msg),
-  share: nativeApp ? nativeApp.share && ((text) => nativeApp.share!(text)) : (text) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`),
+  share: nativeApp ? nativeApp.share && ((text) => nativeApp!.share!(text)) : (text) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`),
   native: Boolean(nativeApp),
   willWrite: () => { writeUntil = Date.now() + 4000; },
 });
@@ -356,7 +347,7 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
       : s.watching.kind === 'diretta' ? `${s.watching.name}: su e giù cambiano canale`
         : `${s.watching.name}: sinistra e destra spostano di 10 secondi, su cambia lingua, giù i sottotitoli`;
   }
-  if (opened) fieldOpened();
+  if (opened && chosen) nativeKeyboard(true);
   else if (closed) nativeKeyboard(false);
   sendButton.textContent = mode === 'pc' ? 'Invia' : 'OK';
   for (const b of document.querySelectorAll<HTMLButtonElement>('#pc-keys button, #p-help [data-key]:not([data-key=home])')) b.disabled = mode !== 'pc' || s.page !== null;
@@ -442,10 +433,9 @@ document.addEventListener('mousedown', (e) => {
 // --- Tasti ---
 
 let repeatTimer: number | undefined;
-const ARROWS: Key[] = ['up', 'down', 'left', 'right'];
 
 function pressKey(key: Key): boolean {
-  if (ARROWS.includes(key)) lastArrow = performance.now();
+  chosen = key === 'ok';
   return ready && send({ t: 'key', key });
 }
 
@@ -460,15 +450,15 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-key], [
   const press = () => (key ? pressKey(key) : pressBrowser(browser!));
   // Una pagina è un salto più grande di una freccia: tenendo premuto si va più piano.
   const every = key ? 120 : 400;
-  /** OK su una casella vuota della TV vuol dire «voglio scrivere»: apre la tastiera, e lo può fare solo il tocco intero. */
+  /** OK su una casella della TV vuol dire «voglio scrivere»: apre la tastiera, e lo può fare solo il tocco intero. Mentre si scrive, conferma. */
   let toWrite = false;
   button.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     stopRepeat();
-    toWrite = key === 'ok' && ready && mode === 'field' && !box.value;
+    toWrite = key === 'ok' && ready && mode === 'field' && !(box.value && document.activeElement === box);
     const sent = toWrite || press();
-    // Senza guardare il telefono si sente che il tasto è partito; prima del primo tocco il browser non lo permette.
-    if (sent && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10);
+    // Senza guardare il telefono si sente che il tasto è partito.
+    if (sent) buzz(10);
     if (toWrite || !sent || !('repeat' in button.dataset)) return;
     const again = () => {
       if (press()) repeatTimer = window.setTimeout(again, every);
@@ -515,6 +505,11 @@ function flush(): void {
   }
 }
 
+function click(button: MouseButton): void {
+  chosen = button === 'left';
+  send({ t: 'click', button });
+}
+
 function hold(down: boolean): void {
   if (holding === down) return;
   holding = down;
@@ -539,7 +534,7 @@ touchpad.addEventListener('pointerdown', (e) => {
     travel.scroll = { x: 0, y: 0 };
     holdTimer = window.setTimeout(() => {
       hold(true);
-      navigator.vibrate?.(20);
+      buzz(20);
     }, HOLD_MS);
   }
   gesture.most = Math.max(gesture.most, fingers.size);
@@ -570,12 +565,12 @@ touchpad.addEventListener('pointerup', (e) => {
   if (!fingers.delete(e.pointerId) || !gesture || fingers.size > 0) return;
   const tap = !gesture.moved && !holding && e.timeStamp - gesture.at < TAP_MS;
   const button = gesture.most === 1 ? 'left' : 'right';
-  if (tap && gesture.most <= 2 && ready) send({ t: 'click', button });
+  if (tap && gesture.most <= 2 && ready) click(button);
   release();
 });
 touchpad.addEventListener('pointercancel', release);
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-click]')) {
-  button.addEventListener('click', () => { if (ready) send({ t: 'click', button: button.dataset.click as MouseButton }); });
+  button.addEventListener('click', () => { if (ready) click(button.dataset.click as MouseButton); });
 }
 
 // --- Nome del telefono ---

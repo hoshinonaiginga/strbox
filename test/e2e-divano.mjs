@@ -17,9 +17,10 @@ await bench({ port: 8833, pages }, async ({ app, tv, phone, context, step, wait,
   // Come nell'app Android: si segna quando chiederebbe di aprire la tastiera, e quando il telefono vibra.
   await context.addInitScript(() => {
     window.keyboard = [];
-    window.StreamboxApp = { keyboard: (on) => window.keyboard.push(on) };
     window.buzzes = 0;
-    navigator.vibrate = () => { window.buzzes++; return true; };
+    window.StreamboxApp = { keyboard: (on) => window.keyboard.push(on), vibrate: () => { window.buzzes++; } };
+    // La vibrazione delle pagine web tace col telefono in silenzioso: nell'app non si deve usare.
+    navigator.vibrate = () => { throw new Error('vibrazione del browser'); };
   });
   const opened = () => phone.evaluate(() => window.keyboard.splice(0).filter(Boolean).length);
   const pause = (ms) => tv.waitForTimeout(ms);
@@ -35,22 +36,38 @@ await bench({ port: 8833, pages }, async ({ app, tv, phone, context, step, wait,
     await opened();
   });
 
-  await step('passando sopra la ricerca la tastiera non si apre; fermandosi sì', async () => {
+  await step('con le frecce la tastiera non si apre, nemmeno fermandosi sulla casella', async () => {
     await key('up'); await wait(() => tv.evaluate(() => document.activeElement.id === 'cerca'), 'ricerca');
+    await phone.getByText('Scrivi sulla TV').waitFor();
+    await pause(1500);
     await key('right'); await focusIs('Scegli preferiti');
-    await pause(1000);
-    assert.equal(await opened(), 0, 'aperta solo passando');
-    await key('left');
-    await pause(300);
-    assert.equal(await opened(), 0, 'aperta troppo presto');
-    await wait(async () => (await opened()) === 1, 'aperta da ferma');
+    await key('left'); await phone.getByText('Scrivi sulla TV').waitFor();
+    await pause(500);
+    assert.equal(await opened(), 0);
   });
 
-  await step('OK sulla casella vuota apre la tastiera e non se ne va', async () => {
+  await step('OK sulla casella apre la tastiera e non se ne va, vuota o già scritta', async () => {
+    const ok = async () => {
+      await key('ok');
+      await wait(async () => (await opened()) === 1, 'aperta con OK');
+      assert.equal(await tv.evaluate(() => document.activeElement.id), 'cerca');
+      assert.equal(await phone.evaluate(() => document.activeElement.id), 'box');
+    };
+    await ok();
+    await phone.locator('#box').fill('canale');
     await key('ok');
-    await wait(async () => (await opened()) === 1, 'aperta con OK');
-    assert.equal(await tv.evaluate(() => document.activeElement.id), 'cerca');
-    assert.equal(await phone.evaluate(() => document.activeElement.id), 'box');
+    await wait(() => tv.evaluate(() => /Canale Uno/.test(document.activeElement.textContent)), 'primo trovato');
+    await key('up'); await phone.getByText('Scrivi sulla TV').waitFor();
+    await ok();
+  });
+
+  await step('una schermata fatta per scrivere, aperta con OK, apre anche la tastiera; tornandoci con Indietro no', async () => {
+    await key('home'); await tv.evaluate(() => document.getElementById('apri-youtube').focus()); await opened();
+    await key('ok');
+    await wait(async () => (await opened()) === 1, 'YouTube');
+    await key('back');
+    await openTv(); await tv.locator('#cerca').focus(); await phone.getByText('Scrivi sulla TV').waitFor();
+    await opened();
   });
 
   await step('Indietro cancella la ricerca e resta sul canale trovato', async () => {
@@ -111,8 +128,9 @@ await bench({ port: 8833, pages }, async ({ app, tv, phone, context, step, wait,
     await key('ok'); await pause(500);
     assert.equal(await quits(), 0);
     await shot(tv, 'divano-chiudi');
-    await key('up'); await key('down');
-    await focusIs('Chiudi Streambox');
+    // Righe di lunghezza diversa: non se ne salta nessuna, né in su né in giù.
+    for (const name of ['Diagnosi', 'Collega o rimuovi', 'Scegli i servizi']) { await key('up'); await focusIs(name); }
+    await tv.getByRole('button', { name: 'Chiudi Streambox' }).focus();
     assert.equal(await quits(), 0);
     await key('ok'); await pause(500); await key('ok');
     await wait(async () => (await quits()) === 1 || quits(), 'chiuso al secondo OK');

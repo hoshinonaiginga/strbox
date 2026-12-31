@@ -7,7 +7,10 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -33,8 +36,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * La stessa pagina del telecomando che si apre nel browser, con sei cose che il browser non permette:
- * trova da sola la TV, si mette in orizzontale quando fa da controller, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume,
+ * La stessa pagina del telecomando che si apre nel browser, con sette cose che il browser non permette:
+ * trova da sola la TV, si mette in orizzontale quando fa da controller, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume, vibra anche in silenzioso,
  * riceve i collegamenti condivisi dalle altre app e li apre sulla TV, manda la Diagnosi a chi aiuta con WhatsApp o quello che c'è.
  */
 public class MainActivity extends Activity {
@@ -244,7 +247,7 @@ public class MainActivity extends Activity {
     getWindow().getDecorView().setSystemUiVisibility(light ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
   }
 
-  /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, mettersi in posizione per giocare, colorare le barre, mandare un testo. */
+  /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, mettersi in posizione per giocare, colorare le barre, vibrare, mandare un testo. */
   private class Bridge {
     @JavascriptInterface
     public void keyboard(boolean show) {
@@ -261,6 +264,13 @@ public class MainActivity extends Activity {
     public void bars(String color, boolean light) {
       int parsed = Color.parseColor(color);
       runOnUiThread(() -> MainActivity.this.bars(parsed, light));
+    }
+
+    /** Come risposta a un tocco, non come avviso: così il silenzioso non la ferma, e vale l'intensità scelta nelle impostazioni del telefono. */
+    @JavascriptInterface
+    public void vibrate(int ms) {
+      AudioAttributes touch = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build();
+      getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(Math.max(1, Math.min(ms, 100)), VibrationEffect.DEFAULT_AMPLITUDE), touch);
     }
 
     @JavascriptInterface

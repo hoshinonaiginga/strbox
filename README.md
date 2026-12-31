@@ -151,7 +151,7 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 
 ## App per il telefono
 
-`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV ci si ferma su un campo, o si preme OK sopra (passandoci con le frecce no), usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller, apre sulla TV i collegamenti condivisi dalle altre app e, dalla versione 5, manda la Diagnosi con WhatsApp o quello che si vuole. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
+`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si preme OK su un campo (con le frecce ci si passa e basta), usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller, apre sulla TV i collegamenti condivisi dalle altre app, dalla versione 5 manda la Diagnosi con WhatsApp o quello che si vuole e dalla 7 vibra anche col telefono in silenzioso (nel browser, e con un'app più vecchia, Android non lo permette). Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
 
 ## Prove pratiche
 
@@ -207,9 +207,9 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 48 | In Vetrina passa piano da un film all'altro, poi in fretta | Lo sfondo cambia con il film e non va a scatti |
 | 49 | Telefono: sette tocchi di fila su «Collegato come…», poi da Chrome condividi una pagina con Streambox | Il telefono chiede dove aprirla; «In una finestra privata» la apre sulla TV, e il telecomando funziona |
 | 50 | Chiudi, riapri la stessa pagina in privato; poi altri sette tocchi e condividi ancora | La seconda volta il sito non si ricorda di te; alla fine si apre subito, senza domande |
-| 51 | TV → su, destra: passa sulla ricerca e vai su Guida. Poi torna sulla ricerca e premi OK | Passando la tastiera del telefono non si apre; con OK sì |
+| 51 | TV → su: fermati qualche secondo sulla ricerca, poi premi OK | Da sola la tastiera del telefono non si apre mai; con OK sì |
 | 52 | Cerca un canale, OK, poi Indietro | Tornano tutti i canali, e sei su quello trovato; un altro Indietro porta alla Home |
-| 53 | Usa i tasti senza guardare il telefono, poi stacca il Wi-Fi del telefono e riprova | A ogni tasto una vibrazione leggera; senza collegamento niente |
+| 53 | Con l'app 7 e il telefono in silenzioso usa i tasti, poi stacca il Wi-Fi del telefono e riprova | A ogni tasto una vibrazione leggera; senza collegamento niente |
 | 54 | Impostazioni → Liste → Canali TV: OK una volta su Rimuovi, poi spostati | Chiede «Sicuro?» e spostandoti non toglie niente |
 
 ## Sviluppo
