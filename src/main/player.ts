@@ -1,6 +1,7 @@
 // Canale, radio o film in onda: apertura, cambio, errori. Non resta mai fermo su uno schermo nero.
-import type { NavAction, PlayerInfo, Programme, Style } from '../shared/protocol.ts';
-import { banner, SCREEN, type Banner } from './banner.ts';
+import type { Browse, NavAction, PlayerInfo, Programme, Style } from '../shared/protocol.ts';
+import { capital, time, when } from '../shared/when.ts';
+import { banner, browser, SCREEN, type Banner } from './banner.ts';
 import { log, logSeldom } from './log.ts';
 import { MpvMissing, type MpvEvent, type MpvLike } from './mpv.ts';
 
@@ -27,21 +28,23 @@ export interface PlayerTimes {
   filmStart: number;
   /** Tempo massimo fermo ad aspettare dati a canale già partito. */
   stall: number;
-  /** Attesa prima di aprire il canale, per non aprirli tutti quando si salta di fretta. */
-  zap: number;
+  /** Quanto resta aperta la guida sopra il video se non si tocca più niente. */
+  browse: number;
   /** Quanto si deve guardare un canale perché finisca nei recenti: chi salta di canale in canale non li riempie. */
   seen: number;
   /** Ogni quanto si segna a che punto è il film. */
   progress: number;
 }
 
-const TIMES: PlayerTimes = { start: 15_000, filmStart: 30_000, stall: 20_000, zap: 300, seen: 20_000, progress: 5000 };
+const TIMES: PlayerTimes = { start: 15_000, filmStart: 30_000, stall: 20_000, browse: 8000, seen: 20_000, progress: 5000 };
 const SEEK_SECONDS = 10;
 /** mpv spiega perché non riesce ad aprire un canale un attimo dopo aver detto che non ci riesce. */
 const WHY_MS = 300;
 /** Quanto resta la fascia sopra il video; con il programma c'è di più da leggere. */
 const BANNER_MS = { short: 3000, long: 5000 };
 const OVERLAY = 1;
+/** Righe della guida sopra il video. */
+const ROWS = 5;
 
 /** Un messaggio di mpv tradotto in un motivo, o null se non lo è. */
 export function whyFrom(text: string): string | null {
@@ -93,15 +96,18 @@ export class Player {
   lastVideo: string | null = null;
   #startTimer: NodeJS.Timeout | undefined;
   #stallTimer: NodeJS.Timeout | undefined;
-  #zapTimer: NodeJS.Timeout | undefined;
   #seenTimer: NodeJS.Timeout | undefined;
   #progressTimer: NodeJS.Timeout | undefined;
-  /** C'è finché la fascia è sullo schermo. */
+  /** Vero finché la fascia, o la guida, è sullo schermo. */
+  #drawn = false;
   #bannerTimer: NodeJS.Timeout | undefined;
+  /** La guida che si sfoglia mentre si guarda: il canale scelto e l'ora, null per adesso. */
+  #browsing: { index: number; from: number | null } | null = null;
+  #browseTimer: NodeJS.Timeout | undefined;
   /** Canale guardato abbastanza a lungo da contare come visto. */
   onSeen: (id: string) => void = () => {};
-  /** Cosa c'è adesso e dopo su un canale, da scrivere nella fascia. */
-  about: (id: string) => { now?: Programme; next?: Programme } | null = () => null;
+  /** Dal programma in onda in poi, per ognuno di questi canali. */
+  schedule: (ids: string[]) => Programme[][] = (ids) => ids.map(() => []);
   look: () => Style = () => 'carosello';
   /** A che punto è il film, in secondi; `duration` è 0 se non si conosce. Alla fine arriva `position` uguale a `duration`. */
   onProgress: (id: string, position: number, duration: number) => void = () => {};
@@ -144,10 +150,14 @@ export class Player {
       }
     }
     switch (action) {
-      case 'up': this.#zap(1); break;
-      case 'down': this.#zap(-1); break;
-      case 'back': case 'home': this.stop(); break;
-      case 'ok': this.#showName(); break;
+      // Come nell'elenco dei canali: giù va a quelli dopo.
+      case 'up': this.#browse(-1); break;
+      case 'down': this.#browse(1); break;
+      case 'left': this.#browse(0, -1); break;
+      case 'right': this.#browse(0, 1); break;
+      case 'back': if (this.#browsing) this.#stopBrowsing(); else this.stop(); break;
+      case 'home': this.stop(); break;
+      case 'ok': if (this.#browsing) this.#choose(this.#browsing.index); else this.#showName(); break;
       case 'playPause': if (this.#playing) this.#send(['cycle', 'pause']); break;
     }
   }
@@ -159,18 +169,61 @@ export class Player {
     void this.#showFilm();
   }
 
-  #zap(step: number): void {
-    if (this.#queue.length < 2) return;
-    this.#index = (this.#index + step + this.#queue.length) % this.#queue.length;
-    this.#step = step;
-    this.#clearTimers();
-    this.#attempt++;
-    this.#playing = false;
-    this.#title = null;
-    this.#entry = null;
-    this.#showName();
+  /** Sfoglia la guida senza toccare il canale in onda: di canale in canale, o di programma in programma. */
+  #browse(channels: number, programmes: -1 | 0 | 1 = 0): void {
+    if (this.channel?.kind === 'film') return;
+    const b = this.#browsing ?? { index: this.#index, from: null };
+    b.index = (b.index + channels + this.#queue.length) % this.#queue.length;
+    if (programmes !== 0) {
+      const at = b.from ?? Date.now();
+      const all = this.schedule([this.#queue[b.index]!.id])[0]!;
+      const target = programmes > 0 ? all.filter((p) => p.end > at)[1] : all.findLast((p) => p.end <= at);
+      // Dopo l'ultimo programma conosciuto si resta lì; prima di quello in onda si torna ad adesso.
+      if (target || programmes < 0) b.from = target && target.start > Date.now() ? target.start : null;
+    }
+    this.#browsing = b;
+    clearTimeout(this.#browseTimer);
+    this.#browseTimer = setTimeout(() => this.#stopBrowsing(), this.#times.browse);
     this.#notify();
-    this.#zapTimer = setTimeout(() => this.#open(), this.#times.zap);
+    this.#draw(browser(this.#browseInfo()!, this.look()));
+  }
+
+  #stopBrowsing(): void {
+    if (!this.#browsing) return;
+    this.#browsing = null;
+    clearTimeout(this.#browseTimer);
+    this.#hideBanner();
+    this.#notify();
+  }
+
+  /** OK nella guida: si passa al canale scelto. Su quello che si sta già guardando la guida si chiude e basta. */
+  #choose(index: number): void {
+    const step = Math.sign(index - this.#index);
+    this.#stopBrowsing();
+    if (step === 0) return;
+    this.#index = index;
+    this.#step = step;
+    this.#showName();
+    this.#open();
+  }
+
+  /** Le righe della guida intorno al canale scelto. */
+  #browseInfo(): Browse | null {
+    if (!this.#browsing) return null;
+    const { index, from } = this.#browsing;
+    const at = from ?? Date.now();
+    const first = Math.max(0, Math.min(index - Math.floor(ROWS / 2), this.#queue.length - ROWS));
+    const channels = this.#queue.slice(first, first + ROWS);
+    const listings = this.schedule(channels.map((c) => c.id));
+    const rows = channels.map((c, i) => {
+      const p = listings[i]!.find((x) => x.end > at);
+      return { number: first + i + 1, name: c.name, onAir: first + i === this.#index, start: p ? time(p.start) : '', title: p?.title ?? '' };
+    });
+    return {
+      rows, selected: index - first,
+      when: !rows.some((r) => r.title) ? '' : from === null ? 'Adesso' : capital(when(from)),
+      hint: index === this.#index ? 'Sei qui' : 'Premi OK per cambiare',
+    };
   }
 
   #open(): void {
@@ -228,7 +281,8 @@ export class Player {
         clearTimeout(this.#startTimer);
         this.#playing = true;
         if (this.channel?.kind === 'film') this.#filmStarted(this.channel);
-        this.#showName();
+        // Se intanto si sta sfogliando la guida, quella resta.
+        if (!this.#browsing) this.#showName();
         this.#seenTimer = setTimeout(() => { if (this.channel) this.onSeen(this.channel.id); }, this.#times.seen);
         this.#notify();
         if (this.channel) void this.#logDecoder(label(this.channel));
@@ -269,6 +323,8 @@ export class Player {
 
   #end(error: string | null, stopMpv = true, finished = false): void {
     this.#clearTimers();
+    clearTimeout(this.#browseTimer);
+    this.#browsing = null;
     this.#attempt++;
     const lastId = this.channel?.id ?? null;
     // Prima di chiudere si chiede a che punto si era: mpv risponde nell'ordine.
@@ -280,8 +336,8 @@ export class Player {
       this.#send(['stop']);
     }
     clearTimeout(this.#bannerTimer);
-    this.#bannerTimer = undefined;
-    this.#onChange({ channel: null, playing: false, step: 0, lastId, error, finished });
+    this.#drawn = false;
+    this.#onChange({ channel: null, playing: false, step: 0, lastId, error, finished, browse: null });
   }
 
   #notify(): void {
@@ -289,6 +345,7 @@ export class Player {
     if (!c) return;
     this.#onChange({
       channel: { id: c.id, name: c.name, image: c.logo, kind: c.kind ?? 'diretta', title: this.#title }, playing: this.#playing, step: this.#step, lastId: c.id, error: null, finished: false,
+      browse: this.#browseInfo(),
     });
   }
 
@@ -297,12 +354,13 @@ export class Player {
     const { channel } = this;
     if (!channel) return;
     if (channel.kind === 'film') { this.#show({ name: channel.name }); return; }
-    const { now, next } = this.about(channel.id) ?? {};
-    const time = (ms: number) => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    const [first, second] = this.schedule([channel.id])[0]!;
+    const now = first && first.start <= Date.now() ? first : undefined;
+    const next = now ? second : first;
     this.#show({
       name: `${this.#index + 1}   ${channel.name}`,
       ...(now && { title: now.title, progress: { done: (Date.now() - now.start) / (now.end - now.start), from: time(now.start), to: time(now.end) } }),
-      ...(next && { next: { when: `Dopo, alle ${time(next.start)}`, title: next.title } }),
+      ...(next && { next: { when: `Dopo, ${when(next.start)}`, title: next.title } }),
     });
   }
 
@@ -312,11 +370,11 @@ export class Player {
     const get = (name: string) => this.#mpv.command(['get_property', name]).catch(() => null);
     const [position, duration, paused] = await Promise.all(['time-pos', 'duration', 'pause'].map(get));
     if (this.channel !== film || !this.#playing) return;
-    const time = (s: number) => `${Math.floor(s / 3600)}:${new Date(s * 1000).toISOString().slice(14, 19)}`;
+    const clock = (s: number) => `${Math.floor(s / 3600)}:${new Date(s * 1000).toISOString().slice(14, 19)}`;
     const known = typeof position === 'number' && typeof duration === 'number' && duration > 0;
     this.#show({
       name: `${film.name}${paused ? ' · In pausa' : ''}`,
-      ...(known && { progress: { done: position / duration, from: time(Math.max(0, position)), to: time(duration) } }),
+      ...(known && { progress: { done: position / duration, from: clock(Math.max(0, position)), to: clock(duration) } }),
     });
   }
 
@@ -331,15 +389,20 @@ export class Player {
   }
 
   #show(b: Banner): void {
-    clearTimeout(this.#bannerTimer);
-    this.#send(['osd-overlay', OVERLAY, 'ass-events', banner(b, this.look()), ...SCREEN]);
+    this.#draw(banner(b, this.look()));
     this.#bannerTimer = setTimeout(() => this.#hideBanner(), b.title || b.next ? BANNER_MS.long : BANNER_MS.short);
   }
 
-  #hideBanner(): void {
-    if (!this.#bannerTimer) return;
+  #draw(lines: string): void {
     clearTimeout(this.#bannerTimer);
-    this.#bannerTimer = undefined;
+    this.#drawn = true;
+    this.#send(['osd-overlay', OVERLAY, 'ass-events', lines, ...SCREEN]);
+  }
+
+  #hideBanner(): void {
+    if (!this.#drawn) return;
+    clearTimeout(this.#bannerTimer);
+    this.#drawn = false;
     this.#send(['osd-overlay', OVERLAY, 'none', '']);
   }
 
@@ -387,7 +450,6 @@ export class Player {
   #clearTimers(): void {
     clearTimeout(this.#startTimer);
     clearTimeout(this.#stallTimer);
-    clearTimeout(this.#zapTimer);
     clearTimeout(this.#seenTimer);
     clearInterval(this.#progressTimer);
   }

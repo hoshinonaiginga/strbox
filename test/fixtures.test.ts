@@ -24,6 +24,13 @@ test('partita: nomi italiani, orario universale, stemmi solo da indirizzi web, o
   for (const bad of [null, {}, event('', '2027-01-02T19:45'), event('9', 'domani'), event('9', '2027-01-02T19:45', { strHomeTeam: null })]) assert.equal(parseFixture(bad, SERIE_A), null);
 });
 
+test('NHL: mezzanotte è un orario vero e il numero del turno non dice niente; nomi italiani anche negli altri sport', () => {
+  const nhl = parseFixture(event('9', '2027-01-02T00:00', { intRound: '16' }), { id: '4380', kind: 'squadre', next: false, american: true })!;
+  assert.deepEqual([nhl.timed, nhl.stage, new Date(nhl.start).toISOString()], [true, '', '2027-01-02T00:00:00.000Z']);
+  assert.equal(parseFixture(event('9', '2027-02-06T14:10', { strHomeTeam: 'Scotland Rugby', strAwayTeam: 'Italy Rugby' }), SERIE_A)!.name, 'Scozia - Italia');
+  assert.equal(parseFixture(event('9', '2027-01-05T18:00', { strHomeTeam: 'Savino Del Bene Scandicci Women' }), SERIE_A)!.name, 'Savino Del Bene Scandicci - Lecce');
+});
+
 test('motori: gara, sprint e qualifiche; le prove no', () => {
   assert.deepEqual(['Canadian Grand Prix', 'Canadian Grand Prix Sprint', 'Bahrain Grand Prix Qualifying', 'Thailand Sprint Race', 'France GP', 'France Qualifying 2'].map(raceName),
     ['GP Canada', 'GP Canada, sprint', 'GP Bahrain, qualifiche', 'GP Thailandia, sprint', 'GP Francia', 'GP Francia, qualifiche']);
@@ -57,6 +64,7 @@ test('calendario: due giornate, finite e lontane escluse, squadre seguite; resta
   let changes = 0;
   const cal = new Fixtures(file, () => ['t2'], () => { changes++; }, at, 1);
   assert.deepEqual([cal.info(NOW).known, cal.info(NOW).fixtures], [false, []]);
+  assert.deepEqual([...new Set(cal.info(NOW).leagues.map((l) => l.sport))], ['Calcio', 'Basket', 'Hockey', 'Pallavolo', 'Rugby', 'Motori']);
   works = false;
   await cal.refresh(NOW);
   assert.equal(cal.info(NOW).known, false);

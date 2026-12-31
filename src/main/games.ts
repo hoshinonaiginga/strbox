@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, sep } from 'node:path';
 import { CONSOLE_IDS, CONSOLES, PAD, padBit, type ConsoleId, type PadKey } from '../shared/consoles.ts';
-import type { GameInfo, GamesInfo, Key, Playing } from '../shared/protocol.ts';
+import type { ConsoleInfo, GameInfo, GamesInfo, Key, Playing } from '../shared/protocol.ts';
 import type { InputDriver } from './input.ts';
 import { describe, log } from './log.ts';
 import { CORES, corePath, findRetroArch, prepareRetroArch } from './retroarch.ts';
@@ -112,7 +112,18 @@ export class Games {
     }));
     const games = found.flat();
     this.#games = new Map(games.map((g) => [g.id, g]));
-    return { ready: findRetroArch(this.#o.appDir) !== null, folder: this.#root, games };
+    const exe = findRetroArch(this.#o.appDir);
+    const consoles = Object.fromEntries(CONSOLE_IDS.map((console): [ConsoleId, ConsoleInfo] => [console, {
+      folder: join(this.#root, CONSOLES[console].name), files: CORES[console].files, emulator: exe !== null && existsSync(corePath(exe, console)), bios: this.#missingBios(console),
+    }])) as GamesInfo['consoles'];
+    return { ready: exe !== null, games, consoles };
+  }
+
+  /** Dove va messo il BIOS di questa console, se senza non parte e non c'è. */
+  #missingBios(console: ConsoleId): string | null {
+    const { bios } = CORES[console];
+    const folder = bios && join(this.#root, 'BIOS', bios);
+    return folder && !hasFiles(folder) ? folder : null;
   }
 
   /** Restituisce il motivo per cui il gioco non si può aprire, o null. */
@@ -125,15 +136,14 @@ export class Games {
     if (!exe || !existsSync(corePath(exe, game.console))) return `Manca il programma che fa girare i giochi per ${console}.`;
     const file = join(this.#root, ...id.split('/'));
     if (!existsSync(file)) return 'Questo gioco non c\'è più.';
-    const bios = join(this.#root, 'BIOS');
-    const needed = CORES[game.console].bios;
-    if (needed && !hasFiles(join(bios, needed))) return `Per ${console} serve il BIOS della console: mettilo in ${join(bios, needed)}`;
+    const missing = this.#missingBios(game.console);
+    if (missing) return `Per ${console} serve il BIOS della console: mettilo in ${missing}`;
 
     // Ogni gioco salva in una cartella come la sua: due console possono avere giochi con lo stesso nome.
     const saves = join(this.#root, 'Salvataggi', ...dirname(id).split('/'));
     let child: ChildProcess;
     try {
-      child = spawn(exe, prepareRetroArch(exe, game.console, this.#light.includes(id), file, { work: join(this.#o.dataDir, 'giochi'), bios, saves }), { cwd: dirname(exe), stdio: 'ignore' });
+      child = spawn(exe, prepareRetroArch(exe, game.console, this.#light.includes(id), file, { work: join(this.#o.dataDir, 'giochi'), bios: join(this.#root, 'BIOS'), saves }), { cwd: dirname(exe), stdio: 'ignore' });
     } catch (error) {
       log('giochi', `RetroArch non parte: ${describe(error)}`, true);
       return 'Non riesco ad avviare i giochi: controlla che sul disco del PC ci sia spazio.';

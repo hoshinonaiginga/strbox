@@ -42,7 +42,11 @@ Alcuni canali si aprono solo se il programma si presenta in un certo modo. Le li
 
 ### Guida TV
 
-Sotto ogni canale c'è il programma in onda, e TV → Guida mostra adesso e dopo per tutti: su e giù cambiano canale, sinistra e destra l'ora, OK apre il canale. Con OK mentre si guarda compare in basso una fascia con il programma in onda, a che punto è e quello dopo. La stessa fascia si vede all'inizio di ogni canale e, nei film, quando ci si sposta, si mette in pausa o si cambia lingua.
+Sotto ogni canale c'è il programma in onda, e TV → Guida mostra adesso e dopo per tutti: su e giù scorrono i canali, sinistra e destra l'ora, OK apre il canale.
+
+Mentre si guarda, le frecce aprono in basso la stessa guida senza toccare il canale in onda: su e giù scorrono i canali, sinistra e destra le ore. Si cambia canale solo con OK; Indietro la chiude, e dopo otto secondi senza toccare niente si chiude da sola. Vale anche per la radio.
+
+Con OK, a guida chiusa, compare in basso una fascia con il programma in onda, a che punto è e quello dopo. La stessa fascia si vede all'inizio di ogni canale e, nei film, quando ci si sposta, si mette in pausa o si cambia lingua.
 
 Il palinsesto viene da due raccolte pubbliche, iptv-epg.org e, per i canali che mancano, epgshare01.online: si riscarica ogni sei ore e ne resta una copia (`palinsesto.json` nella cartella dati) per quando internet manca. Vale per le liste in cui c'è Rai 1 e si abbina per nome: chi non si riconosce con certezza, come quasi tutte le TV locali, resta senza.
 
@@ -86,15 +90,26 @@ Un collegamento condiviso dal telefono si può aprire in una finestra privata di
 
 ## Sport
 
-Le partite dei prossimi 14 giorni arrivano da TheSportsDB, con la sua chiave pubblica: Serie A, B e C, Coppa Italia, Champions ed Europa League, Formula 1, MotoGP, basket. Si aggiornano ogni sei ore e restano su disco. Con la stella si seguono le squadre, che vanno in un gruppo in cima.
+Le partite dei prossimi 14 giorni arrivano da TheSportsDB, con la sua chiave pubblica, divise per sport.
 
-«Dove si vede» è una tabella scritta a mano in `src/main/fixtures.ts` per la stagione 2026-27: va ricontrollata ogni estate. La tua fonte (lista m3u, add-on o sito) si aggiunge da Sport → La tua fonte.
+| Sport | Che cosa c'è |
+|---|---|
+| Calcio | Serie A, B e C, Coppa Italia, Champions ed Europa League |
+| Basket | Serie A, Eurolega |
+| Hockey | NHL, la settimana in corso |
+| Pallavolo | SuperLega, Serie A1 femminile |
+| Rugby | Sei Nazioni, United Rugby Championship |
+| Motori | Formula 1, MotoGP |
 
-Una fonte può stare sia in Sport sia in Film e serie: nella schermata Fonti dell'altra sezione compare con «Usa anche qui». Allora si divide per tipo, film e serie da una parte e il resto dall'altra; se per una sezione non c'è nulla di adatto, lì si vede tutto. Rimuovi la toglie solo dalla sezione in cui si è. Le liste m3u restano solo in Sport.
+Gli sport si vedono sempre tutti; quelli senza niente in programma restano in secondo piano. Il tennis e l'NBA non ci sono: la raccolta gratuita non ne dà il calendario intero. Si aggiorna ogni sei ore e resta su disco. Con la stella si seguono le squadre, che vanno in un gruppo in cima.
+
+«Dove si vede» è una tabella scritta a mano in `src/main/fixtures.ts` per la stagione 2026-27: va ricontrollata ogni estate. La tua fonte (lista m3u, add-on o sito) si aggiunge da Impostazioni → Fonti → Sport, e da allora in alto in Sport compaiono Canali o Cataloghi.
+
+Una fonte può stare sia in Sport sia in Film e serie: in Impostazioni → Fonti, tra quelle dell'altra sezione, compare con «Usa anche qui». Allora si divide per tipo, film e serie da una parte e il resto dall'altra; se per una sezione non c'è nulla di adatto, lì si vede tutto. Rimuovi la toglie solo dalla sezione in cui si è. Le liste m3u restano solo in Sport.
 
 ## Giochi
 
-Dal NES alla PlayStation 2, con il telefono come controller. I giochi si copiano in `giochi`, ognuno nella cartella della sua console, e compaiono da soli. Streambox non li scarica e non li cerca: giochi e BIOS li mette Riccardo, dai suoi.
+Dal NES alla PlayStation 2, con il telefono come controller. I giochi si copiano in `giochi`, ognuno nella cartella della sua console, e compaiono da soli. Le console si vedono tutte anche senza giochi: ognuna dice in quale cartella vanno, che file riconosce e se manca il BIOS. Streambox non li scarica e non li cerca: giochi e BIOS li mette Riccardo, dai suoi.
 
 | Console | Tipi di file | BIOS |
 |---|---|---|
@@ -160,14 +175,14 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 1 | Spegni e riaccendi il SOYO, usando solo il telefono | Streambox si apre da solo e si arriva a un canale |
 | 2 | Radio: apri una radio, poi Indietro | Si sente; sotto il nome compare il brano, se la radio lo dice |
 | 3 | Impostazioni → Stile → Televideo | Tutto cambia subito, e resta dopo aver chiuso e riaperto |
-| 4 | Film e serie → Fonti: incolla l'indirizzo dell'add-on dal telefono | «Fonte aggiunta», poi OK → Guarda mostra i link |
+| 4 | Impostazioni → Fonti → Film e serie: incolla l'indirizzo dell'add-on dal telefono | «Fonte aggiunta», poi OK → Guarda mostra i link |
 | 5 | Guarda qualche minuto di un film, Indietro, riaprilo | È in Continua a guardare e riparte da lì |
-| 6 | Sport → La tua fonte → Fonti: incolla la tua fonte | Compare come canali, catalogo o sito |
+| 6 | Impostazioni → Fonti → Sport: incolla la tua fonte | In Sport, in alto, compare Canali o Cataloghi |
 | 7 | YouTube: scrivi dal telefono, scegli con le frecce, OK, poi Indietro | Il video parte a schermo intero e si torna ai risultati |
 | 8 | Apri il Browser, scheda Touchpad: due dita, tocco a due dita, dito fermo e poi mosso | La pagina scorre, si apre il menu del clic destro, si trascina |
 | 9 | Tastiera → Nascondi, scrivi e Invia in un campo del browser | Pallini sul telefono, testo giusto sul PC |
 | 10 | Telefono: Assistenza, in fondo Cambia nome | Il nome nuovo si vede in Impostazioni → Telefoni |
-| 11 | Film e serie → Fonti: incolla la chiave TMDB | Trame in italiano; sulle schede c'è «Guarda su…» |
+| 11 | Impostazioni → Fonti → Film e serie: incolla la chiave TMDB | Trame in italiano; sulle schede c'è «Guarda su…» |
 | 12 | Impostazioni → Abbonamenti: scegli RaiPlay, poi aprilo da Film e serie | Si apre a schermo intero; le frecce muovono la cornice, Home torna a Streambox |
 | 13 | Entra in un servizio scrivendo la password con Nascondi, poi chiudi e riapri | L'accesso è rimasto |
 | 14 | Avvia un film su un servizio, poi prova sinistra, destra, OK, su, Indietro | Il video si sposta e va in pausa; su mostra i comandi; Indietro esce |
@@ -189,7 +204,7 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 30 | Apri un film da Film e serie | L'immagine del film riempie lo schermo e il testo si legge |
 | 31 | Telefono, scheda Tasti: usa la croce senza guardarla | Le quattro frecce e OK si prendono al primo colpo |
 | 32 | Film e serie: su dalle locandine, scegli una categoria, poi cerca un titolo | Solo titoli di quella categoria |
-| 33 | Sport → La tua fonte → Fonti: su una fonte dei film premi «Usa anche qui» | Compare in tutte e due le sezioni; Rimuovi la toglie solo da lì |
+| 33 | Impostazioni → Fonti → Sport: su una fonte dei film premi «Usa anche qui» | Compare in tutte e due le sezioni; Rimuovi la toglie solo da lì |
 | 34 | TV → Guida: giù di qualche canale, destra due volte, OK | Titoli e orari giusti; si apre il canale scelto, con quello che c'è adesso; Indietro torna alla stessa ora della guida |
 | 35 | Mentre guardi Rai 1 premi OK; poi, in un film, destra e OK | In basso una fascia con il programma di adesso e quello dopo; nel film, a che punto è |
 | 36 | Apri Browser: usa Ricarica, Zoom, Pagina giù, Pagina indietro dalla scheda Browser | Fanno quello che dicono; Chiudi torna a Streambox |
@@ -211,6 +226,11 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 52 | Cerca un canale, OK, poi Indietro | Tornano tutti i canali, e sei su quello trovato; un altro Indietro porta alla Home |
 | 53 | Con l'app 7 e il telefono in silenzioso usa i tasti, poi stacca il Wi-Fi del telefono e riprova | A ogni tasto una vibrazione leggera; senza collegamento niente |
 | 54 | Impostazioni → Liste → Canali TV: OK una volta su Rimuovi, poi spostati | Chiede «Sicuro?» e spostandoti non toglie niente |
+| 55 | Mentre guardi un canale: giù, giù, poi aspetta | In basso compare la guida; il canale non cambia e dopo otto secondi la guida sparisce |
+| 56 | Ancora giù, poi OK; poi destra, destra, Indietro | Con OK il canale cambia; destra mostra i programmi dopo; Indietro chiude la guida e il canale resta |
+| 57 | Apri Sport e scorri la colonna a sinistra | Calcio, Basket, Hockey, Pallavolo, Rugby, Motori, subito, con le partite accanto |
+| 58 | Apri Giochi e scorri le console | Ci sono tutte e dieci; PlayStation 2 dice dove mettere giochi e BIOS |
+| 59 | Apri Film e serie | In alto non ci sono più né TV né Fonti |
 
 ## Sviluppo
 

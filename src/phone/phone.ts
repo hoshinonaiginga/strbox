@@ -344,7 +344,7 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
   if (mode === 'none') {
     boxLabel.textContent = s.game ? 'Indietro chiude il gioco'
       : !s.watching ? 'Seleziona un campo sulla TV per scrivere'
-      : s.watching.kind === 'diretta' ? `${s.watching.name}: su e giù cambiano canale`
+      : s.watching.kind === 'diretta' ? `${s.watching.name}: su e giù sfogliano la guida, OK cambia canale`
         : `${s.watching.name}: sinistra e destra spostano di 10 secondi, su cambia lingua, giù i sottotitoli`;
   }
   if (opened && chosen) nativeKeyboard(true);

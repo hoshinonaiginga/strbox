@@ -16,19 +16,31 @@ const DAYS_AHEAD = 14;
 
 type Kind = 'squadre' | 'gara';
 /** `next`: le giornate sono numerate di seguito e si può chiedere anche quella dopo. `hours`: durata, poi la partita sparisce. */
-interface Source extends League { kind: Kind; next: boolean; hours: number }
+interface Source extends League {
+  kind: Kind;
+  next: boolean;
+  hours: number;
+  /** Campionato americano: mezzanotte è un orario vero, le 19 di New York, e i turni sono settimane. */
+  american?: true;
+}
 
-/** Dove si vedono di solito, stagione 2026-27: verificato a dicembre 2026, da ricontrollare ogni estate. */
+/** Dove si vedono di solito, stagione 2026-27: verificato a dicembre 2026, da ricontrollare ogni estate. Gli sport compaiono in quest'ordine. */
 const LEAGUES: Source[] = [
-  { id: '4332', name: 'Serie A', where: ['dazn', 'sky', 'now'], note: 'DAZN ha tutte le partite. Su Sky e NOW ce ne sono tre a giornata.', kind: 'squadre', next: true, hours: 2 },
-  { id: '4506', name: 'Coppa Italia', where: ['infinity'], note: 'In chiaro sui canali Mediaset.', kind: 'squadre', next: false, hours: 3 },
-  { id: '4480', name: 'Champions League', where: ['sky', 'now', 'prime'], note: 'Su Sky e NOW. La partita migliore del mercoledì è solo su Prime Video.', kind: 'squadre', next: false, hours: 3 },
-  { id: '4481', name: 'Europa League', where: ['sky', 'now'], note: '', kind: 'squadre', next: false, hours: 3 },
-  { id: '4370', name: 'Formula 1', where: ['sky', 'now'], note: 'Alcune gare sono anche in chiaro su TV8.', kind: 'gara', next: false, hours: 2 },
-  { id: '4407', name: 'MotoGP', where: ['sky', 'now'], note: 'Alcune gare sono anche in chiaro su TV8.', kind: 'gara', next: false, hours: 1 },
-  { id: '4394', name: 'Serie B', where: ['dazn'], note: '', kind: 'squadre', next: true, hours: 2 },
-  { id: '4398', name: 'Serie C', where: ['sky', 'now'], note: '', kind: 'squadre', next: true, hours: 2 },
-  { id: '4433', name: 'Basket Serie A', where: ['sky', 'now'], note: 'Su Sky e NOW due partite a giornata, una al mese in chiaro su Cielo. Le altre su LBA TV.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4332', name: 'Serie A', sport: 'Calcio', where: ['dazn', 'sky', 'now'], note: 'DAZN ha tutte le partite. Su Sky e NOW ce ne sono tre a giornata.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4506', name: 'Coppa Italia', sport: 'Calcio', where: ['infinity'], note: 'In chiaro sui canali Mediaset.', kind: 'squadre', next: false, hours: 3 },
+  { id: '4480', name: 'Champions League', sport: 'Calcio', where: ['sky', 'now', 'prime'], note: 'Su Sky e NOW. La partita migliore del mercoledì è solo su Prime Video.', kind: 'squadre', next: false, hours: 3 },
+  { id: '4481', name: 'Europa League', sport: 'Calcio', where: ['sky', 'now'], note: '', kind: 'squadre', next: false, hours: 3 },
+  { id: '4394', name: 'Serie B', sport: 'Calcio', where: ['dazn'], note: '', kind: 'squadre', next: true, hours: 2 },
+  { id: '4398', name: 'Serie C', sport: 'Calcio', where: ['sky', 'now'], note: '', kind: 'squadre', next: true, hours: 2 },
+  { id: '4433', name: 'Basket Serie A', sport: 'Basket', where: ['sky', 'now'], note: 'Su Sky e NOW due partite a giornata, una al mese in chiaro su Cielo. Le altre su LBA TV.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4546', name: 'Eurolega', sport: 'Basket', where: ['sky', 'now'], note: 'Su Sky e NOW, con tutte le partite di Milano e della Virtus Bologna.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4380', name: 'NHL', sport: 'Hockey', where: ['disney'], note: 'Su Disney+, nella sezione ESPN. In Italia è quasi sempre notte.', kind: 'squadre', next: false, hours: 3, american: true },
+  { id: '4544', name: 'SuperLega', sport: 'Pallavolo', where: ['dazn', 'raiplay'], note: 'Le principali su DAZN, qualcuna in chiaro su Rai Sport.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4584', name: 'Serie A1 femminile', sport: 'Pallavolo', where: ['dazn', 'raiplay'], note: 'Su DAZN, qualcuna anche in chiaro su Rai Sport.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4714', name: 'Sei Nazioni', sport: 'Rugby', where: ['sky', 'now'], note: 'Per il 2027 non è ancora stato annunciato. Nel 2026 era su Sky e NOW, con l\'Italia anche in chiaro su TV8.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4446', name: 'United Rugby Championship', sport: 'Rugby', where: ['sky', 'now'], note: 'Su Sky e NOW, con tutte le partite di Benetton e Zebre.', kind: 'squadre', next: true, hours: 2 },
+  { id: '4370', name: 'Formula 1', sport: 'Motori', where: ['sky', 'now'], note: 'Alcune gare sono anche in chiaro su TV8.', kind: 'gara', next: false, hours: 2 },
+  { id: '4407', name: 'MotoGP', sport: 'Motori', where: ['sky', 'now'], note: 'Alcune gare sono anche in chiaro su TV8.', kind: 'gara', next: false, hours: 1 },
 ];
 
 /** Il calendario scrive molti nomi all'inglese. */
@@ -41,6 +53,10 @@ const TEAMS: Record<string, string> = {
   'Pallacanestro Varese': 'Varese', 'Pallacanestro Cantù': 'Cantù', 'Pallacanestro Reggiana': 'Reggio Emilia', 'Pallacanestro Trieste': 'Trieste', 'Reyer Venezia Mestre': 'Reyer Venezia',
   'Scafati Basket': 'Scafati', 'Scaligera Basket Verona': 'Scaligera Verona', 'Universo Treviso Basket': 'Treviso', 'Virtus Pallacanestro Bologna': 'Virtus Bologna',
   'Derthona Basket': 'Tortona',
+  'FC Barcelona Basquet': 'Barcellona', 'Real Madrid Baloncesto': 'Real Madrid', 'Valencia Basket': 'Valencia', 'Bayern München Basketball': 'Bayern Monaco', 'KK Crvena zvezda': 'Stella Rossa',
+  'KK Partizan': 'Partizan', 'BC Žalgiris': 'Žalgiris', 'Olympiacos BC': 'Olympiakos', 'Panathinaikos BC': 'Panathinaikos', 'Maccabi Tel Aviv BC': 'Maccabi Tel Aviv', 'Hapoel Tel Aviv BC': 'Hapoel Tel Aviv',
+  'Anadolu Efes SK': 'Anadolu Efes', 'Fenerbahçe Basketbol': 'Fenerbahçe', 'Besiktas Basketbol': 'Besiktas', 'Lyon-Villeurbanne': 'Villeurbanne', 'Paris Basketball': 'Paris', 'Dubai Basketball': 'Dubai',
+  'Italy Rugby': 'Italia', 'France Rugby': 'Francia', 'Ireland Rugby': 'Irlanda', 'England Rugby': 'Inghilterra', 'Scotland Rugby': 'Scozia', 'Wales Rugby': 'Galles', 'Cardiff Rugby': 'Cardiff', 'The Sharks': 'Sharks',
 };
 const PLACES: Record<string, string> = {
   Canadian: 'Canada', Spanish: 'Spagna', Italian: 'Italia', British: 'Gran Bretagna', Hungarian: 'Ungheria', Belgian: 'Belgio', Dutch: 'Olanda', Austrian: 'Austria', Australian: 'Australia',
@@ -49,11 +65,13 @@ const PLACES: Record<string, string> = {
   Catalonia: 'Catalogna', 'Great Britain': 'Gran Bretagna', 'Czech Republic': 'Repubblica Ceca', Americas: 'Americhe', Aragon: 'Aragona',
 };
 
+type Known = Pick<Source, 'id' | 'kind' | 'next' | 'american'>;
+
 /** Le coppe numerano i turni con le squadre rimaste: 16 sono gli ottavi. */
 const CUP: Record<number, string> = { 32: 'sedicesimi di finale', 16: 'ottavi di finale', 8: 'quarti di finale', 4: 'semifinale' };
 const EUROPE = new Set(['4480', '4481']);
-function stage(league: Pick<Source, 'id' | 'next'>, round: number): string {
-  if (!round) return '';
+function stage(league: Known, round: number): string {
+  if (!round || league.american) return '';
   return league.next || (EUROPE.has(league.id) && round <= 8) ? `giornata ${round}` : CUP[round] ?? '';
 }
 
@@ -68,18 +86,18 @@ export function raceName(event: string): string | null {
   return `GP ${PLACES[m[1]!] ?? m[1]}${session}`;
 }
 
-export function parseFixture(data: unknown, league: Pick<Source, 'id' | 'kind' | 'next'>): Fixture | null {
+export function parseFixture(data: unknown, league: Known): Fixture | null {
   if (!isObject(data)) return null;
   const id = text(data.idEvent);
   const day = text(data.dateEvent);
   if (!id || !/^\d{4}-\d\d-\d\d$/.test(day)) return null;
   const time = text(data.strTime);
   // Mezzanotte in punto vuol dire "orario non ancora deciso".
-  const timed = /^\d\d:\d\d/.test(time) && !time.startsWith('00:00');
+  const timed = /^\d\d:\d\d/.test(time) && (league.american || !time.startsWith('00:00'));
   const start = Date.parse(timed ? `${day}T${time.slice(0, 5)}:00Z` : `${day}T12:00:00Z`);
   if (Number.isNaN(start)) return null;
   const team = (side: 'Home' | 'Away') => {
-    const name = text(data[`str${side}Team`]);
+    const name = text(data[`str${side}Team`]).replace(/ Women$/, '');
     return name ? { id: text(data[`id${side}Team`]) || name, name: TEAMS[name] ?? name, badge: web(data[`str${side}TeamBadge`]) } : null;
   };
   const teams = [team('Home'), team('Away')].filter((t) => t !== null);
@@ -122,7 +140,7 @@ export class Fixtures {
       .map((f): Fixture => ({ ...f, followed: f.teams.some((t) => teams.includes(t.id)) })));
     // A parità d'orario resta l'ordine dei campionati.
     fixtures.sort((a, b) => a.start - b.start || Number(b.followed) - Number(a.followed));
-    return { leagues: LEAGUES.map(({ id, name, where, note }) => ({ id, name, where, note })), fixtures, teams, known: LEAGUES.every((l) => this.#saved[l.id]), loading: this.#running };
+    return { leagues: LEAGUES.map(({ id, name, sport, where, note }) => ({ id, name, sport, where, note })), fixtures, teams, known: LEAGUES.every((l) => this.#saved[l.id]), loading: this.#running };
   }
 
   /** Va chiamato ogni tanto: scarica solo se quello che c'è è vecchio. */

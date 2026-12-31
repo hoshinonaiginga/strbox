@@ -17,13 +17,23 @@ function guideFor(channels) {
   }));
 }
 
+/** Il palinsesto che l'app scarica da sé: finché è chiuso le prove usano quello qui sopra. */
+let open = false;
+function listings() {
+  const stamp = (t) => `${new Date(t).toISOString().slice(0, 19).replace(/\D/g, '')} +0000`;
+  const start = Math.floor(Date.now() / MINUTE) * MINUTE - 30 * MINUTE;
+  const shows = { 'Rai 1': ['L\'Eredità', 'Tg1', 'Affari tuoi'], 'Rai 2': ['Tg2', 'Un titolo lunghissimo che non può stare in una riga sola, nemmeno sulla TV più larga che ci sia'], 'Canale 5': ['Striscia', 'Il film della sera'] };
+  return `<tv>${Object.keys(shows).map((c) => `<channel id="${c}"><display-name>${c}</display-name></channel>`).join('')}${Object.entries(shows).flatMap(([c, titles]) => titles.map((t, i) => `<programme start="${stamp(start + i * 60 * MINUTE)}" stop="${stamp(start + (i + 1) * 60 * MINUTE)}" channel="${c}"><title>${t}</title></programme>`)).join('')}</tv>`;
+}
+
 const pages = (name, res, at) => {
+  if (name === 'palinsesto' && open) { res.end(listings()); return true; }
   if (name === 'lista.m3u') res.end(['#EXTM3U', ...NAMES.map((n) => `#EXTINF:-1 group-title="Principali",${n}\n${at}/${n === 'La7' ? 'manca' : 'uno'}.m3u8`)].join('\n'));
   else return false;
   return true;
 };
 
-await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, focusIs, key, pair, onAir, site, errors }) => {
+await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, screenshot, focusIs, key, pair, onAir, site, errors }) => {
   const send = async () => {
     const guide = guideFor((await tv.evaluate(() => window.streambox.getLibrary())).channels);
     await app.evaluate(({ BrowserWindow }, g) => BrowserWindow.getAllWindows()[0].webContents.send('guide', g), guide);
@@ -144,6 +154,48 @@ await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, fo
     await tv.evaluate(() => document.querySelector('#apri-guida').click());
     await tv.waitForTimeout(200);
     await shot(tv, 'guida-tele-adesso');
+  });
+
+  await step('sopra il video si scorre la guida: canali con su e giù, ore con sinistra e destra; il canale resta', async () => {
+    const rowIs = (...parts) => wait(async () => { const t = await tv.locator('#video-guida li.scelta').innerText(); return parts.every((p) => t.includes(p)) || t; }, `guida: ${parts.join(' ')}`);
+    await tv.evaluate(() => { document.documentElement.dataset.stile = 'carosello'; });
+    open = true;
+    await phone.evaluate(() => document.querySelector('[data-repair=lists]').click());
+    await wait(async () => (await tv.evaluate(async () => JSON.stringify(await window.streambox.getGuide()))).includes('Striscia'), 'palinsesto scaricato');
+    await key('home');
+    await tv.locator('#home').waitFor();
+    await tv.evaluate(() => document.querySelector('#apri-tv').click());
+    await tv.locator('.canale').first().waitFor();
+    await tv.evaluate(() => document.querySelector('.canale').focus());
+    await key('ok');
+    await onAir('Rai 1');
+    await tv.waitForTimeout(700);
+    screenshot('video-fascia');
+    await key('right');
+    await rowIs('1   Rai 1', 'Tg1');
+    await textIs('video-guida-ora', 'lle ');
+    await key('left');
+    await rowIs('L\'Eredità');
+    await textIs('video-guida-ora', 'Adesso');
+    await key('down');
+    await rowIs('2   Rai 2', 'Tg2');
+    await tv.waitForTimeout(400);
+    screenshot('video-guida');
+    await shot(tv, 'video-guida-app');
+    await key('right');
+    await rowIs('Un titolo lunghissimo');
+    for (const k of ['down', 'down']) await key(k);
+    await rowIs('4   Canale 5', 'Il film della sera');
+    await tv.waitForTimeout(400);
+    screenshot('video-guida-dopo');
+    await onAir('Rai 1');
+    // Lasciata stare si chiude da sola, e si resta dove si era.
+    await tv.waitForTimeout(8500);
+    assert.equal(await tv.locator('#video-guida').isVisible(), false);
+    await onAir('Rai 1');
+    for (const k of ['down', 'ok']) await key(k);
+    await onAir('Rai 2');
+    await key('back');
   });
 
   await step('nessun errore nelle pagine', () => assert.deepEqual(errors.filter((e) => !/404|503/.test(e)), []));

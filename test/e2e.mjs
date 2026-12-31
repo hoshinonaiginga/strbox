@@ -188,19 +188,31 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
   });
 
   const tint = () => tv.evaluate(() => document.getElementById('sfondo').style.backgroundColor);
-  await step('OK apre il canale in mpv, su e giù lo cambiano, la pausa funziona', async () => {
+  await step('OK apre il canale in mpv, le frecce sfogliano senza cambiarlo, OK lo cambia, la pausa funziona', async () => {
     await key('ok');
     await onAir('Prova Uno');
-    await phone.getByText('Prova Uno: su e giù cambiano canale').waitFor();
+    await phone.getByText('Prova Uno: su e giù sfogliano la guida, OK cambia canale').waitFor();
     if (linux) await wait(windowOpen, 'finestra video');
     await wait(async () => /^oklch\(0\.4 0\.\d+ 15\d/.test(await tint()) || tint(), 'sfondo del verde del logo');
     screenshot('video-uno');
     await key('playPause');
     await key('playPause');
-    await key('up');
+    const browsing = (name) => wait(async () => (await tv.locator('#video-guida li.scelta').innerText()).includes(name), `guida su ${name}`);
+    await key('down');
+    await browsing('Prova Due');
+    await phone.waitForTimeout(700);
+    await onAir('Prova Uno');
+    screenshot('video-guida');
+    await key('back');
+    await tv.locator('#video-guida').waitFor({ state: 'hidden' });
+    await onAir('Prova Uno');
+    await key('down');
+    await browsing('Prova Due');
+    await key('ok');
     await onAir('Prova Due');
+    await tv.locator('#video-guida').waitFor({ state: 'hidden' });
     screenshot('video-due');
-    await key('up');
+    for (const k of ['up', 'ok']) await key(k);
     await onAir('Prova Uno');
   });
 
@@ -208,12 +220,14 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     if (!linux) return;
     const press = (k) => execFileSync('xdotool', ['search', '--onlyvisible', '--name', 'Streambox video', 'windowfocus', '--sync', 'key', k]);
     press('Down');
+    await tv.locator('#video-guida li.scelta').getByText('Prova Due').waitFor();
+    press('Return');
     await onAir('Prova Due');
     press('Escape');
     await rowIs('Prova Due');
     await key('ok');
     await onAir('Prova Due');
-    await key('up');
+    for (const k of ['up', 'ok']) await key(k);
     await onAir('Prova Uno');
   });
 

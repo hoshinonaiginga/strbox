@@ -168,12 +168,13 @@ export class TvGuide {
     return channels.length ? { channels: channels.filter((c) => this.#saved.listings[c.key]).length, at: this.#saved.at } : null;
   }
 
-  /** Adesso e dopo su un canale; null se non se ne sa nulla. */
-  onAir(id: string, now = Date.now()): { now?: Programme; next?: Programme } | null {
-    const key = italian(this.#channels()).find((c) => c.id === id)?.key;
-    const [first, second] = (key && this.#saved.listings[key]?.filter((p) => p.end > now)) || [];
-    if (!first) return null;
-    return first.start > now ? { next: first } : { now: first, next: second };
+  /** Dal programma in onda in poi, per ognuno di questi canali; vuoto se non se ne sa nulla. */
+  schedule(ids: string[], now = Date.now()): Programme[][] {
+    const channels = italian(this.#channels());
+    return ids.map((id) => {
+      const key = channels.find((c) => c.id === id)?.key;
+      return (key && this.#saved.listings[key]?.filter((p) => p.end > now)) || [];
+    });
   }
 
   /** La lista dei canali è cambiata: si avvisa solo se cambia chi ha il palinsesto, non per una stella. */

@@ -1,7 +1,8 @@
 // Home: le sezioni, i canali, le locandine e il nome di ciò che è scelto. Come sono disposti lo decide lo stile.
 import type { ChannelInfo, Fixture, LibraryInfo, Resume, SportInfo, Style, Title } from '../shared/protocol.ts';
+import { time, when } from '../shared/when.ts';
 import { backdrop, openDetail, resumeVideo } from './detail.ts';
-import { onAir, onGuide, time, when } from './guide.ts';
+import { onAir, onGuide } from './guide.ts';
 import { plate, tint } from './logo.ts';
 import { setName } from './scene.ts';
 import { $, currentScreen, onMove, onShow, scrollStart, show, style, televideo, tv, type Direction } from './ui.ts';
@@ -416,10 +417,11 @@ function drawWall(row: Item[], shown: Item[]): void {
   put('apri-giochi', 'Dal NES alla PS2');
 }
 
-/** La prossima partita delle squadre seguite, o la prima che c'è. */
-function setMatch({ fixtures }: SportInfo): void {
+/** La prossima partita delle squadre seguite, o la prima di calcio; se non ce ne sono, la prima che c'è. */
+function setMatch({ fixtures, leagues }: SportInfo): void {
   const next = fixtures.filter((f) => !f.postponed);
-  match = next.find((f) => f.followed) ?? next[0] ?? null;
+  const football = leagues.filter((l) => l.sport === 'Calcio').map((l) => l.id);
+  match = next.find((f) => f.followed) ?? next.find((f) => football.includes(f.league)) ?? next[0] ?? null;
   if (currentScreen() === 'home') draw();
 }
 tv.onSport(setMatch);

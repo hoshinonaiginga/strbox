@@ -81,12 +81,9 @@ test('la prima raccolta vale, la seconda riempie i buchi, e la copia resta', asy
   assert.deepEqual(guide.current(), {});
   await guide.refresh();
   assert.deepEqual(Object.entries(guide.current()).map(([id, list]) => [id, list[0]!.title]), [['i-1', 'Dalla prima'], ['i-2', 'Solo qui']]);
-  const titles = (id: string, at?: number) => { const p = guide.onAir(id, at); return p && [p.now?.title, p.next?.title]; };
-  assert.deepEqual(titles('i-1'), ['Dalla prima', 'Poi']);
-  assert.deepEqual(titles('i-1', now - 2 * HOUR), [undefined, 'Dalla prima']);
-  assert.deepEqual(titles('i-2'), ['Solo qui', undefined]);
-  assert.equal(titles('i-3'), null);
-  assert.equal(titles('i-1', now + 30 * HOUR), null);
+  const titles = (ids: string[], at?: number) => guide.schedule(ids, at).map((list) => list.map((p) => p.title));
+  assert.deepEqual(titles(['i-1', 'i-2', 'i-3', 'm-1']), [['Dalla prima', 'Poi'], ['Solo qui'], [], []]);
+  assert.deepEqual(titles(['i-1'], now + 30 * HOUR), [[]]);
   assert.equal(changes, 1);
   await guide.refresh(true);
   assert.equal(asked, 1, 'fresco: non si riscarica');

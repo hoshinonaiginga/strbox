@@ -3,7 +3,6 @@ import type { Guide, Programme } from '../shared/protocol.ts';
 import { tv } from './ui.ts';
 
 const MINUTE = 60_000;
-const DAY = 24 * 60 * MINUTE;
 
 let guide: Guide = {};
 const listeners: (() => void)[] = [];
@@ -45,19 +44,6 @@ export function onAir(id: string): { now: Programme | null; next: Programme | nu
 
 /** Da 0 a 1. */
 export const elapsed = (p: Programme) => Math.min(1, Math.max(0, (Date.now() - p.start) / (p.end - p.start)));
-
-const clock = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
-const weekday = new Intl.DateTimeFormat('it-IT', { weekday: 'long' });
-export const time = (ms: number) => clock.format(ms);
-const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
-
-/** «alle 21:30», «stanotte alle 01:10», «domani alle 08:00», «sabato alle 08:00». */
-export function when(ms: number): string {
-  // Il giorno che cambia l'ora non dura 24 ore: per questo si arrotonda.
-  const days = Math.round((midnight(ms) - midnight(Date.now())) / DAY);
-  const night = days === 1 && new Date(ms).getHours() < 5;
-  return `${days <= 0 ? '' : night ? 'stanotte ' : days === 1 ? 'domani ' : `${weekday.format(ms)} `}alle ${time(ms)}`;
-}
 
 /** Scrive solo se è cambiato: ogni minuto quasi tutto resta com'è. */
 export function write(el: HTMLElement, text: string): void {

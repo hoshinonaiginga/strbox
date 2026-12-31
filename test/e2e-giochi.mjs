@@ -32,7 +32,7 @@ await bench({ port: PARTS[part] ?? 8796, pages, env: () => ({ STREAMBOX_GAMES: g
     await tv.locator('#apri-giochi').focus();
     await key('ok');
     await tv.locator('.gioco:focus').waitFor();
-    await tv.locator('#giochi-console button', { hasText: console }).focus();
+    await tv.locator('#giochi-console').getByRole('button', { name: console, exact: true }).focus();
     await key('ok');
     await focusIs(game);
   };
@@ -49,7 +49,14 @@ await bench({ port: PARTS[part] ?? 8796, pages, env: () => ({ STREAMBOX_GAMES: g
       await key('ok');
       await focusIs('Rotto');
       await shot(tv, 'giochi');
-      assert.deepEqual(await tv.locator('#giochi-console button').allInnerTexts(), ['NES', 'Game Boy', 'Nintendo 64', 'PlayStation 2']);
+      assert.deepEqual(await tv.locator('#giochi-console button').allInnerTexts(), ['NES', 'Super Nintendo', 'Mega Drive', 'Game Boy', 'Game Boy Advance', 'PlayStation', 'Nintendo 64', 'Dreamcast', 'PSP', 'PlayStation 2']);
+    });
+    await step('una console senza giochi dice dove metterli, e le frecce non si perdono', async () => {
+      await key('left'); await focusIs('NES');
+      for (const [name, k] of [['Super Nintendo', 'down'], ['Super Nintendo', 'right'], ['Super Nintendo', 'ok']]) { await key(k); await focusIs(name); }
+      await tv.locator('#giochi-elenco').getByText(join(games, 'Super Nintendo')).waitFor();
+      await shot(tv, 'giochi-vuota');
+      await key('up'); await key('ok'); await focusIs('Rotto');
     });
     await step('un gioco rovinato dà un messaggio e non blocca', async () => {
       await key('ok');
@@ -58,7 +65,8 @@ await bench({ port: PARTS[part] ?? 8796, pages, env: () => ({ STREAMBOX_GAMES: g
       await closed();
     });
     await step('PlayStation 2: Leggero, e avviso se manca il BIOS', async () => {
-      await key('left'); await key('down'); await key('down'); await key('down');
+      await key('left');
+      for (let i = 0; i < 9; i++) await key('down');
       await focusIs('PlayStation 2');
       await key('ok'); await focusIs('Prova');
       await key('right'); await focusIs('Leggero');

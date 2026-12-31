@@ -212,7 +212,7 @@ function openLinks(id: string, name: string, afterAnother = false): void {
       tv.playStream(s.key, title, id, name, fromStart, following(id)?.id ?? null);
     })));
     message.textContent = streams.length > 0 ? ''
-      : asked === 0 ? 'Nessun add-on dà i link per questo titolo. Se ne aggiunge uno da Fonti, nella schermata dei titoli.'
+      : asked === 0 ? 'Nessun add-on dà i link per questo titolo. Se ne aggiunge uno da Impostazioni, alla voce Fonti.'
         : torrents > 0 ? 'Qui ci sono solo torrent, e Streambox apre solo link diretti.' : 'Nessun link per questo titolo.';
     $('link-torrent').hidden = streams.length === 0 || torrents === 0;
     $('link-torrent').textContent = torrents === 1 ? 'Una voce è un torrent e non compare.' : `${torrents} voci sono torrent e non compaiono.`;

@@ -1,6 +1,7 @@
 // Guida TV: una riga per canale. Tutte le righe partono dalla stessa ora, adesso o più tardi; destra e sinistra la spostano.
 import type { ChannelInfo, LibraryInfo, Programme } from '../shared/protocol.ts';
-import { before, elapsed, hasGuide, onGuide, programmes, time, when, write } from './guide.ts';
+import { capital, time, when } from '../shared/when.ts';
+import { before, elapsed, hasGuide, onGuide, programmes, write } from './guide.ts';
 import { plate } from './logo.ts';
 import { $, currentScreen, nav, onMove, onShow, open, scrollStart, show, televideo, tv } from './ui.ts';
 
@@ -93,8 +94,6 @@ function draw(): void {
   }
   describe();
 }
-
-const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 function describe(): void {
   const channel = channels[index];

@@ -4,7 +4,6 @@ import { openSection } from './channels.ts';
 import { openDetail, resumeVideo } from './detail.ts';
 import { plate } from './logo.ts';
 import { myServices } from './settings.ts';
-import { openSources } from './sources.ts';
 import { $, button, currentScreen, onBack, onMove, onShow, open, scrollStart, tv } from './ui.ts';
 
 interface Row {
@@ -143,7 +142,7 @@ function describe(): void {
   else if (category) note.textContent = `Nessun titolo in «${category}».`;
   else if (type) note.textContent = 'Questi cataloghi sono vuoti.';
   else if (typesBox.childElementCount === 0) {
-    note.textContent = place === 'sport' ? 'Per lo sport serve la tua fonte: premi OK su Fonti e incolla l\'indirizzo dal telefono.' : 'Nessun catalogo: premi OK su Fonti.';
+    note.textContent = 'Qui non c\'è ancora nessun catalogo. Le fonti si aggiungono da Impostazioni.';
   } else note.textContent = '';
 }
 
@@ -199,7 +198,7 @@ function drawTypes(types: { type: string; name: string }[], sites: SourceInfo[],
   if (currentScreen() !== 'titoli') return;
   const all = [...typesBox.querySelectorAll('button')];
   if (focused) (all.find((b) => b.textContent === focused) ?? all[0] ?? search).focus();
-  else if (arriving && !categoriesBox.contains(document.activeElement)) (all.find((b) => b.classList.contains('scelta')) ?? all[0] ?? $('titoli-fonti')).focus();
+  else if (arriving && !categoriesBox.contains(document.activeElement)) (all.find((b) => b.classList.contains('scelta')) ?? all[0] ?? search).focus();
 }
 
 /** Le categorie valgono sia per sfogliare sia per cercare. */
@@ -235,9 +234,6 @@ export function openTitles(next: Place): void {
   void load();
 }
 
-$('titoli-fonti').addEventListener('click', () => openSources(place));
-tv.onSources(() => { if (currentScreen() === 'fonti') void load(); });
-tv.onLibrary(() => { if (currentScreen() === 'fonti') void load(); });
 
 let typing: ReturnType<typeof setTimeout> | undefined;
 search.addEventListener('input', () => {

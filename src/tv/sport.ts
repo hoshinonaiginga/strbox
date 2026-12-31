@@ -38,19 +38,22 @@ function hour(f: Fixture): string {
 
 // --- Elenco ---
 
-const inGroup = (id: string) => info.fixtures.filter((f) => id === ALL || (id === MINE ? f.followed : f.league === id));
+const inGroup = (id: string) => info.fixtures.filter((f) => id === ALL || (id === MINE ? f.followed : league(f).sport === id));
 
 function drawGroups(): void {
   const focused = groupsBox.contains(document.activeElement);
   const groups = [
-    ...(inGroup(MINE).length > 0 ? [{ id: MINE, name: 'Le tue squadre' }] : []), { id: ALL, name: 'Tutte' },
-    ...info.leagues.filter((l) => inGroup(l.id).length > 0),
+    ...(inGroup(MINE).length > 0 ? [{ id: MINE, name: 'Le tue squadre' }] : []),
+    // Tutti gli sport, anche quelli senza partite in arrivo: così si sa sempre che cosa c'è.
+    ...[...new Set(info.leagues.map((l) => l.sport))].map((name) => ({ id: name, name })),
+    { id: ALL, name: 'Tutte' },
   ];
   if (!groups.some((g) => g.id === group)) group = groups[0]!.id;
   groupsBox.replaceChildren(...groups.map((g) => {
     const b = button(g.name, () => list.querySelector('button')?.focus());
     b.dataset.group = g.id;
     b.classList.toggle('scelta', g.id === group);
+    b.classList.toggle('vuoto', inGroup(g.id).length === 0);
     // Passandoci sopra se ne vedono subito le partite.
     b.addEventListener('focus', () => {
       if (g.id === group) return;
@@ -85,7 +88,7 @@ function drawList(): void {
     rows.push(row(f));
   }
   if (rows.length === 0) {
-    const text = info.known ? 'Nessuna partita nei prossimi giorni.' : info.loading ? 'Scarico il calendario…' : 'Il calendario non è ancora arrivato. Serve internet.';
+    const text = info.known ? 'Niente in programma nei prossimi giorni.' : info.loading ? 'Scarico il calendario…' : 'Il calendario non è ancora arrivato: con internet arriva da solo.';
     rows.push(Object.assign(document.createElement('p'), { textContent: text }));
   }
   const { scrollTop } = list;
@@ -113,10 +116,10 @@ function land(): void {
 
 export function openSport(): void {
   group = '';
-  void Promise.all([tv.getSport(), tv.getLibrary()]).then(([next, library]) => {
+  void Promise.all([tv.getSport(), tv.getLibrary(), tv.getSources()]).then(([next, library, sources]) => {
     others.replaceChildren(
       ...(library.lists.some((l) => l.section === 'sport') ? [button('Canali', () => openSection('sport'))] : []),
-      button('La tua fonte', () => openTitles('sport')),
+      ...(sources.some((s) => s.places.includes('sport')) ? [button('Cataloghi', () => openTitles('sport'))] : []),
     );
     render(next);
     open('partite');

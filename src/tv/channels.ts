@@ -1,7 +1,8 @@
 // Schermate dei canali (TV, radio e sport), delle liste e del video.
 import type { ChannelInfo, LibraryInfo, PlayerInfo, Section } from '../shared/protocol.ts';
+import { time } from '../shared/when.ts';
 import { backdrop, playNext } from './detail.ts';
-import { elapsed, hasGuide, onAir, onGuide, time, write } from './guide.ts';
+import { elapsed, hasGuide, onAir, onGuide, write } from './guide.ts';
 import { backHome } from './home.ts';
 import { backToListings } from './listings.ts';
 import { plate, tint } from './logo.ts';
@@ -429,6 +430,22 @@ export function renderLibrary(info: LibraryInfo): void {
 
 let openedFrom: ScreenId = 'canali';
 const videoTitle = $('video-titolo');
+const videoGuide = $('video-guida');
+
+/** La stessa guida che c'è sopra il video: qui serve con la radio e mentre un canale si apre, quando il video non c'è. */
+function drawBrowse(browse: PlayerInfo['browse']): void {
+  videoGuide.hidden = !browse;
+  if (!browse) return;
+  $('video-guida-ora').textContent = browse.when;
+  $('video-guida-aiuto').textContent = browse.hint;
+  $('video-guida-righe').replaceChildren(...browse.rows.map((r, i) => {
+    const li = document.createElement('li');
+    li.classList.toggle('scelta', i === browse.selected);
+    li.classList.toggle('qui', r.onAir);
+    li.append(...[`${r.number}   ${r.name}`, r.start, r.title].map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+    return li;
+  }));
+}
 
 // La Home ci pensa da sé: in alcuni stili prende il colore del canale scelto.
 onShow((screen) => { if (screen !== 'video' && screen !== 'home') tint(null); });
@@ -440,6 +457,7 @@ tv.onPlayer((info: PlayerInfo) => {
       openedFrom = currentScreen();
       show('video');
     }
+    drawBrowse(info.browse);
     setName($('video-nome'), info.channel.name, opening ? undefined : info.step > 0 ? 'up' : 'down');
     const film = info.channel.kind === 'film';
     $('video-stato').textContent = info.playing ? (film ? 'In riproduzione' : 'In onda') : film ? 'Apro il video…' : 'Apro il canale…';

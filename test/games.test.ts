@@ -145,3 +145,14 @@ test('ogni console ha il suo emulatore, e i tasti sul telefono esistono e non si
     assert.ok(used.every((k) => PAD.includes(k)), id);
   }
 });
+
+test('di ogni console si dice dove vanno i giochi e che cosa manca, anche se è vuota', async () => {
+  put('Game Boy/Tetris.gb');
+  const { consoles } = await games.list();
+  assert.deepEqual(Object.keys(consoles), CONSOLE_IDS);
+  assert.ok(CONSOLE_IDS.every((id) => consoles[id].emulator && consoles[id].files.length > 0));
+  assert.equal(consoles.ps2.folder, join(dir, 'giochi', 'PlayStation 2'));
+  assert.deepEqual(CONSOLE_IDS.filter((id) => consoles[id].bios), ['ps2'], 'solo questa senza BIOS non parte');
+  put('BIOS/pcsx2/bios/scph.bin');
+  assert.equal((await games.list()).consoles.ps2.bios, null);
+});

@@ -87,7 +87,7 @@ test('fonte in tutte e due le sezioni: si divide per tipo, si toglie da una sola
   const addons = new Addons(saved, () => {}, `${at}/cine/manifest.json`);
   await addons.refresh();
   const types = (place: 'film' | 'sport') => addons.types(place).map((t) => t.type);
-  assert.deepEqual([types('film'), types('sport')], [['movie', 'tv'], []]);
+  assert.deepEqual([types('film'), types('sport')], [['movie'], []], 'le dirette tra i film non si vedono');
   assert.equal(await addons.add(`${at}/m/manifest.json`, 'sport'), true);
   await assert.rejects(addons.add(`${at}/m/manifest.json`, 'sport'), /c'è già/);
   assert.deepEqual([types('film'), types('sport')], [['movie'], ['tv']]);

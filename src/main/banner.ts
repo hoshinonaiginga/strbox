@@ -1,6 +1,6 @@
-// La fascia in basso sopra il video: canale, programma di adesso e quello dopo, oppure a che punto è il film.
+// Quello che si scrive sopra il video, in basso: la fascia con il canale e i suoi programmi, o a che punto è il film, e la guida da sfogliare.
 // La disegna mpv, così non serve una finestra in più davanti al video. Misure per uno schermo 1920×1080, che mpv adatta.
-import type { Programme, Style } from '../shared/protocol.ts';
+import type { Browse, Style } from '../shared/protocol.ts';
 
 export const SCREEN = [1920, 1080] as const;
 
@@ -51,20 +51,25 @@ function box(x0: number, y0: number, x1: number, y1: number, r: number, hex: str
   ].join(' ')}{\\p0}`;
 }
 
-export function banner(b: Banner, style: Style): string {
-  const look = LOOKS[style];
+/** Come scrive uno stile: una riga sola, che se non ci sta finisce con i puntini. */
+function writer(look: Look) {
   const font = process.platform !== 'win32' ? '' : look.square ? '\\fnConsolas' : '\\fnSegoe UI';
   /** Quanto è larga una lettera, più o meno, rispetto alla sua altezza. */
   const letter = look.square ? 0.47 : 0.43;
-  /** Una riga sola: se non ci sta finisce con i puntini. */
-  const write = (text: string, x: number, y: number, size: number, hex: string, room: number, bold = true) => {
+  return (text: string, x: number, y: number, size: number, hex: string, room: number, bold = true) => {
     const max = Math.floor(room / (size * letter));
     const whole = plain(text);
     const short = whole.length > max ? `${whole.slice(0, max - 1).replace(/[\s,;:.·-]+$/, '')}…` : whole;
     return `{\\an4\\pos(${x},${y})\\q2${font}\\fs${size}\\b${bold ? 1 : 0}\\bord0\\shad0${colour(hex)}\\clip(${LEFT},0,${x + room},${SCREEN[1]})}${escape(short)}`;
   };
+}
+const alphaOf = (look: Look) => (look.square ? '00' : '12');
+
+export function banner(b: Banner, style: Style): string {
+  const look = LOOKS[style];
+  const write = writer(look);
   const radius = look.square ? 0 : 26;
-  const alpha = look.square ? '00' : '12';
+  const alpha = alphaOf(look);
 
   if (!b.title && !b.progress && !b.next) {
     const width = Math.min(RIGHT - LEFT, Math.round(plain(b.name).length * 58 * 0.46) + 2 * PAD);
@@ -95,4 +100,36 @@ export function banner(b: Banner, style: Style): string {
     lines.push(write(b.next.when, NEXT, top + 48, 40, look.quiet, RIGHT - PAD - NEXT, false), write(b.next.title, NEXT, top + 106, 50, look.title, RIGHT - PAD - NEXT));
   }
   return lines.join('\n');
+}
+
+const ROW = 78;
+const HEAD = 72;
+
+/** La guida sopra il video: canali uno sotto l'altro, con quello che danno a quell'ora. */
+export function browser(b: Browse, style: Style): string {
+  const look = LOOKS[style];
+  const write = writer(look);
+  const top = BOTTOM - HEAD - b.rows.length * ROW - 20;
+  const [x, end] = [LEFT + PAD, RIGHT - PAD];
+  const listings = b.rows.some((r) => r.title);
+  /** Dove comincia l'ora, e dove il titolo. */
+  const [hour, title] = [x + 620, x + 760];
+  return [
+    box(LEFT, top, RIGHT, BOTTOM, look.square ? 0 : 26, look.back, alphaOf(look)),
+    write(b.hint, x, top + HEAD / 2 + 4, 38, look.quiet, 600, false),
+    ...(b.when ? [write(b.when, hour, top + HEAD / 2 + 4, 38, look.name, end - hour)] : []),
+    ...b.rows.flatMap((r, i) => {
+      const y = top + HEAD + i * ROW;
+      const middle = y + ROW / 2;
+      const chosen = i === b.selected;
+      const ink = chosen ? look.back : look.title;
+      return [
+        ...(chosen ? [box(LEFT + 16, y + 3, RIGHT - 16, y + ROW - 3, look.square ? 0 : 16, look.bar)] : []),
+        // Il canale in onda ha un segno, così si ritrova.
+        ...(r.onAir ? [box(LEFT + 26, y + 17, LEFT + 34, y + ROW - 17, look.square ? 0 : 4, chosen ? look.back : look.bar)] : []),
+        write(`${r.number}   ${r.name}`, x, middle, 44, ink, (listings ? hour : end) - x - 24),
+        ...(r.title ? [write(r.start, hour, middle, 40, ink, title - hour - 10, false), write(r.title, title, middle, 44, ink, end - title, chosen)] : []),
+      ];
+    }),
+  ].join('\n');
 }

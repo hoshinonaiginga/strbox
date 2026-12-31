@@ -34,7 +34,7 @@ class FakeMpv implements MpvLike {
 function setup(times = {}) {
   const mpv = new FakeMpv();
   const log: PlayerInfo[] = [];
-  const player = new Player(mpv, (i) => log.push(i), { start: 60, stall: 60, zap: 20, seen: 60, ...times });
+  const player = new Player(mpv, (i) => log.push(i), { start: 60, stall: 60, seen: 60, ...times });
   return { mpv, log, player, last: () => log.at(-1)! };
 }
 
@@ -48,7 +48,7 @@ test('apre, va in onda, si ferma con Indietro ricordando il canale', async () =>
   await tick(80);
   assert.equal(last().playing, true, 'il tempo massimo non deve scattare a canale partito');
   player.key('back');
-  assert.deepEqual(last(), { channel: null, playing: false, step: 0, lastId: 'due', error: null, finished: false });
+  assert.deepEqual(last(), { channel: null, playing: false, step: 0, lastId: 'due', error: null, finished: false, browse: null });
   assert.deepEqual(mpv.sent.at(-1), ['stop']);
 });
 
@@ -80,16 +80,83 @@ test('canale che si blocca a metà; una breve attesa invece è tollerata', async
   assert.match(last().error!, /«uno» si è interrotto/);
 });
 
-test('saltando in fretta si apre solo l\'ultimo canale; dopo l\'ultimo si ricomincia', async () => {
-  const { mpv, player, last } = setup();
+test('le frecce sfogliano i canali e quello in onda resta; si cambia solo con OK', async () => {
+  const { mpv, player, last } = setup({ browse: 40 });
+  const rows = () => last().browse?.rows.map((r) => `${r.number} ${r.name}${r.onAir ? ' *' : ''}`);
+  const chosen = () => last().browse?.rows[last().browse!.selected]!.name;
   player.play(queue, 0);
   await tick();
-  for (const k of ['up', 'up', 'up', 'down'] as const) player.key(k);
-  assert.equal(last().channel?.name, 'tre');
-  await tick(40);
-  assert.deepEqual(mpv.loaded(), ['http://x/uno', 'http://x/tre']);
   mpv.onEvent({ event: 'playback-restart' });
-  assert.equal(last().playing, true);
+  player.key('down');
+  assert.deepEqual([rows(), chosen(), last().browse!.hint], [['1 uno *', '2 due', '3 tre'], 'due', 'Premi OK per cambiare']);
+  assert.match(mpv.banner(), /Premi OK per cambiare\n/);
+  player.key('down');
+  player.key('down');
+  assert.deepEqual([chosen(), last().browse!.hint], ['uno', 'Sei qui'], 'dopo l\'ultimo si ricomincia');
+  player.key('up');
+  assert.deepEqual([chosen(), last().channel?.name, last().playing], ['tre', 'uno', true]);
+  player.key('back');
+  assert.deepEqual([last().browse, last().channel?.name, mpv.banner()], [null, 'uno', ''], 'Indietro chiude la guida, non il canale');
+
+  player.key('up');
+  await tick(60);
+  assert.deepEqual([last().browse, last().channel?.name, mpv.banner()], [null, 'uno', ''], 'se non si tocca più niente si chiude da sola');
+  player.key('down');
+  player.key('up');
+  player.key('ok');
+  assert.deepEqual([last().browse, mpv.loaded()], [null, ['http://x/uno']], 'OK sul canale in onda non lo riapre');
+
+  player.key('down');
+  player.key('ok');
+  assert.deepEqual([last().channel?.name, last().step, last().browse], ['due', 1, null]);
+  await tick();
+  assert.deepEqual(mpv.loaded(), ['http://x/uno', 'http://x/due']);
+  // Si può sfogliare già mentre il canale si apre: quando parte, la guida non sparisce.
+  player.key('down');
+  mpv.onEvent({ event: 'playback-restart' });
+  assert.match(mpv.banner(), /Premi OK per cambiare\n/);
+  mpv.onEvent({ event: 'end-file', playlist_entry_id: 2, reason: 'error' });
+  assert.deepEqual([last().channel, last().browse], [null, null]);
+});
+
+test('sinistra e destra scorrono i programmi, tutti i canali alla stessa ora', async () => {
+  const { mpv, player, last } = setup();
+  const now = Date.now();
+  const list = (...titles: string[]) => titles.map((title, i) => ({ start: now + (i - 0.5) * 3_600_000, end: now + (i + 0.5) * 3_600_000, title, note: '', description: '' }));
+  const listings: Record<string, ReturnType<typeof list>> = { uno: list('A1', 'A2', 'A3'), due: list('B1', 'B2') };
+  player.schedule = (ids) => ids.map((id) => listings[id] ?? []);
+  const titles = () => last().browse!.rows.map((r) => r.title);
+  player.play(queue, 0);
+  await tick();
+  mpv.onEvent({ event: 'playback-restart' });
+  player.key('left');
+  assert.deepEqual([titles(), last().browse!.when], [['A1', 'B1', ''], 'Adesso'], 'prima di quello in onda non si va');
+  player.key('right');
+  assert.deepEqual(titles(), ['A2', 'B2', '']);
+  assert.match(last().browse!.when, /^(Domani a|Stanotte a|A)lle \d\d:\d\d$/);
+  player.key('right');
+  assert.deepEqual(titles(), ['A3', '', '']);
+  player.key('right');
+  assert.deepEqual(titles(), ['A3', '', ''], 'dopo l\'ultimo conosciuto si resta lì');
+  player.key('down');
+  player.key('left');
+  assert.deepEqual([titles(), last().channel?.name], [['A2', 'B2', ''], 'uno']);
+  player.key('left');
+  assert.equal(last().browse!.when, 'Adesso');
+  player.stop();
+});
+
+test('liste lunghe: cinque righe, con quella scelta in mezzo tranne in cima e in fondo', async () => {
+  const { player, last } = setup();
+  player.play(Array.from({ length: 9 }, (_, i) => channel(`c${i + 1}`)), 3);
+  const seen = () => [last().browse!.rows.map((r) => r.number), last().browse!.selected];
+  player.key('down');
+  assert.deepEqual(seen(), [[3, 4, 5, 6, 7], 2]);
+  for (let i = 0; i < 4; i++) player.key('down');
+  assert.deepEqual(seen(), [[5, 6, 7, 8, 9], 4]);
+  player.key('down');
+  assert.deepEqual(seen(), [[1, 2, 3, 4, 5], 0]);
+  player.stop();
 });
 
 test('nei recenti va solo il canale guardato per un po\'', async () => {
@@ -99,7 +166,8 @@ test('nei recenti va solo il canale guardato per un po\'', async () => {
   player.play(queue, 0);
   await tick();
   mpv.onEvent({ event: 'playback-restart' });
-  player.key('up');
+  player.key('down');
+  player.key('ok');
   await tick(30);
   mpv.onEvent({ event: 'playback-restart' });
   await tick(60);
@@ -137,9 +205,10 @@ test('tasti premuti nella finestra del video', async () => {
   press('streambox', 'up');
   player.play(queue, 0);
   await tick();
-  press('altro', 'up');
-  assert.equal(last().channel?.name, 'uno');
-  press('streambox', 'up');
+  press('altro', 'down');
+  assert.equal(last().browse, null);
+  press('streambox', 'down');
+  press('streambox', 'ok');
   assert.equal(last().channel?.name, 'due');
   press('streambox', 'back');
   assert.equal(last().channel, null);
@@ -156,7 +225,7 @@ test('film: frecce spostano, lingua e sottotitoli, ripresa, punto segnato, fine 
   assert.ok(mpv.sent.slice(0, at).some((a) => a[1] === 'start' && a[2] === '70'));
   assert.ok(mpv.sent.slice(0, at).some((a) => a[1] === 'http-header-fields' && JSON.stringify(a[2]) === '["X-A: b"]'));
   player.key('up');
-  assert.equal(mpv.loaded().length, 1, 'un film solo non si cambia');
+  assert.equal(last().browse, null, 'mentre un film si apre non c\'è una guida da sfogliare');
   mpv.onEvent({ event: 'playback-restart' });
   assert.ok(mpv.sent.some((a) => a[0] === 'sub-add'));
   mpv.sent = [];
@@ -192,7 +261,9 @@ test('radio: il brano annunciato si vede e sparisce cambiando', async () => {
   mpv.onEvent({ event: 'playback-restart' });
   mpv.onEvent({ event: 'property-change', name: 'metadata/by-key/icy-title', data: 'Artista - Brano' });
   assert.equal(last().channel?.title, 'Artista - Brano');
-  player.key('up');
+  player.key('down');
+  assert.equal(last().channel?.title, 'Artista - Brano');
+  player.key('ok');
   assert.equal(last().channel?.title, null);
   player.stop();
 });
@@ -218,13 +289,14 @@ test('fascia sopra il video: compare a canale partito e con OK, poi si toglie; m
   const { mpv, player } = setup();
   const now = Date.now();
   const programme = (title: string, start: number) => ({ start: now + start, end: now + start + 60_000, title, note: '', description: '' });
-  player.about = (id) => (id === 'uno' ? { now: programme('Un {\\an8}titolo 🎬', -30_000), next: programme('Poi', 30_000) } : null);
+  player.schedule = (ids) => ids.map((id) => (id === 'uno' ? [programme('Un {\\an8}titolo 🎬', -30_000), programme('Poi', 30_000)] : []));
   player.play(queue, 0);
   await tick();
   assert.equal(mpv.banner(), '', 'non prima dell\'immagine');
   mpv.onEvent({ event: 'playback-restart' });
-  assert.match(mpv.banner(), /1 {3}uno.*Un \\\{\\\u2060an8}titolo\n.*Dopo, alle \d\d:\d\d\n.*Poi$/s);
-  player.key('up');
+  assert.match(mpv.banner(), /1 {3}uno.*Un \\\{\\\u2060an8}titolo\n.*Dopo, (?:domani |stanotte )?alle \d\d:\d\d\n.*Poi$/s);
+  player.key('down');
+  player.key('ok');
   assert.match(mpv.banner(), /2 {3}due$/, 'di questo non si conosce il programma');
   player.key('back');
   assert.deepEqual(mpv.sent.slice(-2), [['osd-overlay', 1, 'none', ''], ['stop']]);

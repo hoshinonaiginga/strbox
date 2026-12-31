@@ -180,12 +180,34 @@ export interface OnAir {
 export interface PlayerInfo {
   channel: OnAir | null;
   playing: boolean;
-  /** Verso dell'ultimo cambio: 1 canale su, -1 canale giù, 0 appena aperto. */
+  /** Verso dell'ultimo cambio: 1 verso i canali dopo, -1 verso quelli prima, 0 appena aperto. */
   step: number;
   lastId: string | null;
   error: string | null;
   /** Film arrivato in fondo da solo. */
   finished: boolean;
+  /** La guida che si sfoglia mentre si guarda, se è aperta. */
+  browse: Browse | null;
+}
+
+/** Un pezzo di guida da mettere sopra il video: intanto il canale in onda resta quello. */
+export interface Browse {
+  rows: BrowseRow[];
+  /** La riga scelta. */
+  selected: number;
+  /** A che ora si sta guardando la guida; vuoto se di questi canali non si conosce il palinsesto. */
+  when: string;
+  /** Che cosa fa OK. */
+  hint: string;
+}
+export interface BrowseRow {
+  number: number;
+  name: string;
+  /** Il canale che si sta guardando. */
+  onAir: boolean;
+  /** L'inizio del programma e il suo titolo; vuoti se non si conoscono. */
+  start: string;
+  title: string;
 }
 
 /** Dove compare un add-on: tra i film o nello sport. */
@@ -287,9 +309,18 @@ export interface GameInfo {
 export interface GamesInfo {
   /** Falso se manca RetroArch. */
   ready: boolean;
-  /** Cartella dei giochi su questo PC. */
-  folder: string;
   games: GameInfo[];
+  consoles: Record<ConsoleId, ConsoleInfo>;
+}
+
+export interface ConsoleInfo {
+  /** Dove si copiano i suoi giochi su questo PC, e di che tipo. */
+  folder: string;
+  files: string[];
+  /** Falso se manca il suo emulatore. */
+  emulator: boolean;
+  /** Dove va messo il BIOS, se serve e non c'è. */
+  bios: string | null;
 }
 
 /** Stili grafici, nell'ordine in cui si scelgono. `primo-piano`, col trattino, era quello di partenza fino alla 1.2: chi ce l'ha ancora salvato vede Carosello. */
@@ -343,6 +374,8 @@ export interface Diagnosis {
 export interface League {
   id: string;
   name: string;
+  /** Calcio, Basket…: sono le categorie della sezione Sport. */
+  sport: string;
   /** Servizi su cui si vede di solito. */
   where: string[];
   note: string;

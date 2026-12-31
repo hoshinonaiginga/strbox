@@ -44,7 +44,9 @@ function calendar(name, res) {
   };
   const today = event('1', 0, 'Inter Milan', 'Lecce');
   const cup = event('3', 3, 'Napoli', 'Hellas Verona', { intRound: '16' });
+  const nhl = event('4', 2, 'New York Rangers', 'Boston Bruins');
   const answers = {
+    'eventsnextleague.php?id=4380': [nhl], 'eventsround.php?id=4380&r=17&s=2026-2027': [nhl],
     'eventsnextleague.php?id=4332': [today], 'eventsround.php?id=4332&r=17&s=2026-2027': [today, event('2', 1, 'Genoa', 'Como')], 'eventsnextleague.php?id=4506': [cup], 'eventsround.php?id=4506&r=16&s=2026-2027': [cup],
   };
   return json(res, { events: answers[name.slice(11)] ?? null });
@@ -141,6 +143,14 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
   const goTo = async (id) => { await key('home'); await focusOn(`#${id}`); await key('ok'); };
   const focusOn = (selector) => tv.evaluate((s) => document.querySelector(s).focus(), selector);
   const text = (selector) => tv.locator(selector).innerText();
+  /** Le fonti stanno solo in Impostazioni, nella riga Fonti. */
+  const openSources = async (name) => {
+    await goTo('apri-impostazioni');
+    await tv.evaluate((n) => [...document.querySelectorAll('#impostazioni-voci > *')].find((r) => r.textContent.startsWith('Fonti')).querySelectorAll('button')[n === 'Sport' ? 1 : 0].focus(), name);
+    await focusIs(name);
+    await key('ok');
+    await tv.locator('#fonti').waitFor();
+  };
   /** Aspetta che la pagina in Firefox racconti una certa cosa. */
   const inSite = (check, message) => wait(async () => check(seen) || seen, message);
 
@@ -211,9 +221,9 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await shot(tv, 'tv-scheda');
       await key('ok');
       await tv.getByText('Nessun add-on dà i link').waitFor();
-      for (const k of ['back', 'back']) await key(k);
-      await focusOn('#titoli-fonti');
-      await key('ok');
+      await key('back');
+      assert.doesNotMatch(await tv.locator('#titoli').innerText(), /Fonti/);
+      await openSources('Film e serie');
       await write(`${site}/sito`);
       await tv.getByText('Qui non c\'è un add-on di Stremio').waitFor();
       await write(`${site}/chiave-segreta/link/manifest.json`);
@@ -226,12 +236,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
 
     await step('la stessa fonte anche in Sport, senza incollarla di nuovo; tolta da lì resta nei film', async () => {
       const share = (label) => tv.evaluate((l) => [...document.querySelectorAll('#fonti-elenco button')].find((b) => b.textContent === l).focus(), label);
-      await goTo('apri-sport');
-      await tv.locator('#partite').waitFor();
-      await tv.evaluate(() => [...document.querySelectorAll('#partite-altro button')].find((b) => b.textContent === 'La tua fonte').focus());
-      await key('ok');
-      await focusIs('Fonti');
-      await key('ok');
+      await openSources('Sport');
       await tv.locator('#fonti-elenco').getByText('ora solo in Film e serie').waitFor();
       await share('Usa anche qui');
       await key('ok');
@@ -342,8 +347,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await shot(tv, 'tv-servizi');
       await goTo('apri-film');
       await focusIs('riquadro Serie 1');
-      await focusOn('#titoli-fonti');
-      await key('ok');
+      await openSources('Film e serie');
       await write(KEY.replace('0', 'f'));
       await tv.getByText('TMDB non riconosce questa chiave').waitFor();
       await write(KEY);
@@ -414,9 +418,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await key('ok');
       await focusIs('Stagione 1');
       assert.deepEqual(await tv.locator('#scheda-episodi button').allInnerTexts(), ['1 Pilota']);
-      await key('back');
-      await focusOn('#titoli-fonti');
-      await key('ok');
+      await openSources('Film e serie');
       await tv.evaluate(() => document.querySelector('[data-source="tmdb"]').focus());
       await key('ok');
       await focusIs('Sicuro? Premi ancora OK');
@@ -466,6 +468,14 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       assert.equal(await tv.locator('.riga').count(), 2);
       await focusOn('.canale');
       await key('ok');
+      await onAir('Radio Uno');
+      // Con la radio la finestra del video non c'è: la guida da sfogliare la disegna la nostra schermata.
+      await key('down');
+      await tv.locator('#video-guida').getByText('Premi OK per cambiare').waitFor();
+      assert.deepEqual(await tv.locator('#video-guida li').allInnerTexts(), ['1   Radio Uno', '2   Radio Due']);
+      await shot(tv, 'tv-radio-guida');
+      await key('back');
+      await tv.locator('#video-guida').waitFor({ state: 'hidden' });
       await onAir('Radio Uno');
       await key('back');
       for (const k of ['right', 'ok']) await key(k);
@@ -525,14 +535,20 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       // Il calendario arriva un campionato alla volta, per non superare le richieste concesse.
       await tv.locator('#partite-elenco').getByText('Napoli - Verona').waitFor({ timeout: 15_000 });
       await wait(async () => /^Oggi, .*Inter - Lecce.*Serie A.*Domani, .*Genoa - Como.*Napoli - Verona.*Coppa Italia$/s.test(await list()) || list(), 'partite per giorno');
-      assert.deepEqual(await tv.locator('#partite-gruppi button').allInnerTexts(), ['Tutte', 'Serie A', 'Coppa Italia']);
+      assert.deepEqual(await tv.locator('#partite-gruppi button').allInnerTexts(), ['Calcio', 'Basket', 'Hockey', 'Pallavolo', 'Rugby', 'Motori', 'Tutte']);
       await wait(async () => /^(In corso|\d\d:\d\d)Inter - Lecce/.test(await focused()) || focused(), 'prima partita scelta');
       await shot(tv, 'tv-partite');
       await key('left');
-      await focusIs('Tutte');
+      await focusIs('Calcio');
       for (const k of ['down', 'down']) await key(k);
-      await focusIs('Coppa Italia');
+      await focusIs('Hockey');
+      await wait(async () => /Rangers.*NHL/s.test(await list()) || list(), 'solo hockey');
       assert.doesNotMatch(await list(), /Inter/);
+      await key('up');
+      await focusIs('Basket');
+      await tv.locator('#partite-elenco').getByText('Niente in programma').waitFor({ timeout: 15_000 });
+      await key('right');
+      await focusIs('Basket');
       for (const k of ['up', 'right', 'ok']) await key(k);
       await focusIs('Apri DAZN');
       assert.match(await text('#partita-dettagli'), /^Serie A · giornata 17 · Stadio di prova$/);
@@ -559,11 +575,8 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
     await step('sport: la stessa casella accetta una lista e un sito', async () => {
       await goTo('apri-sport');
       await tv.locator('#partite').waitFor();
-      await tv.evaluate(() => [...document.querySelectorAll('#partite-altro button')].find((b) => b.textContent === 'La tua fonte').focus());
-      await key('ok');
-      await tv.getByText('serve la tua fonte').waitFor();
-      await focusIs('Fonti');
-      await key('ok');
+      assert.equal(await tv.locator('#partite-altro button').count(), 0, 'senza fonti resta solo il calendario');
+      await openSources('Sport');
       await phone.getByText('Scrivi sulla TV: Indirizzo di una lista').waitFor();
       await write(`${site}/sport.m3u`);
       await tv.getByText('Fonte aggiunta.').waitFor();
@@ -576,7 +589,11 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await phone.getByText('Scrivi sulla TV: Indirizzo di una lista').waitFor();
       await write('http://127.0.0.1:1/niente');
       await tv.getByText('Indirizzo non raggiungibile').waitFor();
-      await key('back');
+      await goTo('apri-sport');
+      await tv.locator('#partite').waitFor();
+      assert.deepEqual(await tv.locator('#partite-altro button').allInnerTexts(), ['Canali', 'Cataloghi']);
+      await tv.locator('#partite-altro button').last().focus();
+      await key('ok');
       await wait(async () => (await tv.locator('#titoli-tipi button').allInnerTexts()).join() === 'Canali,127.0.0.1' || (await tv.locator('#titoli-tipi').innerHTML()), 'canali e sito');
       await tv.evaluate(() => document.querySelector('#titoli-tipi button:last-child').focus());
       await key('ok');

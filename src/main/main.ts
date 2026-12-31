@@ -148,7 +148,7 @@ async function run(): Promise<void> {
     if (info.error) void connection.check();
     server.broadcastState();
   });
-  player.about = (id) => guide.onAir(id);
+  player.schedule = (ids) => guide.schedule(ids);
   player.look = () => settings.style;
   player.onSeen = (id) => { if (library.find([id]).length > 0) library.addRecent(id); };
   let film: { title: Title; video: string; next: string | null } | null = null;

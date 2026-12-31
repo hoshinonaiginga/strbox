@@ -285,7 +285,9 @@ export class Addons {
   /** I cataloghi di una sezione, con quello che ci si può fare o no. */
   #all(place: Place): { key: string; addon: Saved; catalog: Catalog }[] {
     return this.#saved.filter((s) => s.places.includes(place)).flatMap((addon) => {
-      const catalogs = (addon.manifest?.catalogs ?? []).map((catalog, i) => ({ key: `${addon.id}/${i}`, addon, catalog }));
+      const catalogs = (addon.manifest?.catalogs ?? []).map((catalog, i) => ({ key: `${addon.id}/${i}`, addon, catalog }))
+        // I canali in diretta tra i film non c'entrano: per quelli c'è la sezione TV.
+        .filter((c) => place !== 'film' || c.catalog.type.toLowerCase() !== 'tv');
       if (addon.places.length < 2) return catalogs;
       const own = catalogs.filter((c) => belongs(c.catalog.type, place));
       // Se per questa sezione non c'è nulla di adatto, meglio mostrare tutto che niente.
