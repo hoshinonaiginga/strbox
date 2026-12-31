@@ -41,6 +41,7 @@ export class Desktop {
   /** Falso se Windows non accetta il comando. */
   run(action: WindowsAction): boolean {
     const { input } = this.#o;
+    if (action === 'closeWindow') log('telefono', 'Comando di Windows: Chiudi finestra');
     if (!isOpener(action)) return input.key(action);
     if (!input.available) return false;
     log('telefono', `Comando di Windows: ${NAMES[action]}`);

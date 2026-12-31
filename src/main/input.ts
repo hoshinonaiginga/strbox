@@ -42,6 +42,8 @@ const MOUSEEVENTF_RIGHTUP = 0x10;
 const MOUSEEVENTF_WHEEL = 0x800;
 const MOUSEEVENTF_HWHEEL = 0x1000;
 const MOUSEEVENTF_ABSOLUTE = 0x8000;
+/** Quanto restano giù le combinazioni: il Blocco note di Windows 11 guarda se Alt è ancora premuto, e con una pressione istantanea non lo trova. */
+const HOLD_MS = 60;
 /** Uno scatto di rotella vale 120 e scorre circa 100 pixel. */
 const WHEEL_PER_PX = 1.2;
 
@@ -124,12 +126,13 @@ function mouseInput(dx: number, dy: number, flags: number, data = 0): Buffer {
   return b;
 }
 
-export function encodeKey(key: InputKey): Buffer | null {
+/** Cosa mandare per premere un tasto e cosa per rilasciarlo. */
+export function encodeKey(key: InputKey): { down: Buffer; up: Buffer } | null {
   const k = VIRTUAL_KEYS[key];
   if (!k) return null;
   const event = (v: VirtualKey, up = 0) => keyboardInput(v.vk, v.scan ?? 0, (v.extended ? KEYEVENTF_EXTENDEDKEY : 0) | up);
-  const held = k.with ? [k.with] : [];
-  return Buffer.concat([...held.map((v) => event(v)), event(k), event(k, KEYEVENTF_KEYUP), ...held.map((v) => event(v, KEYEVENTF_KEYUP))]);
+  const pressed = k.with ? [k.with, k] : [k];
+  return { down: Buffer.concat(pressed.map((v) => event(v))), up: Buffer.concat(pressed.toReversed().map((v) => event(v, KEYEVENTF_KEYUP))) };
 }
 
 /** Un tasto giù e uno su per ogni unità UTF-16: le emoji sono coppie di unità consecutive. */
@@ -168,20 +171,36 @@ export class WindowsInput implements InputDriver {
   #sendInput: SendInput;
   #getForeground: GetForegroundWindow;
   #queue: Promise<unknown> = Promise.resolve();
+  /** Combinazione ancora premuta: quello che arriva dopo la rilascia prima, o finirebbe insieme ad Alt o Ctrl. */
+  #held: { up: Buffer; timer: NodeJS.Timeout } | null = null;
 
   constructor(sendInput: SendInput, getForeground: GetForegroundWindow = () => 0) {
     this.#sendInput = sendInput;
     this.#getForeground = getForeground;
   }
 
+  #release(): void {
+    if (!this.#held) return;
+    const { up, timer } = this.#held;
+    clearTimeout(timer);
+    this.#held = null;
+    this.#send(up);
+  }
+
   #send(inputs: Buffer): boolean {
+    this.#release();
     const count = inputs.length / INPUT_SIZE;
     return this.#sendInput(count, inputs, INPUT_SIZE) === count;
   }
 
   key(key: InputKey): boolean {
     const inputs = encodeKey(key);
-    return inputs !== null && this.#send(inputs);
+    if (!inputs) return false;
+    if (inputs.down.length === INPUT_SIZE) return this.#send(Buffer.concat([inputs.down, inputs.up]));
+    const ok = this.#send(inputs.down);
+    // Anche se Windows ne ha accettata solo una parte: un Alt rimasto giù rovinerebbe tutto il resto.
+    this.#held = { up: inputs.up, timer: setTimeout(() => this.#release(), HOLD_MS) };
+    return ok;
   }
 
   pad(key: PadKey, down: boolean): boolean {

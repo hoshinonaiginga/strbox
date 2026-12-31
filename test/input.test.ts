@@ -51,7 +51,7 @@ test('se Windows accetta meno eventi del previsto si segnala', async () => {
 
 test('Home non è un tasto da inviare a Windows', () => {
   assert.equal(encodeKey('home'), null);
-  assert.equal(encodeKey('up')!.length, 2 * INPUT_SIZE);
+  assert.equal(encodeKey('up')!.down.length, INPUT_SIZE);
 });
 
 test('il controller preme proprio i tasti che RetroArch si aspetta', () => {
@@ -118,9 +118,33 @@ test('mouse: rotella nel verso del dito, clic destro, trascinamento', () => {
   assert.deepEqual(sent, [[0, 120, 0x800], [0, 60, 0x1000], [0, 0, 0x8], [0, 0, 0x10], [0, 0, 0x2], [0, 0, 0x4]]);
 });
 
-test('i tasti con Alt e Ctrl si tengono giù intorno all\'altro, e si rilasciano', () => {
-  const keys = (b: Buffer) => Array.from({ length: b.length / INPUT_SIZE }, (_, i) => [b.readUInt16LE(i * INPUT_SIZE + 8), (b.readUInt32LE(i * INPUT_SIZE + 12) & 2) !== 0]);
-  assert.deepEqual(keys(encodeKey('altLeft')!), [[0x12, false], [0x25, false], [0x25, true], [0x12, true]]);
-  assert.deepEqual(keys(encodeKey('ctrlPlus')!), [[0x11, false], [0x6b, false], [0x6b, true], [0x11, true]]);
-  assert.deepEqual(keys(encodeKey('f5')!), [[0x74, false], [0x74, true]]);
+const strokes = (b: Buffer) => Array.from({ length: b.length / INPUT_SIZE }, (_, i) => `${b.readUInt32LE(i * INPUT_SIZE + 12) & 2 ? '-' : '+'}${b.readUInt16LE(i * INPUT_SIZE + 8).toString(16)}`).join(' ');
+
+test('i tasti con Alt e Ctrl restano giù un attimo, poi si rilasciano da soli', async () => {
+  const sent: string[] = [];
+  const input = new WindowsInput((count, b) => { sent.push(strokes(b)); return count; });
+  assert.ok(input.key('f5'));
+  assert.ok(input.key('altLeft'));
+  assert.deepEqual(sent, ['+74 -74', '+12 +25']);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual(sent.slice(2), ['-25 -12']);
+});
+
+test('quello che arriva intanto non finisce insieme ad Alt o Ctrl', async () => {
+  const sent: string[] = [];
+  const input = new WindowsInput((count, b) => { sent.push(strokes(b)); return count; });
+  input.key('ctrlPlus');
+  input.key('ctrlPlus');
+  input.key('enter');
+  assert.deepEqual(sent, ['+11 +6b', '-6b -11', '+11 +6b', '-6b -11', '+d -d']);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(sent.length, 5, 'rilasciati una volta sola');
+});
+
+test('se Windows rifiuta la combinazione, Alt si rilascia lo stesso', async () => {
+  const sent: string[] = [];
+  const input = new WindowsInput((_, b) => { sent.push(strokes(b)); return 0; });
+  assert.equal(input.key('closeWindow'), false);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.deepEqual(sent, ['+12 +73', '-73 -12']);
 });

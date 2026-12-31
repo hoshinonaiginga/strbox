@@ -14,7 +14,7 @@ test('ogni comando di Windows preme e rilascia i suoi tasti, quello di Windows p
   };
   for (const action of WINDOWS_ACTIONS) {
     const keys = encodeKey(action);
-    assert.equal(keys && strokes(keys), expected[action] ?? null, action);
+    assert.equal(keys && strokes(Buffer.concat([keys.down, keys.up])), expected[action] ?? null, action);
   }
 });
 
@@ -30,7 +30,7 @@ function setup(accepts = true) {
 test('Esegui: prima si toglie il video, e finché la finestra è aperta testo e tasti sono suoi', async () => {
   const { s, desktop } = setup();
   assert.equal(desktop.run('run'), true);
-  assert.deepEqual(s.calls, ['video via', '+5b +52 -52 -5b', 'cambio']);
+  assert.deepEqual(s.calls, ['video via', '+5b +52', 'cambio']);
   await pause(900);
   assert.equal(desktop.open, true, 'la finestra non è ancora comparsa');
   s.front = 2n;
@@ -49,7 +49,7 @@ test('Esegui: prima si toglie il video, e finché la finestra è aperta testo e 
 test('i comandi per la finestra davanti non cambiano nulla; Claude si apre senza tasti; un rifiuto si dice', () => {
   const { s, desktop } = setup();
   assert.equal(desktop.run('paste'), true);
-  assert.deepEqual([desktop.open, s.calls], [false, ['+11 +56 -56 -11']]);
+  assert.deepEqual([desktop.open, s.calls], [false, ['+11 +56']]);
   assert.equal(desktop.run('claude'), true);
   assert.deepEqual(s.calls.slice(1).filter((c) => /^\w/.test(c)), ['video via', 'claude', 'cambio']);
   desktop.leave();
