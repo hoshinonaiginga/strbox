@@ -57,7 +57,9 @@ Il 30/12/2026 alle 17:30 la voce non c'era più, senza che si sappia il motivo. 
 
 ### EasyProxy si apre da solo
 
-All'ingresso in Windows con l'utente `tvgen` parte anche EasyProxy, ridotto a icona, da una voce «EasyProxy» nello stesso avvio automatico, senza permessi di amministratore. Si avvia da `C:\Users\tvgen\Downloads\EasyProxy-windows-amd64`: se la cartella si sposta o si cancella, la voce va rifatta.
+All'ingresso in Windows con l'utente `tvgen` parte anche EasyProxy, ridotto a icona, da una voce «EasyProxy» nello stesso avvio automatico, senza permessi di amministratore. Si avvia da `C:\Users\tvgen\Desktop\EasyProxy-windows-amd64`: se la cartella si sposta o si cancella, la voce va rifatta.
+
+Il 31/12/2026 non partiva: la cartella era stata spostata da Download alla Scrivania e la voce puntava ancora a `C:\Users\tvgen\Downloads\EasyProxy-windows-amd64`. Corretto il percorso lo stesso giorno. Per tornare a prima, rimetti la cartella in Download e rifai la voce con quel percorso.
 
 Per sospenderla da Windows: Impostazioni → App → Avvio. Per toglierla del tutto:
 
