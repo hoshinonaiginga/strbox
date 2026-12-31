@@ -181,22 +181,26 @@ async function run(): Promise<void> {
     onChange: () => server.broadcastState(),
   });
 
-  const openSite = (url: string, name: string, view?: View) => {
+  const openSite = (url: string, name: string, view?: View, secret?: boolean) => {
     desktop.leave();
     player.stop();
     games.close();
     input.allowForeground();
-    if (!browser.open(url, name, view)) void shell.openExternal(url);
+    if (browser.open(url, name, view, secret)) return;
+    // Il browser del PC il sito lo ricorderebbe.
+    if (secret) toTv('site-closed', 'Non riesco ad aprire la finestra privata.');
+    else void shell.openExternal(url);
   };
   const openYouTube = (url: string) => openSite(url, 'YouTube', 'window');
-  const openLink = (url: string) => {
+  const openLink = (url: string, secret: boolean) => {
     const video = youtubeLink(url);
-    if (video) openYouTube(video);
+    if (secret) openSite(video ?? url, 'la finestra privata', video ? 'window' : 'full', true);
+    else if (video) openYouTube(video);
     else openSite(url, new URL(url).hostname);
   };
   const searchYouTube = (text: string) => {
     const link = linkIn(text);
-    if (link) openLink(link);
+    if (link) openLink(link, false);
     else openYouTube(youtubeSearch(text));
   };
 
@@ -297,6 +301,7 @@ async function run(): Promise<void> {
       windows: (action) => desktop.run(action),
       diagnose: runDiagnosis,
       repair,
+      style: () => settings.style,
       watching: () => player.channel && { name: player.channel.name, kind: player.channel.kind ?? 'diretta' },
       page: () => (browser.onYouTube && !desktop.open ? 'YouTube' : null),
       pageText: searchYouTube,
@@ -412,7 +417,7 @@ async function run(): Promise<void> {
   });
   ipcMain.on('search-youtube', (_e, text: string) => searchYouTube(text));
   ipcMain.handle('get-settings', settingsInfo);
-  ipcMain.on('set-style', (_e, style: Style) => { settings.style = style; });
+  ipcMain.on('set-style', (_e, style: Style) => { settings.style = style; server.broadcastState(); });
   ipcMain.on('set-hidden', (_e, hidden: MenuId[]) => { settings.hidden = hidden; });
   ipcMain.on('set-services', (_e, mine: string[]) => { settings.services = mine; });
   ipcMain.handle('get-games', () => games.list());

@@ -124,7 +124,7 @@ function parseTitle(m: Json, type: string): Title | null {
   // "2019–2023" se è finita, "2019–" se va avanti: il trattino finale da solo non dice nulla.
   const year = text(m.releaseInfo ?? m.year, 20).replace(/[–-]$/, '');
   return {
-    type: text(m.type) || type, id, name, image: web(m.poster) ?? web(m.logo) ?? web(m.background),
+    type: text(m.type) || type, id, name, image: web(m.poster) ?? web(m.logo) ?? web(m.background), wide: web(m.background),
     note: [year, rating && `★ ${rating.replace('.', ',')}`].filter(Boolean).join('  ·  '),
   };
 }
@@ -143,7 +143,6 @@ export function parseDetail(data: unknown, type: string): Omit<TitleDetail, 'lin
     ...title,
     note: [title.note, text(meta.runtime, 20), genres].filter(Boolean).join('  ·  '),
     description: text(meta.description, 1200),
-    background: web(meta.background),
     video: title.id,
     offers: [],
     episodes: single ? [] : videos.map((v, i) => ({

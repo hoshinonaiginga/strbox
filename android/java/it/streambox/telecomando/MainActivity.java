@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -166,6 +167,7 @@ public class MainActivity extends Activity {
   private void find() {
     ready = false;
     game(false);
+    bars(getColor(R.color.fondo), true);
     setup.setVisibility(View.VISIBLE);
     web.setVisibility(View.GONE);
     search.setEnabled(false);
@@ -232,14 +234,17 @@ public class MainActivity extends Activity {
     setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
     if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    // Le barre di Android seguono il fondo della pagina, scuro per il controller e chiaro per il resto.
-    int color = getColor(on ? R.color.ottanio : R.color.fondo);
-    getWindow().setStatusBarColor(color);
-    getWindow().setNavigationBarColor(color);
-    getWindow().getDecorView().setSystemUiVisibility(on ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
   }
 
-  /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, mettersi in posizione per giocare, mandare un testo. */
+  /** Le barre di Android seguono il fondo della pagina, che cambia con lo stile scelto sulla TV e con il controller. */
+  private void bars(int color, boolean light) {
+    web.setBackgroundColor(color);
+    getWindow().setStatusBarColor(color);
+    getWindow().setNavigationBarColor(color);
+    getWindow().getDecorView().setSystemUiVisibility(light ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+  }
+
+  /** Quello che la pagina può chiedere all'app: aprire e chiudere la tastiera, mettersi in posizione per giocare, colorare le barre, mandare un testo. */
   private class Bridge {
     @JavascriptInterface
     public void keyboard(boolean show) {
@@ -250,6 +255,12 @@ public class MainActivity extends Activity {
     @JavascriptInterface
     public void game(boolean on) {
       runOnUiThread(() -> MainActivity.this.game(on));
+    }
+
+    @JavascriptInterface
+    public void bars(String color, boolean light) {
+      int parsed = Color.parseColor(color);
+      runOnUiThread(() -> MainActivity.this.bars(parsed, light));
     }
 
     @JavascriptInterface

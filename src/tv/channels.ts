@@ -418,7 +418,8 @@ export function renderLibrary(info: LibraryInfo): void {
 let openedFrom: ScreenId = 'canali';
 const videoTitle = $('video-titolo');
 
-onShow((screen) => { if (screen !== 'video') tint(null); });
+// La Home ci pensa da sé: in alcuni stili prende il colore del canale scelto.
+onShow((screen) => { if (screen !== 'video' && screen !== 'home') tint(null); });
 
 tv.onPlayer((info: PlayerInfo) => {
   if (info.channel) {

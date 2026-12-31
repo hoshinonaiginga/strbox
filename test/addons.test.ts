@@ -42,7 +42,7 @@ test('scheda: episodi in ordine, film con un solo video senza episodi', () => {
   assert.deepEqual(parseDetail({ meta: { id: 's', name: 'S', videos } }, 'series')!.episodes.map((e) => [e.id, e.name]), [['a', 'Uno'], ['b', 'Due']]);
   assert.deepEqual(parseDetail({ meta: { id: 'f', name: 'F', videos: [{ id: 'f' }] } }, 'movie')!.episodes, []);
   assert.equal(parseDetail({ meta: null }, 'movie'), null);
-  const behind = (background: unknown) => parseDetail({ meta: { id: 'f', name: 'F', background } }, 'movie')!.background;
+  const behind = (background: unknown) => parseDetail({ meta: { id: 'f', name: 'F', background } }, 'movie')!.wide;
   assert.deepEqual(['https://x/a.jpg', 'file:///C:/a.jpg', 7].map(behind), ['https://x/a.jpg', null, null]);
 });
 
@@ -127,7 +127,7 @@ test('categorie: nomi in italiano, sfogliate e cercate; senza generi nella rispo
 test('ripresa: né i primi istanti né i titoli di coda; di una serie vale l\'ultimo episodio', () => {
   const saved = file('film.json');
   const p = new Progress(saved);
-  const title = (id: string) => ({ type: 'series', id, name: id, image: null, note: '' });
+  const title = (id: string) => ({ type: 'series', id, name: id, image: null, wide: null, note: '' });
   p.mark(title('s'), 's:1', 30, 1000);
   assert.equal(p.position('s:1'), 0);
   p.mark(title('s'), 's:1', 500, 1000);

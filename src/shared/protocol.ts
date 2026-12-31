@@ -65,7 +65,8 @@ export type PhoneMessage =
   | { t: 'pad'; held: number }
   | { t: 'rename'; name: string }
   /** Un indirizzo web da aprire sulla TV, per esempio un video condiviso dall'app di YouTube. */
-  | { t: 'open'; url: string }
+  /** Un collegamento condiviso dal telefono; `secret`: in una finestra privata. */
+  | { t: 'open'; url: string; secret: boolean }
   | { t: 'browser'; action: BrowserAction }
   | { t: 'windows'; action: WindowsAction }
   | { t: 'diagnose' }
@@ -85,9 +86,9 @@ export type ServerMessage =
   /**
    * `ack` è l'ultima modifica di questo telefono già applicata sulla TV; `watching` ciò che è in onda;
    * `page` il nome del sito aperto in cui quello che si scrive è una ricerca (YouTube); `game` il gioco aperto;
-   * `browser` vero se davanti c'è il nostro Firefox e ne accetta i comandi.
+   * `browser` vero se davanti c'è il nostro Firefox e ne accetta i comandi; `style` lo stile della TV, che il telefono riprende.
    */
-  | { t: 'state'; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; browser: boolean; game: Playing | null; ack: number; canControlPc: boolean }
+  | { t: 'state'; style: Style; appInFront: boolean; field: Field | null; watching: Watching | null; page: string | null; browser: boolean; game: Playing | null; ack: number; canControlPc: boolean }
   | { t: 'typed'; id: number; result: TypeResult }
   | { t: 'input-failed' }
   | ({ t: 'diagnosis' } & Omit<Diagnosis, 'qr'>)
@@ -214,6 +215,8 @@ export interface Title {
   id: string;
   name: string;
   image: string | null;
+  /** Immagine larga: dietro alla scheda, e nei riquadri larghi di alcuni stili. */
+  wide: string | null;
   /** Anno, voto. */
   note: string;
 }
@@ -227,8 +230,6 @@ export interface Episode {
 
 export interface TitleDetail extends Title {
   description: string;
-  /** Immagine larga da mettere dietro alla scheda. */
-  background: string | null;
   /** Vuoto per i film. */
   episodes: Episode[];
   /** Codice con cui si chiedono i link di un film. */
@@ -291,7 +292,9 @@ export interface GamesInfo {
   games: GameInfo[];
 }
 
-export type Style = 'carosello' | 'televideo';
+/** Stili grafici, nell'ordine in cui si scelgono. `primo-piano`, col trattino, era quello di partenza fino alla 1.2: chi ce l'ha ancora salvato vede Carosello. */
+export const STYLES = ['carosello', 'primopiano', 'vetrina', 'mosaico', 'scaffale', 'televideo'] as const;
+export type Style = (typeof STYLES)[number];
 
 /** Voci della Home che si possono nascondere. */
 export const MENU_IDS = ['tv', 'film', 'sport', 'youtube', 'radio', 'giochi', 'browser'] as const;

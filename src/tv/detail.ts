@@ -48,20 +48,32 @@ function choice(label: string, on: boolean, click: () => void): HTMLButtonElemen
 // --- Scheda ---
 
 const scene = $('fondale');
+/** Quanto dura la dissolvenza in tv.css. */
+const FADE_MS = 400;
 
-/** L'immagine del film dietro alla scheda, ai link e all'apertura del video. Senza, a destra resta la locandina. */
+let picture: string | null = null;
+
+/** L'immagine del film dietro alla scheda, ai link e all'apertura del video, e in Vetrina anche nella Home. Senza, nella scheda resta la locandina. */
 export function backdrop(url: string | null): void {
-  scene.classList.remove('pronto');
-  scene.replaceChildren();
+  if (url && url === picture) return;
+  picture = url;
   $('scheda').classList.toggle('senza-fondale', url === null);
-  if (!url) return;
+  if (!url) {
+    scene.classList.remove('pronto');
+    scene.replaceChildren();
+    return;
+  }
   const img = document.createElement('img');
   img.alt = '';
   img.referrerPolicy = 'no-referrer';
   img.src = url;
-  scene.append(img);
-  // Decodificata prima di mostrarla: compare tutta insieme.
-  img.decode().then(() => { if (img.isConnected) scene.classList.add('pronto'); }, () => { if (img.isConnected) backdrop(null); });
+  // Decodificata prima di mostrarla: compare tutta insieme, sopra a quella di prima.
+  img.decode().then(() => {
+    if (picture !== url) return;
+    for (const old of scene.children) setTimeout(() => old.remove(), FADE_MS);
+    scene.append(img);
+    scene.classList.add('pronto');
+  }, () => { if (picture === url) backdrop(null); });
 }
 
 function drawHead(t: Title, description: string): void {
@@ -79,13 +91,15 @@ export function openDetail(next: Title): Promise<TitleDetail | null> {
   actions.replaceChildren();
   episodesBox.replaceChildren();
   drawOffers(next.name, []);
-  backdrop(null);
+  backdrop(next.wide);
   $('scheda').classList.remove('senza-fondale');
   open('scheda');
   $('scheda-nota').textContent = 'Carico la scheda…';
   return tv.getDetail(next.type, next.id).then((detail) => {
     if (mine !== request) return null;
-    backdrop(detail?.background ?? null);
+    backdrop(detail?.wide ?? next.wide);
+    // Serve anche a chi riprende il film da un'altra parte: le voci vecchie non ce l'hanno.
+    title = { ...next, wide: detail?.wide ?? next.wide };
     episodes = detail?.episodes ?? [];
     drawHead(detail ?? next, detail?.description ?? '');
     const services = detail ? drawOffers(detail.name, detail.offers) : 0;

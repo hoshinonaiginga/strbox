@@ -7,6 +7,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import WebSocket from 'ws';
 import { SiteBrowser } from '../src/main/browser.ts';
 import type { InputDriver } from '../src/main/input.ts';
+import { logLines } from '../src/main/log.ts';
 
 // Al posto di Firefox un programma che scrive con quale indirizzo è stato aperto e aspetta di finire; al posto del componente, questa prova.
 let dir: string;
@@ -105,6 +106,32 @@ test('Firefox: YouTube ha una finestra normale, comandata lo stesso; da un sito 
   await until(() => orders.at(-1)!.t === 'key');
   assert.deepEqual(closed, [], 'nel mezzo non si torna alla TV');
   ws.terminate();
+});
+
+test('Firefox: la finestra privata è un avvio a sé, e nel registro è un sito come un altro', { skip: windows }, async () => {
+  browser.open('https://sito.example/', 'Sito');
+  const site = await component((await opened(1)).at(-1)!);
+  await until(() => site.orders.length === 1);
+  browser.open('https://altro.example/', 'la finestra privata', 'full', true);
+  await until(() => site.orders.at(-1)!.t === 'close');
+  site.ws.close();
+  quit();
+  const args = await opened(2);
+  assert.equal(args.at(-2), '--private-window');
+  assert.match(await (await fetch(args.at(-1)!)).text(), /Apro la finestra privata…/);
+  assert.equal(logLines().at(-1)!.text, 'un sito: si apre');
+  const hidden = await component(args.at(-1)!);
+  await until(() => hidden.orders.length === 1);
+  browser.open('https://terzo.example/', 'la finestra privata', 'full', true);
+  await until(() => hidden.orders.length === 2);
+  assert.equal(hidden.orders[1]!.t, 'go', 'da privata a privata resta quella');
+  browser.open('https://sito.example/', 'Sito');
+  await until(() => hidden.orders.at(-1)!.t === 'close');
+  hidden.ws.close();
+  quit();
+  const last = await opened(3);
+  assert.equal(last.includes('--private-window'), false);
+  (await component(last.at(-1)!)).ws.terminate();
 });
 
 test('Firefox senza il componente: un altro sito lo riapre, e tornando alla pagina di avvio si chiude', { skip: windows }, async () => {

@@ -5,10 +5,15 @@ import { dirname, join } from 'node:path';
 
 const BLOCKED = { BlockNewRequests: true };
 
+/** Il componente di Streambox. */
+export const EXTENSION = 'tv@streambox.local';
+
 /** Niente domande e riquadri che dal divano non si possono chiudere. Il blocco della pubblicità lo scarica Firefox, dal sito di Mozilla. */
 const POLICIES = {
   ExtensionSettings: {
-    'uBlock0@raymondhill.net': { installation_mode: 'force_installed', install_url: 'https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi' },
+    // Nelle finestre private Firefox lascia entrare solo i componenti a cui lo si dice.
+    [EXTENSION]: { private_browsing: true },
+    'uBlock0@raymondhill.net': { installation_mode: 'force_installed', install_url: 'https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi', private_browsing: true },
   },
   // Gli aggiornamenti li fa Streambox quando nessuno guarda: Firefox per farli da solo si riavvierebbe sotto il naso.
   DisableAppUpdate: true,
@@ -47,8 +52,6 @@ const PREFS: Record<string, string | number | boolean> = {
   'browser.sessionstore.resume_from_crash': false,
   'toolkit.startup.max_resumed_crashes': -1,
 };
-
-export const EXTENSION = 'tv@streambox.local';
 
 /** `STREAMBOX_BROWSER` serve alle prove. */
 export function findFirefox(appDir: string, env = process.env): string | null {

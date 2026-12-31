@@ -28,7 +28,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
-  <header><span id="dot"></span><span id="status" role="status">Collegamento…</span><button type="button" data-tab="help" aria-pressed="false">Assistenza</button></header>
+  <header><span id="state"><span id="dot"></span><span id="status" role="status">Collegamento…</span></span><button type="button" data-tab="help" aria-pressed="false">Assistenza</button></header>
 
   <form id="pair" hidden>
     <h1>Collega questo telefono</h1>
@@ -177,6 +177,17 @@
       <div class="clicks">
         <button type="button" id="name-cancel">Annulla</button>
         <button type="submit" class="main">Salva</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="link-dialog">
+    <form method="dialog">
+      <p>Dove apro <b id="link-site"></b>?</p>
+      <div class="scelte">
+        <button value="normale" class="main">Sulla TV</button>
+        <button value="privata">In una finestra privata</button>
+        <button value="">Annulla</button>
       </div>
     </form>
   </dialog>

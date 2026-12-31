@@ -424,8 +424,9 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
     await step('Impostazioni: lo stile Televideo si applica subito e resta', async () => {
       await focusOn('#apri-impostazioni');
       await key('ok');
-      await focusIs('Carosello');
-      await key('right');
+      // Muovendosi tra i nomi non cambia ancora niente: lo stile si sceglie con OK.
+      for (const name of ['Carosello', 'Primo piano', 'Vetrina', 'Mosaico', 'Scaffale']) { await focusIs(name); await key('right'); }
+      assert.equal(await tv.evaluate(() => document.documentElement.dataset.stile), 'carosello');
       await key('ok');
       await focusIs('Televideo');
       assert.equal(await tv.evaluate(() => document.documentElement.dataset.stile), 'televideo');
@@ -473,6 +474,43 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await key('up');
       await focusIs('riquadro Radio Uno');
       await shot(tv, 'tv-televideo');
+    });
+
+    await step('gli altri stili: la Home si gira tutta con le frecce, e il telefono ne prende i colori', async () => {
+      const choose = async (name, id) => {
+        await goTo('apri-impostazioni');
+        await tv.evaluate((n) => [...document.querySelectorAll('#impostazioni-voci button')].find((b) => b.textContent === n).focus(), name);
+        await key('ok');
+        await wait(() => phone.evaluate((s) => document.documentElement.dataset.stile === s, id), 'colori del telefono');
+        await key('home');
+        await tv.locator('#home').waitFor();
+        await focusOn('#fila-preferiti .riquadro');
+        await focusIs('riquadro Radio Uno');
+      };
+      /** Una freccia alla volta, e dove si deve arrivare. */
+      const walk = async (steps) => {
+        for (const [k, to] of steps) {
+          await key(k);
+          await wait(async () => { const at = await tv.evaluate(() => { const f = document.activeElement; return `${f.closest('.riquadro') ? f.closest('section[id]').id.slice(5) : ''} ${f.getAttribute('aria-label') ?? f.firstChild.textContent}`.trim(); }); return at === to || at; }, `${k}: ${to}`);
+        }
+      };
+      await choose('Primo piano', 'primopiano');
+      await wait(async () => (await text('#home-nome')) === 'Radio Uno' || text('#home-nome'), 'nome in grande');
+      await walk([['up', 'Impostazioni'], ['right', 'Spegni'], ['down', 'preferiti Radio Uno']]);
+      await shot(tv, 'tv-primopiano');
+      await choose('Vetrina', 'vetrina');
+      await walk([['up', 'film Film 1'], ['right', 'film Film 2'], ['up', 'Impostazioni'], ['left', 'Browser'], ['down', 'film Film 2'], ['down', 'preferiti Radio Uno']]);
+      await shot(tv, 'tv-vetrina');
+      await choose('Mosaico', 'mosaico');
+      await walk([['right', 'Impostazioni'], ['up', 'Browser'], ['down', 'Impostazioni'], ['down', 'Spegni'], ['left', 'preferiti Radio Uno'], ['up', 'Sport'], ['up', 'TV'], ['right', 'Film e serie']]);
+      await wait(async () => (await tv.locator('#apri-film .targa').count()) === 3, 'locandine nel riquadro');
+      await walk([['down', 'YouTube'], ['right', 'Radio'], ['right', 'Giochi'], ['down', 'Browser'], ['left', 'preferiti Radio Uno']]);
+      await shot(tv, 'tv-mosaico');
+      await choose('Scaffale', 'scaffale');
+      assert.equal(await tv.locator('#apri-film .targa').count(), 0, 'i riquadri tornano voci semplici');
+      await walk([['down', 'film Film 1'], ['right', 'film Film 2'], ['up', 'preferiti Radio Uno'], ['up', 'Impostazioni']]);
+      await shot(tv, 'tv-scaffale');
+      await choose('Televideo', 'televideo');
     });
 
     await step('partite: per giorno, dove si vedono, servizio aperto, squadre seguite in cima', async () => {
@@ -628,6 +666,39 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await tv.locator('#youtube').waitFor();
     });
 
+    await step('finestra privata: nascosta finché non la si sblocca, poi si sceglie per ogni collegamento', async () => {
+      const share = (path) => phone.evaluate((url) => window.streamboxOpen(url), `${site}/sito/${path}`);
+      const title = () => execFileSync('xdotool', ['getwindowname', siteWindow()]).toString().trim();
+      const taps = async () => { for (let i = 0; i < 7; i++) await phone.locator('#status').tap(); };
+      await share('dazn');
+      await inSite((x) => x.path === '/sito/dazn', 'senza sbloccarla si apre come sempre');
+      assert.equal(await phone.locator('#link-dialog').isVisible(), false);
+      assert.doesNotMatch(title(), /anonima|private/i);
+      await taps();
+      await phone.getByText('Finestra privata sbloccata').waitFor();
+      await share('netflix');
+      await phone.getByText('Dove apro 127.0.0.1?').waitFor();
+      await shot(phone, 'telefono-scelta');
+      await phone.getByRole('button', { name: 'Annulla' }).tap();
+      await phone.waitForTimeout(500);
+      assert.equal(seen.path, '/sito/dazn', 'annullato: resta quello di prima');
+      await share('netflix');
+      await phone.getByRole('button', { name: 'In una finestra privata' }).tap();
+      await inSite((x) => x.path === '/sito/netflix', 'aperto in una finestra privata');
+      await wait(() => /anonima|private/i.test(title()) || title(), 'finestra privata');
+      await phone.waitForTimeout(1000);
+      await phone.getByText('Scrivi nella finestra aperta sul PC').waitFor();
+      screenshot('sito-privato');
+      await share('libero');
+      await phone.getByRole('button', { name: 'Sulla TV' }).tap();
+      await inSite((x) => x.path === '/sito/libero', 'di nuovo in quella normale').catch(() => inSite((x) => x.path === '/sito/libero', 'di nuovo in quella normale'));
+      assert.doesNotMatch(title(), /anonima|private/i);
+      await key('home');
+      await wait(() => siteWindow() === '' || 'ancora aperta', 'chiuso');
+      await taps();
+      await phone.getByText('Finestra privata nascosta').waitFor();
+    });
+
     await step('Browser: finestra libera, senza cornice; Home la chiude', async () => {
       await goTo('apri-browser');
       await inSite((x) => x.path === '/sito/libero', 'prima pagina');
@@ -672,7 +743,7 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
   }
 
   await step('nel registro nessun indirizzo né ricerca; nessun errore nelle pagine', async () => {
-    assert.doesNotMatch(output(), /127\.0\.0\.1|chiave|gatti|m3u|0123456789abcdef/);
+    assert.doesNotMatch(output(), /127\.0\.0\.1|chiave|gatti|m3u|0123456789abcdef|privata/);
     assert.deepEqual(errors.filter((e) => !/404|503/.test(e)), []);
   });
 });

@@ -4,7 +4,7 @@
 # Uso: BUILD_TOOLS=…/build-tools PLATFORM=…/platforms/android-36 android/crea.sh
 set -eu
 cd "$(dirname "$0")"
-VERSION=5
+VERSION=6
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 

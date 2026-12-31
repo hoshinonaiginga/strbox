@@ -68,7 +68,7 @@ beforeEach(async () => {
     port: 0, phoneDir: dir, pairing, padSilenceMs: 200,
     devices,
     tv: {
-      isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), windows: log('windows'), repair: async (what) => { log('repair')(what); return 'Fatto.'; },
+      style: () => 'vetrina', isInFront: () => inFront, watching: () => watching, page: () => page, game: () => null, pad: log('pad'), otherKey: (k) => site && (k === 'up' || k === 'back') && (log('siteKey')(k), true), pageText: log('pageText'), windows: log('windows'), repair: async (what) => { log('repair')(what); return 'Fatto.'; },
       diagnose: async () => { log('diagnose')(); return { about: 'Streambox', checks: [], lines: [], qr: 'qr', report: 'testo' }; }, browser: () => browser, browserAction: log('browser'), open: log('open'), playPause: () => watching !== null && log('pausa')(),
       nav: log('nav'), setField: log('setField'), bringToFront: log('front') },
     input: {
@@ -86,7 +86,7 @@ afterEach(async () => {
 const ALL_COMMANDS: PhoneMessage[] = [
   { t: 'key', key: 'up' }, { t: 'key', key: 'home' }, { t: 'type', id: 1, text: 'x' },
   { t: 'windows', action: 'run' }, { t: 'windows', action: 'paste' }, { t: 'diagnose' }, { t: 'repair', what: 'reboot' },
-  { t: 'browser', action: 'reload' }, { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'open', url: 'https://x.example/' }, { t: 'field', session: 1, seq: 1, value: 'x' },
+  { t: 'browser', action: 'reload' }, { t: 'move', dx: 1, dy: 1 }, { t: 'click', button: 'left' }, { t: 'click', button: 'right' }, { t: 'hold', down: true }, { t: 'scroll', dx: 0, dy: 9 }, { t: 'rename', name: 'x' }, { t: 'open', url: 'https://x.example/', secret: true }, { t: 'field', session: 1, seq: 1, value: 'x' },
 ];
 
 test('un telefono non abbinato non comanda nulla e non riceve lo stato', async () => {
@@ -208,9 +208,10 @@ test('sito di un servizio davanti: frecce e Indietro vanno a lui, il resto al PC
 
 test('collegamento condiviso dal telefono: si apre, ma solo se è un indirizzo web', async () => {
   const { phone } = await paired();
-  for (const url of ['https://youtu.be/abc?si=1', 'file:///C:/Windows', 'javascript:alert(1)', 'ms-settings:', 'https://', `https://x.example/${'a'.repeat(2000)}`]) phone.send({ t: 'open', url });
+  for (const url of ['https://youtu.be/abc?si=1', 'file:///C:/Windows', 'javascript:alert(1)', 'ms-settings:', 'https://', `https://x.example/${'a'.repeat(2000)}`]) phone.send({ t: 'open', url, secret: false });
+  phone.send({ t: 'open', url: 'https://x.example/', secret: true });
   await phone.sync();
-  assert.deepEqual(calls, [['open', 'https://youtu.be/abc?si=1']]);
+  assert.deepEqual(calls, [['open', 'https://youtu.be/abc?si=1', false], ['open', 'https://x.example/', true]]);
 });
 
 test('nome del telefono: ripulito, salvato, comunicato', async () => {

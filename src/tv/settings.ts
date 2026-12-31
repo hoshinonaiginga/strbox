@@ -1,5 +1,5 @@
 // Schermata "Impostazioni".
-import type { MenuId, SettingsInfo, Style } from '../shared/protocol.ts';
+import { STYLES, type MenuId, type SettingsInfo, type Style } from '../shared/protocol.ts';
 import { openSection } from './channels.ts';
 import { openSources } from './sources.ts';
 import { $, button, currentScreen, nav, onShow, show, tv } from './ui.ts';
@@ -10,7 +10,7 @@ let settings: SettingsInfo;
 let changes = 0;
 
 const MENU: [MenuId, string][] = [['tv', 'TV'], ['film', 'Film e serie'], ['sport', 'Sport'], ['youtube', 'YouTube'], ['radio', 'Radio'], ['giochi', 'Giochi'], ['browser', 'Browser']];
-const STYLES: [Style, string][] = [['carosello', 'Carosello'], ['televideo', 'Televideo']];
+const STYLE_NAMES: Record<Style, string> = { carosello: 'Carosello', primopiano: 'Primo piano', vetrina: 'Vetrina', mosaico: 'Mosaico', scaffale: 'Scaffale', televideo: 'Televideo' };
 
 function applyStyle(style: Style): void {
   settings.style = style;
@@ -42,7 +42,7 @@ function draw(): void {
   const index = [...box.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
   const startup = (open: boolean) => () => void tv.setOpenAtLogin(open).then((next) => { settings = next; draw(); });
   box.replaceChildren(
-    row('Stile', ...STYLES.map(([style, name]) => choice(name, settings.style === style, () => {
+    row('Stile', ...STYLES.map((style) => choice(STYLE_NAMES[style], settings.style === style, () => {
       applyStyle(style);
       tv.setStyle(style);
       draw();

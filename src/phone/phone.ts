@@ -229,7 +229,7 @@ hideButton.addEventListener('click', () => {
 secret.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
 
 /** Solo nell'app Android: la tastiera si apre e si chiude da sola, e per giocare lo schermo si mette in orizzontale e resta acceso. */
-const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void; game?(on: boolean): void; share?(text: string): void } }).StreamboxApp;
+const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void; game?(on: boolean): void; share?(text: string): void; bars?(color: string, light: boolean): void } }).StreamboxApp;
 
 function nativeKeyboard(show: boolean): void {
   if (!nativeApp) return;
@@ -257,24 +257,56 @@ const help = new Help({
 // E i collegamenti condivisi dalle altre app, YouTube per prima. Il telefono si è appena risvegliato e il collegamento può essere
 // morto senza che si sappia: si manda solo dopo che la TV ha risposto.
 const OPENING = 'Apro sulla TV…';
-let toOpen: string | null = null;
+let toOpen: { url: string; secret: boolean } | null = null;
 function openOnTv(): void {
-  if (!toOpen || !ready || !send({ t: 'open', url: toOpen })) return;
+  if (!toOpen || !ready || !send({ t: 'open', ...toOpen })) return;
   toOpen = null;
   setTimeout(() => { if (boxMessage.textContent === OPENING) boxMessage.textContent = ''; }, 5000);
 }
+function openLink(url: string, secret = false): void {
+  toOpen = { url, secret };
+  boxMessage.textContent = OPENING;
+  check();
+}
 Object.assign(window, {
   streamboxKey: (key: Key) => { if (ready) send({ t: 'key', key }); },
-  streamboxOpen: (url: string) => {
-    toOpen = url;
-    boxMessage.textContent = OPENING;
-    check();
-  },
+  streamboxOpen: (url: string) => (localStorage.getItem(SECRET_KEY) ? askWhere(url) : openLink(url)),
+});
+
+// La finestra privata non si vede da nessuna parte finché non la si sblocca: sette tocchi di fila sulla scritta in alto, e altri sette
+// per nasconderla di nuovo. Resta sbloccata anche a telefono riavviato: un collegamento non deve finire per sbaglio nella finestra normale.
+const SECRET_KEY = 'streambox-privata';
+const TAPS = 7;
+const BETWEEN_TAPS_MS = 600;
+const linkDialog = $<HTMLDialogElement>('link-dialog');
+let shared = '';
+function askWhere(url: string): void {
+  shared = url;
+  $('link-site').textContent = new URL(url).hostname.replace(/^www\./, '');
+  if (!linkDialog.open) linkDialog.showModal();
+}
+linkDialog.addEventListener('close', () => {
+  if (linkDialog.returnValue) openLink(shared, linkDialog.returnValue === 'privata');
+  linkDialog.returnValue = shared = '';
+});
+let taps = 0;
+let lastTap = 0;
+$('state').addEventListener('click', () => {
+  const now = Date.now();
+  taps = now - lastTap < BETWEEN_TAPS_MS ? taps + 1 : 1;
+  lastTap = now;
+  if (taps < TAPS) return;
+  taps = 0;
+  const on = !localStorage.getItem(SECRET_KEY);
+  if (on) localStorage.setItem(SECRET_KEY, '1');
+  else localStorage.removeItem(SECRET_KEY);
+  boxMessage.textContent = on ? 'Finestra privata sbloccata: quando condividi un collegamento scegli dove aprirlo.' : 'Finestra privata nascosta.';
 });
 
 function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
   setGame(s.game);
   setBrowser(s.browser);
+  setStyle(s.style);
   const next: Mode = s.field ? 'field' : s.appInFront || s.game ? 'none' : 'pc';
   if (next !== 'pc') setHidden(false);
   let opened = false;
@@ -555,6 +587,7 @@ function openTab(name: string): void {
   current = name;
   shorten();
   nativeApp?.game?.(name === 'pad');
+  paintBars();
 }
 // Assistenza sta in alto, non tra le schede: toccata di nuovo, torna ai tasti.
 for (const tab of tabs) tab.addEventListener('click', () => openTab(tab.dataset.tab === 'help' && !$('p-help').hidden ? 'keys' : tab.dataset.tab!));
@@ -586,4 +619,24 @@ function setGame(game: Playing | null): void {
   }
 }
 
+// --- Colori ---
+
+const STYLE_KEY = 'stile';
+/** Il telefono prende i colori dello stile scelto sulla TV, e se li ricorda per la prossima apertura. */
+function setStyle(style: string): void {
+  if (document.documentElement.dataset.stile === style) return;
+  document.documentElement.dataset.stile = style;
+  localStorage.setItem(STYLE_KEY, style);
+  paintBars();
+}
+
+/** Le barre del telefono, sopra e sotto alla pagina, seguono il suo fondo. */
+function paintBars(): void {
+  const rgb = getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number);
+  const color = `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = color;
+  nativeApp?.bars?.(color, rgb.reduce((a, b) => a + b) > 382);
+}
+
+setStyle(localStorage.getItem(STYLE_KEY) ?? 'carosello');
 connect();

@@ -1,9 +1,10 @@
-// Home: a sinistra le sezioni, a destra i canali e le locandine. Nella fascia in alto, il nome di ciò che è scelto.
-import type { ChannelInfo, LibraryInfo, Resume, Title } from '../shared/protocol.ts';
-import { openDetail, resumeVideo } from './detail.ts';
-import { onAir, onGuide, time } from './guide.ts';
-import { plate } from './logo.ts';
-import { $, currentScreen, onMove, onShow, scrollStart, show, televideo, tv, type Direction } from './ui.ts';
+// Home: le sezioni, i canali, le locandine e il nome di ciò che è scelto. Come sono disposti lo decide lo stile.
+import type { ChannelInfo, Fixture, LibraryInfo, Resume, SportInfo, Style, Title } from '../shared/protocol.ts';
+import { backdrop, openDetail, resumeVideo } from './detail.ts';
+import { onAir, onGuide, time, when } from './guide.ts';
+import { plate, tint } from './logo.ts';
+import { setName } from './scene.ts';
+import { $, currentScreen, onMove, onShow, scrollStart, show, style, televideo, tv, type Direction } from './ui.ts';
 
 /** Un canale, oppure un film o una serie: da continuare, o tra quelli del momento. */
 type Item = Pick<ChannelInfo, 'id' | 'name' | 'logo'> & { section: ChannelInfo['section'] | 'film'; resume?: Resume; title?: Title };
@@ -24,12 +25,21 @@ const films = row('fila-film');
 const rows = [favorites, recents, films];
 let active = favorites;
 
+/** Dove sta il menu: in Mosaico le sue voci sono i riquadri grandi, con i canali sotto. */
+const MENU_AT: Record<Style, 'lato' | 'sopra' | 'sotto' | 'muro'> = { carosello: 'lato', primopiano: 'sopra', vetrina: 'sopra', mosaico: 'muro', scaffale: 'sopra', televideo: 'sotto' };
+/** Il nome di ciò che è scelto è enorme, e lo sfondo ne prende il colore. */
+const onStage = () => style() === 'primopiano' || style() === 'vetrina';
+/** I film stanno in riquadri larghi, come i canali. */
+const wideFilms = () => MENU_AT[style()] === 'sopra';
+
 const home = $('home');
 const menu = $('menu');
+const name = $('home-nome');
 const status = $('home-stato');
+const sign = $('insegna');
 const ring = $('anello');
 const READY = { tv: 'Premi OK per guardare', sport: 'Premi OK per guardare', radio: 'Premi OK per ascoltare', film: 'Premi OK per continuare' };
-/** Nello stile Televideo i film da continuare stanno in cima ai recenti. */
+/** In Televideo e in Primo piano i film da continuare stanno in cima ai recenti. */
 const MAX_RESUMES = 3;
 const TELE_ROW_VH = 7.1;
 /** Finché non ci sono preferiti si mostrano i primi canali della lista. */
@@ -37,6 +47,11 @@ const FIRST_CHANNELS = 12;
 const MAX_FILMS = 20;
 const POPULAR_MS = 60 * 60_000;
 const RETRY_MS = 20_000;
+/** Scorrendo in fretta l'immagine di sfondo non si carica a ogni passo. */
+const SCENE_MS = 180;
+/** Canali e locandine dentro ai riquadri grandi di Mosaico. */
+const WALL_CHANNELS = 4;
+const WALL_FILMS = 3;
 
 const count = { tv: 0, radio: 0, sport: 0 };
 let lastFocus: HTMLElement | null = null;
@@ -44,7 +59,8 @@ let lastInMenu: HTMLElement | null = null;
 
 const tilesOf = (r: Row) => r.strip.children as HTMLCollectionOf<HTMLElement>;
 const menuItems = () => [...menu.querySelectorAll<HTMLElement>('button:not([hidden])')];
-const usable = () => rows.filter((r) => r.items.length > 0);
+/** Nell'ordine in cui si vedono: in Vetrina i film vengono prima. */
+const usable = () => (style() === 'vetrina' ? [films, favorites, recents] : rows).filter((r) => r.items.length > 0);
 
 // --- Focus: una sola cornice che scivola da un riquadro all'altro ---
 
@@ -96,8 +112,13 @@ const about: Record<string, () => string> = {
 };
 
 function describe(el: HTMLElement): void {
-  const item = el.dataset.tile === undefined ? null : active.items[active.index];
-  $('home-nome').textContent = item?.name ?? el.textContent;
+  const item = el.dataset.tile === undefined ? null : active.items[active.index] ?? null;
+  // Nei riquadri di Mosaico dopo il nome c'è altro.
+  const text = item?.name ?? el.firstChild?.textContent ?? '';
+  if (onStage()) setName(name, text, moving);
+  else name.textContent = text;
+  tint(onStage() ? item : null);
+  setScene(item);
   const programme = item && item.section !== 'film' ? onAir(item.id).now : null;
   problem = false;
   status.classList.toggle('in-onda', programme !== null);
@@ -108,6 +129,29 @@ function describe(el: HTMLElement): void {
     status.replaceChildren(title, ` fino alle ${time(programme.end)}`);
   } else status.textContent = item ? item.title?.note ?? READY[item.section] : about[el.id]?.() ?? '';
 }
+let sceneTimer: ReturnType<typeof setTimeout> | undefined;
+/** In Vetrina dietro a tutto c'è l'immagine del film, o il logo del canale in grande. */
+function setScene(item: Item | null): void {
+  clearTimeout(sceneTimer);
+  if (style() !== 'vetrina') return;
+  const film = (item?.resume ?? item?.title)?.wide ?? null;
+  const logo = item && item.section !== 'film' ? item.logo : null;
+  sceneTimer = setTimeout(() => {
+    if (currentScreen() !== 'home') return;
+    backdrop(film);
+    if (sign.dataset.logo === (logo ?? '')) return;
+    sign.dataset.logo = logo ?? '';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => img.remove());
+    if (logo) img.src = logo;
+    sign.replaceChildren(...(logo ? [img] : []));
+  }, SCENE_MS);
+}
+
+/** Verso dell'ultima freccia: il nome enorme entra da lì. */
+let moving: Direction | undefined;
 /** Al posto dell'invito c'è scritto perché un canale non si è aperto: resta finché non ci si sposta. */
 let problem = false;
 onGuide(() => { if (currentScreen() === 'home' && !problem && lastFocus?.dataset.tile !== undefined && home.contains(document.activeElement)) describe(lastFocus); });
@@ -146,9 +190,45 @@ function moveTelevideo(from: HTMLElement, dir: Direction): boolean {
   return true;
 }
 
-onMove((from, dir) => {
-  if (currentScreen() !== 'home') return false;
-  if (televideo()) return moveTelevideo(from, dir);
+/** Menu in alto e file sotto. */
+function moveBelow(from: HTMLElement, dir: Direction): boolean {
+  const list = usable();
+  if (from.dataset.tile === undefined) {
+    // Di lato tra le voci del menu ci pensa la navigazione comune.
+    if (dir !== 'down') return false;
+    if (list[0]) focusTile(list[0], list[0].index);
+  } else if (dir === 'left' || dir === 'right') focusTile(active, active.index + (dir === 'right' ? 1 : -1));
+  else {
+    const next = list[list.indexOf(active) + (dir === 'down' ? 1 : -1)];
+    if (next) focusBeside(next);
+    else if (dir === 'up') focusMenu();
+  }
+  return true;
+}
+
+/** Riquadri grandi, canali e tre voci piccole: conta la posizione sullo schermo, tranne nella fila che scorre. */
+function moveWall(from: HTMLElement, dir: Direction): boolean {
+  if (from.dataset.tile !== undefined) {
+    const next = active.index + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0);
+    if (next === active.index || !active.items[next]) return false;
+    focusTile(active, next);
+    return true;
+  }
+  // Dall'ultimo riquadro in giù si va alle voci piccole, che stanno proprio lì sotto.
+  const items = menuItems();
+  const small = items.findIndex((b) => b.id === 'apri-browser' || b.id === 'apri-impostazioni');
+  if (dir !== 'down' || items.indexOf(from) !== small - 1) return false;
+  items[small]!.focus();
+  return true;
+}
+
+const focusMenu = () => (lastInMenu && menuItems().includes(lastInMenu) ? lastInMenu : menuItems()[0]!).focus();
+
+/** Canali e locandine possono avere larghezze diverse: si va a quello che sta sotto, non a quello con lo stesso numero. */
+const focusBeside = (next: Row) => focusTile(next, next.first + Math.round((active.index - active.first) * stepOf(active) / (stepOf(next) || 1)));
+
+/** Menu di lato e file accanto. */
+function moveBeside(from: HTMLElement, dir: Direction): boolean {
   const list = usable();
   if (from.dataset.tile === undefined) {
     const items = menuItems();
@@ -158,13 +238,21 @@ onMove((from, dir) => {
   } else if (dir === 'right') focusTile(active, active.index + 1);
   else if (dir === 'left') {
     if (active.index > 0) focusTile(active, active.index - 1);
-    else (lastInMenu && menuItems().includes(lastInMenu) ? lastInMenu : menuItems()[0]!).focus();
+    else focusMenu();
   } else {
     const next = list[list.indexOf(active) + (dir === 'down' ? 1 : -1)];
-    // Canali e locandine hanno larghezze diverse: si va a quello che sta sotto, non a quello con lo stesso numero.
-    if (next) focusTile(next, next.first + Math.round((active.index - active.first) * stepOf(active) / (stepOf(next) || 1)));
+    if (next) focusBeside(next);
   }
   return true;
+}
+
+const MOVES = { lato: moveBeside, sopra: moveBelow, sotto: moveTelevideo, muro: moveWall };
+onMove((from, dir) => {
+  if (currentScreen() !== 'home') return false;
+  moving = dir;
+  // Il movimento può finirlo la navigazione comune, subito dopo.
+  queueMicrotask(() => { moving = undefined; });
+  return MOVES[MENU_AT[style()]](from, dir);
 });
 
 // --- Contenuto ---
@@ -192,13 +280,14 @@ function tile(r: Row, item: Item): HTMLElement {
   button.className = 'riquadro';
   button.dataset.tile = '';
   button.setAttribute('aria-label', item.name);
-  // Numero e nome si vedono solo nello stile Televideo, la targhetta solo nell'altro.
+  // Quali di questi si vedono lo decide lo stile: la targhetta in tutti tranne Televideo.
   const number = document.createElement('b');
   number.textContent = item.resume ? '>' : String(numbers.get(item.id) ?? '');
-  const name = document.createElement('span');
-  name.className = 'nome';
-  name.textContent = item.name;
-  button.append(number, name, plate(item, item.name));
+  const label = document.createElement('span');
+  label.className = 'nome';
+  label.textContent = item.name;
+  button.classList.toggle('film', item.section === 'film');
+  button.append(number, label, plate(item, item.name));
   const { resume, title } = item;
   if (resume) {
     const bar = document.createElement('progress');
@@ -239,7 +328,7 @@ async function updateResumes(always = false): Promise<void> {
 
 /** Le locandine del momento, per riempire la fila dei film. All'accensione internet può non esserci ancora: si riprova. */
 async function updatePopular(): Promise<void> {
-  if (performance.now() - popularAt < POPULAR_MS || televideo() || $('apri-film').hidden) return;
+  if (performance.now() - popularAt < POPULAR_MS || televideo() || style() === 'primopiano' || $('apri-film').hidden) return;
   popularAt = performance.now();
   const [shelf] = await tv.getShelves('film', 'movie', false);
   const found = shelf ? await tv.getTitles(shelf.key) : null;
@@ -261,22 +350,28 @@ function draw(): void {
   numbers = new Map(library.channels.map((c) => [c.id, ++count[c.section]]));
   // Chi ha tolto i film dalla Home non li ritrova qui.
   const withFilms = !$('apri-film').hidden;
-  const started = (withFilms ? resumes : []).map((f): Item => ({ id: f.id, name: f.name, logo: f.image, section: 'film', resume: f }));
+  const item = (t: Title, more: Partial<Item>): Item => ({ id: t.id, name: t.name, logo: (wideFilms() ? t.wide : null) ?? t.image, section: 'film', ...more });
+  const started = (withFilms ? resumes : []).map((f) => item(f, { resume: f }));
+  const others = popular.filter((t) => !started.some((s) => s.id === t.id)).map((t) => item(t, { title: t }));
+  const allFilms = withFilms ? [...started, ...others].slice(0, MAX_FILMS) : [];
   const chosen = pick(library.favorites);
-  favorites.section.querySelector('h2')!.textContent = chosen.length > 0 || televideo() ? 'Preferiti' : 'Canali';
-  if (televideo()) {
-    fill(favorites, chosen);
-    fill(recents, [...started.slice(0, MAX_RESUMES), ...pick(library.recents)]);
-    fill(films, []);
-  } else {
-    const seen = pick(library.recents);
-    // Senza preferiti: gli ultimi visti e poi i primi della lista, tutti in una fila.
-    fill(favorites, chosen.length > 0 ? chosen : [...new Set([...seen, ...library.channels.filter((c) => c.section === 'tv').slice(0, FIRST_CHANNELS)])]);
-    fill(recents, chosen.length > 0 ? seen : []);
-    const others = popular.filter((t) => !started.some((s) => s.id === t.id)).map((t): Item => ({ id: t.id, name: t.name, logo: t.image, section: 'film', title: t }));
-    films.section.querySelector('h2')!.textContent = started.length > 0 ? 'Continua a guardare' : 'Film del momento';
-    fill(films, withFilms ? [...started, ...others].slice(0, MAX_FILMS) : []);
-  }
+  const seen = pick(library.recents);
+  // Senza preferiti: gli ultimi visti e poi i primi della lista, tutti in una fila.
+  const mixed = [...new Set([...chosen, ...seen, ...(chosen.length > 0 ? [] : library.channels.filter((c) => c.section === 'tv').slice(0, FIRST_CHANNELS))])];
+  const mine = chosen.length > 0 ? chosen : mixed;
+  const recent = chosen.length > 0 ? seen : [];
+  const content: Record<Style, [Item[], Item[], Item[]]> = {
+    carosello: [mine, recent, allFilms],
+    scaffale: [mine, recent, allFilms],
+    primopiano: [mine, [...started.slice(0, MAX_RESUMES), ...recent], []],
+    vetrina: [mixed, [], allFilms],
+    mosaico: [mixed, [], []],
+    televideo: [chosen, [...started.slice(0, MAX_RESUMES), ...seen], []],
+  };
+  rows.forEach((r, i) => fill(r, content[style()][i]!));
+  favorites.section.querySelector('h2')!.textContent = style() === 'vetrina' && chosen.length > 0 ? 'I tuoi canali' : chosen.length > 0 || televideo() ? 'Preferiti' : 'Canali';
+  films.section.querySelector('h2')!.textContent = started.length > 0 ? 'Continua a guardare' : 'Film del momento';
+  drawWall(mixed, allFilms);
   $('home-vuota').hidden = favorites.items.length + recents.items.length > 0;
   if (currentScreen() !== 'home') return;
   // Arrivando sulla Home il focus lo rimette la schermata, dov'era.
@@ -284,6 +379,50 @@ function draw(): void {
   else if (home.contains(document.activeElement) && lastFocus.dataset.tile === undefined) describe(lastFocus);
   for (const r of usable()) place(r);
 }
+
+// --- Riquadri grandi, solo in Mosaico ---
+
+const inside = new Map<string, string>();
+let match: Fixture | null = null;
+
+/** Mette sotto al nome di una sezione una riga e delle figure; senza riga rimane solo il nome. */
+function put(id: string, note: string, pictures: Item[] = []): void {
+  const face = JSON.stringify([note, pictures.map((p) => p.logo)]);
+  if ((inside.get(id) ?? '') === face) return;
+  inside.set(id, face);
+  const button = $(id);
+  const line = document.createElement('small');
+  line.textContent = note;
+  const box = document.createElement('span');
+  box.className = 'dentro';
+  box.append(...pictures.map((p) => plate(p, p.name)));
+  button.replaceChildren(button.firstChild!, line, box);
+}
+
+function drawWall(row: Item[], shown: Item[]): void {
+  if (style() !== 'mosaico') {
+    for (const id of inside.keys()) $(id).replaceChildren($(id).firstChild!);
+    inside.clear();
+    return;
+  }
+  const channels = library!.channels.filter((c) => c.section === 'tv');
+  // Quelli già in vista nella fila qui sotto non si ripetono, se ce ne sono altri.
+  const fresh = channels.filter((c) => !row.slice(0, 6).includes(c));
+  put('apri-tv', about['apri-tv']!(), (fresh.length >= WALL_CHANNELS ? fresh : channels).slice(0, WALL_CHANNELS));
+  put('apri-film', shown[0]?.resume ? `Riprendi ${shown[0].name}` : 'Cataloghi e schede', shown.slice(0, WALL_FILMS));
+  put('apri-sport', match ? `${match.name}\n${match.start <= Date.now() ? 'In corso' : match.timed ? when(match.start) : 'Orario da definire'}` : 'Le partite dei prossimi giorni');
+  put('apri-radio', about['apri-radio']!());
+  put('apri-youtube', 'Cerca dal telefono');
+  put('apri-giochi', 'Dal NES alla PS2');
+}
+
+/** La prossima partita delle squadre seguite, o la prima che c'è. */
+function setMatch({ fixtures }: SportInfo): void {
+  const next = fixtures.filter((f) => !f.postponed);
+  match = next.find((f) => f.followed) ?? next[0] ?? null;
+  if (currentScreen() === 'home') draw();
+}
+tv.onSport(setMatch);
 
 /** Primo arrivo, o riquadro sparito nel frattempo: si parte dal primo canale, se c'è. */
 function land(): void {
@@ -293,10 +432,18 @@ function land(): void {
   else menuItems()[0]!.focus();
 }
 
+let drawn: Style | undefined;
 onShow((screen) => {
   if (screen !== 'home') return;
   // Lo stile, o le voci da mostrare, possono essere cambiati nelle Impostazioni.
+  if (style() !== drawn) {
+    drawn = style();
+    name.removeAttribute('style');
+    name.textContent = '';
+    name.classList.toggle('nome-grande', onStage());
+  }
   draw();
+  if (style() === 'mosaico') void tv.getSport().then(setMatch);
   void updatePopular();
   // Il punto in cui si è lasciato un film arriva un attimo dopo la sua chiusura.
   for (const ms of [0, 700]) setTimeout(() => void updateResumes(ms === 0), ms);

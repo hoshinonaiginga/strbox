@@ -8,7 +8,7 @@ import { PAD_ALL } from '../shared/consoles.ts';
 import {
   BROWSER_ACTIONS, KEYS, MAX_NAME, MAX_TEXT, MAX_URL, REPAIRS, WINDOWS_ACTIONS,
   type Applied, type BrowserAction, type Diagnosis, type Field, type FieldSet, type Key, type NavAction, type PhoneMessage, type Playing, type Repair,
-  type ServerMessage, type Watching, type WindowsAction,
+  type ServerMessage, type Style, type Watching, type WindowsAction,
 } from '../shared/protocol.ts';
 import { isOpener } from './desktop.ts';
 import type { Device, DeviceStore } from './devices.ts';
@@ -33,6 +33,7 @@ const FILES: Record<string, { file: string; type: string }> = {
 
 /** Quello che il server chiede alla schermata TV. */
 export interface Tv {
+  style(): Style;
   /** Vero anche mentre si guarda un canale, qualunque finestra abbia il focus. */
   isInFront(): boolean;
   watching(): Watching | null;
@@ -40,7 +41,7 @@ export interface Tv {
   page(): string | null;
   pageText(text: string): void;
   /** Apre un indirizzo web nel browser. */
-  open(url: string): void;
+  open(url: string, secret: boolean): void;
   /** Vero se il sito aperto accetta i comandi del browser. */
   browser(): boolean;
   browserAction(action: BrowserAction): void;
@@ -116,7 +117,7 @@ export function parseMessage(raw: string): PhoneMessage | null {
     case 'click': return m.button === 'left' || m.button === 'right' ? { t: 'click', button: m.button } : null;
     case 'hold': return typeof m.down === 'boolean' ? { t: 'hold', down: m.down } : null;
     case 'rename': return typeof m.name === 'string' && m.name.length <= MAX_NAME ? { t: 'rename', name: m.name } : null;
-    case 'open': return typeof m.url === 'string' && m.url.length <= MAX_URL && URL.canParse(m.url) && /^https?:$/.test(new URL(m.url).protocol) ? { t: 'open', url: m.url } : null;
+    case 'open': return typeof m.url === 'string' && m.url.length <= MAX_URL && URL.canParse(m.url) && /^https?:$/.test(new URL(m.url).protocol) ? { t: 'open', url: m.url, secret: m.secret === true } : null;
     case 'browser': return BROWSER_ACTIONS.includes(m.action as BrowserAction) ? { t: 'browser', action: m.action as BrowserAction } : null;
     case 'windows': return WINDOWS_ACTIONS.includes(m.action as WindowsAction) ? { t: 'windows', action: m.action as WindowsAction } : null;
     case 'diagnose': return { t: 'diagnose' };
@@ -361,7 +362,7 @@ export class RemoteServer {
         this.#pad();
         break;
       case 'open':
-        tv.open(msg.url);
+        tv.open(msg.url, msg.secret);
         break;
       case 'browser':
         // Un attimo prima di tornare alla TV il telefono può avere ancora davanti questi tasti.
@@ -464,7 +465,7 @@ export class RemoteServer {
     const appInFront = this.#o.tv.isInFront();
     const page = appInFront ? null : this.#o.tv.page();
     this.#send(client, {
-      t: 'state', appInFront, field: appInFront ? this.#field : null, watching: this.#o.tv.watching(),
+      t: 'state', style: this.#o.tv.style(), appInFront, field: appInFront ? this.#field : null, watching: this.#o.tv.watching(),
       page, browser: !appInFront && this.#o.tv.browser(), game: this.#o.tv.game(), ack: client.ack, canControlPc: this.#o.input.available,
     });
   }

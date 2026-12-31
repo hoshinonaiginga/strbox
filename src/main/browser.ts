@@ -32,6 +32,8 @@ interface Wanted {
   url: string;
   name: string;
   view: View;
+  /** In una finestra privata: alla chiusura Firefox dimentica tutto, e gli accessi fatti di solito lì non ci sono. */
+  secret: boolean;
 }
 
 /** Un avvio di Firefox, dall'apertura alla chiusura. */
@@ -59,8 +61,8 @@ export interface SiteBrowserOptions {
   onClosed: (error: string | null) => void;
 }
 
-/** Un servizio si scrive per nome, l'indirizzo di un sito no. */
-const label = ({ name }: Wanted) => (/\.\w+$/.test(name) ? 'un sito' : name);
+/** Un servizio si scrive per nome, l'indirizzo di un sito no; una finestra privata nel registro è un sito come un altro. */
+const label = ({ name, secret }: Wanted) => (secret || /\.\w+$/.test(name) ? 'un sito' : name);
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -96,19 +98,22 @@ export class SiteBrowser {
   }
 
   /** Falso se la nostra copia di Firefox non c'è. */
-  open(url: string, name: string, view: View = 'full'): boolean {
-    const wanted = { url, name, view };
+  open(url: string, name: string, view: View = 'full', secret = false): boolean {
+    return this.#open({ url, name, view, secret });
+  }
+
+  #open(wanted: Wanted): boolean {
     const run = this.#run;
     if (!run) return this.#start(wanted);
     if (run.closing) this.#next = wanted;
-    // Senza il componente non si può mandare Firefox a un altro indirizzo: si riapre.
-    else if (run.alone || run.wanted.view !== view) {
+    // Senza il componente non si può mandare Firefox a un altro indirizzo, e una finestra privata non diventa normale: si riapre.
+    else if (run.alone || run.wanted.view !== wanted.view || run.wanted.secret !== wanted.secret) {
       this.close();
       if (!this.isOpen) return this.#start(wanted);
       this.#next = wanted;
     } else {
       run.wanted = wanted;
-      if (run.link) void this.#ask(run, { t: 'go', url, view });
+      if (run.link) void this.#ask(run, { t: 'go', url: wanted.url, view: wanted.view });
     }
     return true;
   }
@@ -175,7 +180,7 @@ export class SiteBrowser {
     if (run.closing) { this.#gone(run, false); return; }
     const child = spawn(exe, [
       ...(run.wanted.view === 'full' ? ['--kiosk'] : []), '--no-remote', '--profile', this.#o.profile,
-      ...(process.platform === 'win32' ? ['--wait-for-browser'] : []), `http://127.0.0.1:${port}/${run.token}`,
+      ...(process.platform === 'win32' ? ['--wait-for-browser'] : []), ...(run.wanted.secret ? ['--private-window'] : []), `http://127.0.0.1:${port}/${run.token}`,
     ], { stdio: 'ignore' });
     run.child = child;
     child.once('error', (error) => {
@@ -208,7 +213,7 @@ export class SiteBrowser {
     for (const done of run.replies.values()) done(null);
     const next = this.#next;
     this.#next = null;
-    if (next && !failed) { this.open(next.url, next.name, next.view); return; }
+    if (next && !failed) { this.#open(next); return; }
     this.#o.onChange();
     if (failed) log('browser', `${label(run.wanted)}: non si è aperto`, true);
     this.#o.onClosed(failed ? `Non riesco ad aprire ${run.wanted.name}.` : null);

@@ -1,17 +1,42 @@
-/* Gli stessi colori dello stile Carosello sulla TV. */
+/* I colori sono quelli dello stile scelto sulla TV. Senza indicazioni vale Carosello. */
 :root {
   color-scheme: light;
-  --bg: #fff3da;
-  --surface: #f3deb3;
-  --pressed: #e3c589;
-  --text: #3b1408;
-  --quiet: #75452f;
-  --accent: #f7b733;
-  --teal: #0b4a4c;
-  --orange: #d9480f;
-  --brick: #8c2a12;
-  --cream: #fff3da;
+  --bg: #fff3da; --text: #3b1408; --quiet: #75452f;
+  --surface: #f3deb3; --pressed: #e3c589;
+  /* Testo e fondo chiari, usati sui tasti colorati. */
+  --chiaro: #fff3da;
+  --tasti: #0b4a4c; --tasti-giu: #14696b;
+  --frecce: #d9480f; --su-frecce: var(--chiaro); --frecce-giu: #b8390c;
+  --ok: #8c2a12; --su-ok: var(--chiaro); --ok-giu: #641c0a;
+  --volume: #f7b733; --su-volume: var(--text); --volume-giu: #e09c17;
+  --scelto: #8c2a12; --su-scelto: var(--chiaro);
+  --invio: #0b4a4c; --su-invio: var(--chiaro); --invio-giu: #14696b;
+  --casella: #fff; --su-casella: var(--text); --bordo: #0b4a4c; --contorno: #d9480f;
+  --riga: #fff; --attenti: #8c2a12; --sicuro: #d9480f; --levetta: #f7b733; --su-levetta: #3b1408;
 }
+:root:is([data-stile=primopiano], [data-stile=vetrina], [data-stile=mosaico], [data-stile=scaffale], [data-stile=televideo]) {
+  color-scheme: dark;
+  --text: #fff; --chiaro: #fff;
+  --tasti: var(--surface); --tasti-giu: var(--pressed);
+  --frecce: var(--surface); --frecce-giu: var(--pressed);
+  --volume: var(--surface); --su-volume: var(--text); --volume-giu: var(--pressed);
+  --ok: #fff; --su-ok: var(--bg); --ok-giu: #c9c9c9;
+  --scelto: var(--ok); --su-scelto: var(--su-ok);
+  --invio: var(--ok); --su-invio: var(--su-ok); --invio-giu: var(--ok-giu);
+  --casella: var(--surface); --bordo: var(--ok); --contorno: var(--ok);
+  --riga: var(--surface); --attenti: #ffc0b3; --sicuro: #c62f1b; --levetta: var(--ok); --su-levetta: var(--su-ok);
+}
+:root[data-stile=primopiano] { --bg: #2a2757; --surface: #423e80; --pressed: #6460ad; --quiet: #d4d2f0; }
+:root[data-stile=vetrina] { --bg: #0b3f7f; --surface: #2a5a95; --pressed: #4d7ab0; --quiet: #d3e0f0; }
+:root[data-stile=mosaico] {
+  --bg: #10206b; --surface: #2b3fa8; --pressed: #4c61cf; --quiet: #ccd3f7;
+  --ok: #ffc21a; --su-ok: #2b1500; --ok-giu: #dba100; --casella: #fff; --su-casella: #10206b;
+  .keys [data-key=back] { background: #d63816; } .keys [data-key=back]:active { background: #a82a0f; }
+  .keys [data-key=home] { background: #0f8047; } .keys [data-key=home]:active { background: #0a5f34; }
+  .keys [data-key=playPause] { background: #7a35e0; } .keys [data-key=playPause]:active { background: #5c22b0; }
+}
+:root[data-stile=scaffale] { --bg: #1b1d22; --surface: #343840; --pressed: #545a65; --quiet: #c4c3be; --ok: #ffb02e; --su-ok: #231400; --ok-giu: #d98d0f; }
+:root[data-stile=televideo] { --bg: #000; --surface: #262626; --pressed: #555; --quiet: #c8c8c8; --frecce: #1a2be0; --frecce-giu: #4555ff; --ok: #ffe500; --su-ok: #000; --ok-giu: #c9b400; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 .defs { position: absolute; }
@@ -23,11 +48,12 @@ body {
   touch-action: manipulation; user-select: none; overflow: hidden;
 }
 header { display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--quiet); font-size: 14px; }
-#status { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#state { flex: 1; min-width: 0; min-height: 36px; display: flex; align-items: center; gap: 8px; }
+#status { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Senza collegamento qui c'è scritto che cosa fare: va letto tutto. */
 body:not(.connected) #status { white-space: normal; }
 header button { min-height: 36px; background: none; color: var(--quiet); padding: 0 8px; }
-header button[aria-pressed=true] { background: var(--brick); color: var(--cream); }
+header button[aria-pressed=true] { background: var(--scelto); color: var(--su-scelto); }
 body:not(.connected) header button { display: none; }
 #dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #c8321a; }
 .connected #dot { background: #1f9254; }
@@ -37,12 +63,12 @@ button {
   min-height: 48px; padding: 0 14px; touch-action: manipulation;
 }
 button:active { background: var(--pressed); }
-button.main { background: var(--teal); color: var(--cream); font-weight: 700; }
-button.main:active { background: #14696b; }
+button.main { background: var(--invio); color: var(--su-invio); font-weight: 700; }
+button.main:active { background: var(--invio-giu); }
 button:disabled { opacity: .45; }
-input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--contorno); outline-offset: 2px; }
 svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--text); background: #fff; border: 2px solid var(--teal); border-radius: 14px; padding: 8px 12px; width: 100%; user-select: text; }
+input, textarea { font: 18px/1.35 system-ui, sans-serif; color: var(--su-casella); background: var(--casella); border: 2px solid var(--bordo); border-radius: 14px; padding: 8px 12px; width: 100%; user-select: text; }
 input:disabled, textarea:disabled { background: none; border-color: var(--pressed); }
 
 #pair { display: grid; gap: 16px; margin-top: 8vh; }
@@ -67,26 +93,26 @@ input:disabled, textarea:disabled { background: none; border-color: var(--presse
   flex: 1; min-height: 0; display: grid; gap: 10px; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   grid-template-areas: '. up .' 'left ok right' '. down .';
 }
-.croci button { display: grid; place-items: center; min-height: 0; font-size: 26px; font-weight: 800; background: var(--orange); color: var(--cream); }
-.croci button:active { background: #b8390c; }
+.croci button { display: grid; place-items: center; min-height: 0; font-size: 26px; font-weight: 800; background: var(--frecce); color: var(--su-frecce); }
+.croci button:active { background: var(--frecce-giu); }
 .croci svg { width: 34px; height: 34px; stroke-width: 2.6; }
 .croci [data-key=up] { grid-area: up; } .croci [data-key=down] { grid-area: down; }
 .croci [data-key=left] { grid-area: left; } .croci [data-key=right] { grid-area: right; }
-.croci [data-key=ok] { grid-area: ok; background: var(--brick); }
-.croci [data-key=ok]:active { background: #641c0a; }
+.croci [data-key=ok] { grid-area: ok; background: var(--ok); color: var(--su-ok); }
+.croci [data-key=ok]:active { background: var(--ok-giu); }
 svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 600; background: var(--teal); color: var(--cream); }
-.keys button:active { background: #14696b; }
-.keys [data-key^=volume], .keys [data-key=mute] { background: var(--accent); color: var(--text); }
-.keys [data-key^=volume]:active, .keys [data-key=mute]:active { background: #e09c17; }
+.keys button { font-size: 14px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 600; background: var(--tasti); color: var(--chiaro); }
+.keys button:active { background: var(--tasti-giu); }
+.keys [data-key^=volume], .keys [data-key=mute] { background: var(--volume); color: var(--su-volume); }
+.keys [data-key^=volume]:active, .keys [data-key=mute]:active { background: var(--volume-giu); }
 #pc-keys { grid-template-columns: repeat(4, 1fr); }
 /* Browser: quattro per riga, e Chiudi in fondo, lontano da OK. */
 #p-browser .keys { grid-template-columns: repeat(4, 1fr); gap: 6px; }
 #p-browser .keys button { min-height: 50px; padding: 4px 1px; font-size: 12px; line-height: 1.1; gap: 3px; }
 #p-browser .keys svg { width: 22px; height: 22px; }
 #p-browser .keys [data-key=home], #p-browser .keys [data-browser=close] { grid-column: span 2; flex-direction: row; gap: 8px; font-size: 14px; }
-#p-browser .keys [data-browser=close] { background: var(--surface); color: var(--brick); }
+#p-browser .keys [data-browser=close] { background: var(--surface); color: var(--attenti); }
 @media (min-height: 800px) { #p-browser .keys button { min-height: 60px; padding-inline: 10px; } }
 .note { color: var(--quiet); font-size: 14px; }
 
@@ -101,30 +127,31 @@ svg.r { rotate: 90deg; } svg.d { rotate: 180deg; } svg.l { rotate: -90deg; }
 #p-help small { font-size: 11px; font-weight: 400; }
 #p-help [data-key], #p-help [data-windows=copy], #p-help [data-windows=paste], #p-help [data-windows=selectAll] { background: var(--surface); color: var(--text); }
 #p-help [data-key=home] { grid-column: 1 / -1; min-height: 44px; }
-#p-help [data-windows=claude] { background: var(--accent); color: var(--text); }
-#p-help [data-repair] { background: var(--surface); color: var(--brick); }
-#p-help .keys button.sicuro { background: var(--orange); color: var(--cream); }
+#p-help [data-windows=claude] { background: var(--levetta); color: var(--su-levetta); }
+#p-help [data-repair] { background: var(--surface); color: var(--attenti); }
+#p-help .keys button.sicuro { background: var(--sicuro); color: var(--chiaro); }
 #p-help .note:empty { display: none; }
 #show-log[aria-pressed=true] { background: var(--pressed); }
 #checks, #log { list-style: none; padding: 0; display: grid; gap: 6px; font-size: 14px; user-select: text; overflow-wrap: anywhere; }
-#checks li, #log li { background: #fff; border-left: 6px solid #1f9254; border-radius: 8px; padding: 6px 10px; }
-#checks .attenzione { border-color: var(--accent); }
+#checks li, #log li { background: var(--riga); border-left: 6px solid #1f9254; border-radius: 8px; padding: 6px 10px; }
+#checks .attenzione { border-color: #f7b733; }
 #checks .errore, #log .errore { border-color: #c8321a; }
 #log li { border-color: var(--pressed); }
 #checks b, #log b { display: block; font-size: 12px; color: var(--quiet); }
 
-#touchpad { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--teal); border-radius: 22px; color: var(--cream); touch-action: none; }
+#touchpad { flex: 1; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--tasti); border-radius: 22px; color: var(--chiaro); touch-action: none; }
 #touchpad span { display: block; margin: 6px 0; }
-#touchpad.holding { background: var(--brick); }
+#touchpad.holding { background: var(--scelto); color: var(--su-scelto); }
 .clicks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 dialog { margin: 20vh auto auto; width: calc(100vw - 40px); max-width: 420px; background: var(--bg); color: var(--text); border: 1px solid var(--pressed); border-radius: 18px; padding: 18px; }
 dialog::backdrop { background: rgb(0 0 0 / .6); }
-#name-form { display: grid; gap: 12px; }
+#name-form, #link-dialog form, .scelte { display: grid; gap: 12px; }
+#link-site { overflow-wrap: anywhere; }
 
 nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 4px; background: var(--surface); border-radius: 14px; padding: 4px; }
 nav button { min-height: 44px; border-radius: 11px; color: var(--quiet); font-weight: 600; }
-nav button[aria-pressed=true] { background: var(--brick); color: var(--cream); }
+nav button[aria-pressed=true] { background: var(--scelto); color: var(--su-scelto); }
 
 /* Con la scheda del controller, o del browser, diventano quattro. */
 nav button { min-width: 0; }
@@ -132,7 +159,8 @@ nav:has([data-tab=pad]:not([hidden]), [data-tab=browser]:not([hidden])) button {
 
 /* Controller. In piedi: dorsali, croce e tasti, levette, tasti centrali. In orizzontale come un controller vero. */
 .gioco header, .gioco #composer, .gioco nav { display: none; }
-.gioco { --bg: #0b4a4c; --surface: #1c6467; --pressed: #2d7f82; --text: #fff3da; --quiet: #cfdcc9; }
+/* Gli altri stili sono già scuri: lì il controller tiene i loro colori. */
+:root:is(:not([data-stile]), [data-stile=carosello]) .gioco { --bg: #0b4a4c; --surface: #1c6467; --pressed: #2d7f82; --text: #fff3da; --quiet: #cfdcc9; }
 #p-pad {
   display: grid; gap: 10px; touch-action: none; --lato: min(44vw, 100%);
   grid-template: 'ds dd' 54px 'croce tasti' 1fr 'centro centro' auto / 1fr 1fr;
@@ -140,9 +168,9 @@ nav:has([data-tab=pad]:not([hidden]), [data-tab=browser]:not([hidden])) button {
 #p-pad:not([data-levette='0']) { grid-template: 'ds dd' 54px 'croce tasti' 1fr 'leva destra' 1fr 'centro centro' auto / 1fr 1fr; }
 .zona { touch-action: none; }
 .tasto { display: grid; place-items: center; background: var(--surface); border-radius: 14px; font-weight: 700; pointer-events: none; }
-.frontali .tasto { background: var(--orange); }
-.frontali.c .tasto { background: var(--accent); color: #3b1408; }
-.tasto.giu, .frontali .tasto.giu { background: var(--cream); color: #3b1408; }
+.frontali .tasto { background: var(--frecce); color: var(--su-frecce); }
+.frontali.c .tasto { background: var(--levetta); color: var(--su-levetta); }
+.tasto.giu, .frontali .tasto.giu { background: var(--chiaro); color: #3b1408; }
 
 .dorsali { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .dorsali.sinistri { grid-area: ds; } .dorsali.destri { grid-area: dd; }
@@ -154,14 +182,14 @@ nav:has([data-tab=pad]:not([hidden]), [data-tab=browser]:not([hidden])) button {
 .levetta ~ .levetta, .frontali.c { grid-area: destra; }
 .braccio { position: absolute; background: var(--surface); border-radius: 14px; pointer-events: none; }
 .braccio.v { inset: 0 33%; } .braccio.o { inset: 33% 0; }
-.croce::after { content: ''; position: absolute; inset: 42%; border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; }
+.croce::after { content: ''; position: absolute; inset: 42%; border-radius: 50%; background: var(--levetta); opacity: 0; pointer-events: none; }
 .croce[data-verso]:not([data-verso='']) .braccio { background: var(--pressed); }
 .croce[data-verso]:not([data-verso=''])::after { opacity: 1; }
 .croce[data-verso~=up]::after { translate: 0 -200%; } .croce[data-verso~=down]::after { translate: 0 200%; }
 .croce[data-verso~=left]::after { translate: -200% 0; } .croce[data-verso~=right]::after { translate: 200% 0; }
 .croce[data-verso='up left']::after { translate: -140% -140%; } .croce[data-verso='up right']::after { translate: 140% -140%; }
 .croce[data-verso='down left']::after { translate: -140% 140%; } .croce[data-verso='down right']::after { translate: 140% 140%; }
-.pomello { position: absolute; inset: 25%; border-radius: 50%; background: var(--accent); border: 3px solid var(--cream); pointer-events: none; }
+.pomello { position: absolute; inset: 25%; border-radius: 50%; background: var(--levetta); border: 3px solid var(--chiaro); pointer-events: none; }
 
 .frontali { grid-area: tasti; }
 .frontali .tasto { position: absolute; width: 38%; height: 38%; border-radius: 50%; font-size: 24px; }
@@ -176,7 +204,7 @@ nav:has([data-tab=pad]:not([hidden]), [data-tab=browser]:not([hidden])) button {
 .piccoli { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; min-height: 46px; }
 .piccoli .tasto { min-height: 44px; font-size: 14px; border-radius: 23px; }
 .centro button { font-size: 14px; color: var(--quiet); padding: 0 6px; }
-.centro button.sicuro { background: var(--orange); color: var(--cream); font-weight: 700; }
+.centro button.sicuro { background: var(--sicuro); color: var(--chiaro); font-weight: 700; }
 
 @media (orientation: landscape) {
   #p-pad {

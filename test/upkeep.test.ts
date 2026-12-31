@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { Connection } from '../src/main/connection.ts';
 import { Settings } from '../src/main/settings.ts';
 import { Upkeep } from '../src/main/upkeep.ts';
-import type { NetworkState } from '../src/shared/protocol.ts';
+import { STYLES, type NetworkState } from '../src/shared/protocol.ts';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -127,6 +127,10 @@ test('impostazioni: sezioni nascoste salvate, voci sconosciute ignorate', () => 
   // Lo stile di prima si chiamava così: al suo posto c'è il Carosello.
   writeFileSync(file, JSON.stringify({ style: 'primo-piano' }));
   assert.equal(new Settings(file).style, 'carosello');
+  for (const style of STYLES) {
+    new Settings(file).style = style;
+    assert.equal(new Settings(file).style, style);
+  }
 });
 
 test('rifai le liste: subito, una alla volta, anche fresche e mentre si guarda; quelle di altri e Firefox no', async () => {

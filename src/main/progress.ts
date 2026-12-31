@@ -41,8 +41,9 @@ export class Progress {
   }
 
   list(): Resume[] {
-    return this.#entries.map(({ type, id, name, image, note, video, position, duration }) => ({
-      type, id, name, image, note, video, progress: duration > 0 ? position / duration : 0,
+    return this.#entries.map(({ type, id, name, image, wide, note, video, position, duration }) => ({
+      // Le voci salvate prima della 1.7 non hanno l'immagine larga.
+      type, id, name, image, wide: wide ?? null, note, video, progress: duration > 0 ? position / duration : 0,
     }));
   }
 }

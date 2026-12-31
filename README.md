@@ -2,7 +2,7 @@
 
 App a schermo intero per il mini PC della TV, comandata dal telefono. Requisiti, regole e tappe sono in [CLAUDE.md](CLAUDE.md).
 
-**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. La 1.2, con i Giochi, è sul SOYO dallo stesso giorno: lì nove console su dieci fanno partire un gioco libero a velocità piena, i tasti arrivano e la chiusura è pulita. La PlayStation 2 aspetta il BIOS di Riccardo e non è mai stata provata; con il telefono in mano vanno fatte le prove da 23 a 27. La 1.3, con lo stile Carosello su TV e telefono, è installata lì dallo stesso giorno: si avvia e dà al telefono la pagina nuova, ma il resto è provato solo sul PC di sviluppo e vanno fatte le prove da 28 a 31. La 1.3.1 aggiunge le categorie e le fonti in comune tra Sport e Film e serie: è installata lì dallo stesso giorno, si avvia, ha convertito le fonti salvate e dà al telefono la pagina nuova; il resto è provato solo sul PC di sviluppo e vanno fatte le prove 32 e 33. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
+**Stato:** la 1.0 è sul SOYO dal 30/12/2026. La 1.1, con Firefox al posto di Edge e YouTube scelto dal telefono, è installata lì dallo stesso giorno e si avvia, ma è provata solo sul PC di sviluppo: sul SOYO vanno fatte le prove 7, 8, 12, 13, 14 e da 19 a 22. Della 1.0 sono stati provati lì TV, radio, YouTube, partite, apertura di DAZN, telecomando dal telefono, app sull'S23, spegnimento e ripartenza. La 1.2, con i Giochi, è sul SOYO dallo stesso giorno: lì nove console su dieci fanno partire un gioco libero a velocità piena, i tasti arrivano e la chiusura è pulita. La PlayStation 2 aspetta il BIOS di Riccardo e non è mai stata provata; con il telefono in mano vanno fatte le prove da 23 a 27. La 1.3, con lo stile Carosello su TV e telefono, è installata lì dallo stesso giorno: si avvia e dà al telefono la pagina nuova, ma il resto è provato solo sul PC di sviluppo e vanno fatte le prove da 28 a 31. La 1.3.1 aggiunge le categorie e le fonti in comune tra Sport e Film e serie: è installata lì dallo stesso giorno, si avvia, ha convertito le fonti salvate e dà al telefono la pagina nuova; il resto è provato solo sul PC di sviluppo e vanno fatte le prove 32 e 33. Dalla 1.4 alla 1.6.1 (guida TV, telecomando per il browser, Diagnosi, Assistenza) sono lì dal 31/12/2026, e le prove da 42 a 46 sono passate. La 1.7, con gli altri stili e la finestra privata, è provata solo sul PC di sviluppo: vanno fatte le prove da 47 a 50. Restano le altre prove della tabella qui sotto, la pagina su iPhone e l'accesso a Windows senza password (vedi SETUP-WINDOWS.md).
 
 ## Avvio sul SOYO
 
@@ -18,6 +18,21 @@ npm start
 `npm run firefox` scarica Firefox nella cartella `firefox` di Streambox, senza installarlo in Windows. Se manca, i siti si aprono nel browser normale del PC, da usare col touchpad. `npm run giochi` fa lo stesso con RetroArch ed emulatori: serve solo per la sezione Giochi.
 
 La TV mostra QR e codice. L'app usa la porta 8787; per cambiarla si imposta la variabile `STREAMBOX_PORT`.
+
+## Stili
+
+Impostazioni → Stile cambia aspetto subito, senza perdere niente, e il telefono prende gli stessi colori.
+
+| Stile | Com'è la Home |
+|---|---|
+| Carosello | Quello di partenza: menu a sinistra, file di canali e film |
+| Primo piano | Il nome di ciò che è scelto è enorme, e lo sfondo prende il colore del canale |
+| Vetrina | Dietro a tutto l'immagine del film scelto, o il logo del canale |
+| Mosaico | Le sezioni sono riquadri colorati, con dentro canali, locandine e la prossima partita |
+| Scaffale | Scuro e ordinato: tre file con i nomi sotto |
+| Televideo | Le pagine del Televideo, con i canali in elenco |
+
+I colori stanno in `src/tv/tv.css` e `src/phone/phone.css`, la disposizione della Home in `src/tv/home.ts`.
 
 ## Liste dei canali
 
@@ -60,6 +75,14 @@ Netflix, Prime Video, RaiPlay e Apple TV si aprono già sul titolo cercato; gli 
 - «Browser» nel menu apre la stessa copia in una finestra normale, senza cornice: ci si muove col touchpad. Gli accessi sono in comune. Home la chiude.
 
 Con il browser aperto, sul telefono compare la scheda **Browser**: Ricarica (F5), Schermo intero (F, o F11 se non c'è un video), pagina avanti e indietro, zoom, pagina su e giù, Chiudi. Le altre schede restano al loro posto.
+
+### Finestra privata
+
+Un collegamento condiviso dal telefono si può aprire in una finestra privata di Firefox: chiusa quella, cronologia, cookie e accessi spariscono, e nel registro c'è scritto solo «un sito». La scelta non si vede finché non la si sblocca: sul telefono, sette tocchi di fila sulla scritta in alto «Collegato come…». Da lì in poi, a ogni collegamento condiviso, il telefono chiede se aprirlo sulla TV o in una finestra privata. Altri sette tocchi la nascondono di nuovo.
+
+- Vale solo per quel telefono, e resta sbloccata anche dopo averlo riavviato. È nascosta, non protetta: chi conosce i sette tocchi la trova.
+- Serve l'app Android, perché i collegamenti si condividono da lì. uBlock e telecomando funzionano come al solito; gli accessi fatti di solito, lì non ci sono.
+- Non nasconde niente al sito, al router o a chi fornisce internet. Un file scaricato resta sul PC.
 
 ## Sport
 
@@ -180,6 +203,10 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 44 | Chiudi Claude sul SOYO, poi Assistenza → Apri Claude | Claude si apre; Torna a Streambox lo lascia aperto dietro |
 | 45 | Mentre va un canale: Assistenza → Controlla, poi Manda | «In onda» dice `d3d11va` e pochi fotogrammi persi; il messaggio arriva |
 | 46 | Assistenza → Riavvia Streambox, due tocchi | Si chiude, si riapre davanti a tutto e il telefono si ricollega da solo |
+| 47 | Impostazioni → Stile: prova Primo piano, Vetrina, Mosaico e Scaffale, e in ognuno gira la Home con le frecce | Si legge tutto da lontano, si vede sempre dove si è, e il telefono cambia colore |
+| 48 | In Vetrina passa piano da un film all'altro, poi in fretta | Lo sfondo cambia con il film e non va a scatti |
+| 49 | Telefono: sette tocchi di fila su «Collegato come…», poi da Chrome condividi una pagina con Streambox | Il telefono chiede dove aprirla; «In una finestra privata» la apre sulla TV, e il telecomando funziona |
+| 50 | Chiudi, riapri la stessa pagina in privato; poi altri sette tocchi e condividi ancora | La seconda volta il sito non si ricorda di te; alla fine si apre subito, senza domande |
 
 ## Sviluppo
 

@@ -1,5 +1,5 @@
 // Schermate, focus e tasti: la base comune a tutta l'interfaccia TV.
-import type { NavAction, TvApi } from '../shared/protocol.ts';
+import type { NavAction, Style, TvApi } from '../shared/protocol.ts';
 
 export const tv = (window as unknown as { streambox: TvApi }).streambox;
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -53,7 +53,8 @@ export function open(next: ScreenId): void {
 export const scrollStart = (first: number, index: number, visible: number, total: number) =>
   Math.max(0, Math.min(Math.max(index - visible + 2, Math.min(first, index - 1)), total - visible));
 
-export const televideo = () => document.documentElement.dataset.stile === 'televideo';
+export const style = () => document.documentElement.dataset.stile as Style;
+export const televideo = () => style() === 'televideo';
 
 export function button(label: string, click: () => void): HTMLButtonElement {
   const b = document.createElement('button');

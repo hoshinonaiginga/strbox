@@ -71,7 +71,7 @@ function parseTitle(m: Json, type: string): Title | null {
   // Con pochi voti la media non dice nulla.
   const rating = Number(m.vote_count) >= 20 ? Number(m.vote_average).toFixed(1).replace('.', ',') : '';
   return {
-    type, id: `tmdb:${String(m.id)}`, name, image: image(m.poster_path, 342),
+    type, id: `tmdb:${String(m.id)}`, name, image: image(m.poster_path, 342), wide: image(m.backdrop_path, 1280),
     note: [year, rating && `★ ${rating}`].filter(Boolean).join('  ·  '),
   };
 }
@@ -180,7 +180,6 @@ export class Tmdb {
     const genres = objects(m.genres).map((g) => text(g.name)).slice(0, 3).join(', ');
     return {
       ...title, id, video, description,
-      background: image(m.backdrop_path, 1280),
       note: [title.note, kind === 'movie' ? length(Number(m.runtime) || 0) : '', genres].filter(Boolean).join('  ·  '),
       episodes: kind === 'tv' ? await this.#episodes(path, objects(m.seasons).map((s) => Number(s.season_number)).filter((n) => n > 0), video) : [],
       offers: parseOffers(m['watch/providers'], this.#mine()),

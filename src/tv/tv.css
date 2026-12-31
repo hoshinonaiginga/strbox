@@ -24,6 +24,9 @@ body { background: #0b4a4c; color: var(--text); font-family: Archivo, 'Segoe UI'
 
 /* Animazioni: solo trasparenza e posizione, che gestisce la scheda grafica, più questo fondo a tinta unita. A schermo fermo non gira nulla. */
 #sfondo { position: fixed; inset: 0; transition: background-color .45s linear; will-change: transform; contain: strict; }
+#insegna { display: none; }
+#strisce { position: fixed; inset: 0; overflow: hidden; display: none; contain: strict; }
+#strisce i { position: absolute; }
 @keyframes sale { from { transform: translateY(4vh); opacity: 0; } }
 @keyframes appare { from { opacity: 0; } }
 @keyframes scorre { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
@@ -69,7 +72,7 @@ input:focus { box-shadow: 0 0 0 .6vh #fff; }
 .fila, .anello, #scaffali-file { transition: transform .22s var(--ease); }
 .riquadro, .riquadro:focus { flex: none; min-width: 0; padding: 0; background: none; }
 .riquadro .testo { padding: 1vh; font-size: .95rem; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
-/* Numero e nome servono solo allo stile Televideo. */
+/* Numero e nome servono solo ad alcuni stili. */
 .riquadro b, .riquadro .nome { display: none; }
 /* La cornice è una sola e scivola tra i riquadri: si muove lei, non si ridisegna la fila. */
 .anello { position: absolute; border: .7vh solid #fff; border-radius: 1.6vh; opacity: 0; will-change: transform; pointer-events: none; }
@@ -270,6 +273,139 @@ progress::-webkit-progress-value { background: #fff; }
 /* Senza rete: sta sopra a tutto, in basso, finché non torna. */
 #avviso { position: fixed; left: 0; right: 0; bottom: 0; padding: 2.4vh 5vw 5vh; background: #ffd23f; color: #141414; font-size: 1.25rem; font-weight: 600; animation: sale .42s var(--ease) backwards; }
 
+/*
+ * --- Stili a colori: tutti tranne Televideo ---
+ * Qui c'è l'impaginazione comune. Ogni stile, più sotto, dà i colori secondo il loro uso e dispone la Home:
+ *   carta: targhette dei canali; riga: righe degli elenchi; campo: caselle di testo; fuoco: ciò che è scelto;
+ *   segno: cornici, barre e voci attive; azione: il pulsante principale; velo: sfumatura sopra all'immagine di un film;
+ *   finto: targhetta senza logo; tondo e r: quanto sono arrotondati i pulsanti e tutto il resto.
+ */
+:is([data-stile=carosello], [data-stile=primopiano], [data-stile=vetrina], [data-stile=mosaico], [data-stile=scaffale]) {
+  h1 { font-size: 2.5rem; font-weight: 850; font-stretch: 118%; line-height: 1.1; }
+  .barra h1 { font-size: 2.2rem; }
+  #titoli-testo { min-width: 18.5vw; padding-inline: 1.5vw; }
+  h2 { font-weight: 750; font-stretch: 112%; }
+  button, input { border-radius: var(--tondo); }
+  button { font-weight: 600; }
+  button:focus { background: var(--fuoco); color: var(--su-fuoco); box-shadow: 0 0 0 .6vh var(--bordo-fuoco); }
+  input { background: var(--campo); color: var(--su-campo); padding-inline: 2.4vw; }
+  input::placeholder { color: var(--nota-campo); }
+  input:focus { box-shadow: 0 0 0 .9vh var(--segno); }
+  .scelta:not(:focus) { box-shadow: inset 0 0 0 .45vh var(--segno); }
+  :is([type=submit], #apri-liste, #titoli-fonti, #scheda-azioni button:only-child, #partita-servizi button, #vuoto-liste, #spegni-si):not(:focus) { background: var(--azione); color: var(--su-azione); }
+  .targa { background: var(--carta); border-radius: calc(1.6 * var(--r)); }
+  .targa.scura, .targa.testo { background: var(--scuro); color: var(--su-scuro); }
+
+
+  /* Canali: una griglia di targhette. L'altezza delle righe è anche in channels.ts. */
+  #canali { padding-bottom: 0; }
+  #canali-pieno { gap: 2.4vh; }
+  #canali-messaggio:empty, #giochi-messaggio:empty { display: none; }
+  /* Il focus sporge: queste zone gli lasciano spazio e tagliano solo quello che scorre. */
+  :is(#categorie, .gruppi, .voci, #giochi-elenco, #elenco, .elenco) { margin: -1.2vh; padding: 1.2vh; }
+  :is(#categorie, .gruppi, .voci, #giochi-elenco) button { scroll-margin: 1.2vh; }
+  #categorie .scelta:not(:focus), .gruppi .scelta:not(:focus) { box-shadow: none; background: var(--gruppo); color: var(--su-gruppo); font-weight: 750; }
+  #categorie button:focus, .gruppi button:focus { background: var(--fuoco); }
+  .due { grid-template-columns: 1fr 3.6fr; }
+  .riga { height: 19.6vh; padding: 0 2.2vh 2.2vh 0; }
+  .canale { position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 1.6vh 1.8vh 5.4vh; border-radius: calc(2.6 * var(--r)); background: var(--carta); color: var(--su-carta); }
+  .canale:focus { background: #fff; color: var(--su-carta); box-shadow: 0 0 0 1.1vh var(--segno); }
+  .canale .targa { width: 100%; height: 100%; padding: 0; background: none; border-radius: 1.2vh; }
+  .canale .targa.scura { background: var(--scuro); padding: .6vh; }
+  .canale .nome, .canale .numero { position: absolute; bottom: 1.2vh; font-size: .95rem; font-weight: 750; }
+  .canale .numero { left: 1.8vh; width: auto; color: var(--numero); }
+  .canale .nome { left: calc(1.8vh + var(--cifre, 1.6em)); right: 1.8vh; }
+  .riga:has(.stella.on) .nome, .stelle .nome { right: 5vh; }
+  .canale .targa.testo { font-size: 1.7rem; }
+  .targa.testo { background: var(--finto); color: var(--su-finto); }
+  .stella { position: absolute; right: 3.4vh; bottom: 3.1vh; width: auto; font-size: 1.2rem; color: var(--numero-stella); visibility: hidden; }
+  .stella.on, .stelle .stella { visibility: visible; }
+
+  /* Palinsesto */
+  progress::-webkit-progress-value { background: var(--segno); }
+  #canali-adesso { background: var(--fascia); border-radius: calc(2.4 * var(--r)); padding: 0 1.8vw; }
+  .canale:has(.in-onda:not(:empty)) { padding-bottom: 8.2vh; }
+  .canale:has(.in-onda:not(:empty)) .nome, .canale:has(.in-onda:not(:empty)) .numero { bottom: 4.3vh; }
+  .canale .in-onda { position: absolute; left: 1.8vh; right: 1.8vh; bottom: 1.2vh; font-size: .88rem; font-weight: 600; color: var(--nota-carta); }
+  .riga:has(.in-onda:not(:empty)) .stella { bottom: 6.2vh; }
+  #guida-nome { color: var(--segno); font-stretch: 108%; letter-spacing: -.01em; }
+  #guida-ora { color: var(--segno); }
+  .programma { border-radius: calc(2.2 * var(--r)); }
+  button.programma { background: var(--riga); color: var(--su-riga); }
+  button.programma:focus { background: var(--fuoco); color: var(--su-fuoco); }
+  button.programma:not(:focus) progress { background: var(--resta); }
+  button.programma:not(:focus) progress::-webkit-progress-value { background: var(--passato); }
+  button.programma:focus progress::-webkit-progress-value { background: var(--passato-fuoco); }
+
+  /* Film e serie */
+  .anello { border: .9vh solid var(--segno); border-radius: calc(1.6 * var(--r) + 1vh); }
+  .riquadro, .riquadro:focus { box-shadow: none; border-radius: 0; background: none; }
+  .riquadro.locandina .targa { border-radius: calc(1.6 * var(--r)); }
+  .riquadro.locandina .testo { font-size: 1.2rem; }
+  .riquadro progress { background: rgb(44 16 9 / .75); }
+  .riquadro progress::-webkit-progress-value { background: var(--segno); }
+  #titoli-nome, #scheda-nome, #link-nome, #partita-nome { font-stretch: 112%; letter-spacing: -.01em; }
+  #titoli-nome { color: var(--segno); }
+
+  /* La scheda: l'immagine del film riempie lo schermo, il testo sta a sinistra. */
+  #fondale { position: fixed; inset: 0; opacity: 0; transition: opacity .35s linear; }
+  #fondale img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+  /* Un'immagine nuova compare sopra a quella di prima. */
+  #fondale img + img { animation: appare .35s linear; }
+  #fondale::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(var(--velo)) 12%, rgb(var(--velo) / .82) 38%, transparent 72%), linear-gradient(0deg, rgb(var(--velo) / .85), transparent 34%); }
+  :is([data-schermo=scheda], [data-schermo=link], [data-schermo=video]) #fondale.pronto { opacity: 1; }
+  #scheda > *, #link > * { max-width: 88vh; }
+  #scheda { justify-content: center; }
+  #scheda-nome { font-size: 3.4rem; }
+  #scheda-nota { color: var(--segno); font-weight: 650; }
+  #scheda-trama { max-width: none; font-size: 1.05rem; }
+  #scheda-immagine { visibility: hidden; position: absolute; right: 9vw; top: 14vh; }
+  .senza-fondale #scheda-immagine { visibility: visible; }
+  #scheda-immagine .targa { width: 48vh; height: 72vh; border-radius: calc(2.4 * var(--r)); font-size: 2rem; padding: 2vh; text-align: center; }
+  #scheda-immagine .targa img { border-radius: inherit; }
+  #scheda-immagine .targa:not(.testo) { padding: 0; }
+  /* Una serie: la testa si stringe per far posto agli episodi. */
+  #scheda:has(#scheda-episodi button) {
+    justify-content: start; gap: 2.2vh; padding-bottom: 0;
+    #scheda-nome { font-size: 2.5rem; }
+    #scheda-trama { -webkit-line-clamp: 2; margin-top: .8vh; }
+    #scheda-nota { margin-top: .4vh; }
+  }
+  #scheda .voci { padding-bottom: 5vh; }
+  #scheda .voci button { padding-block: 1.3vh; scroll-margin-bottom: 5vh; }
+  #scheda .voci button, #link .voci button { background: rgb(var(--velo) / .82); color: var(--text); }
+  #scheda-dove button:not(:focus) { background: var(--surface); }
+
+  .voci button, .gioco { background: var(--riga); color: var(--su-riga); border-radius: calc(2.2 * var(--r)); font-weight: 650; }
+  .voci button:focus, #scheda .voci button:focus, #link .voci button:focus, .gioco:focus { background: var(--fuoco); color: var(--su-fuoco); }
+  .voci small { opacity: 1; color: var(--nota-riga); font-weight: 600; }
+  .voci button:focus small { color: inherit; }
+  #scheda .voci button:not(:focus) small, #link .voci button:not(:focus) small { color: var(--quiet); }
+  .ora { color: var(--ora); }
+  button:focus .ora { color: inherit; }
+  .leggero:not(.scelta, :focus) { color: var(--text); }
+  #servizi-elenco button { border-radius: calc(2.4 * var(--r)); }
+  .elenco li { background: var(--surface); border-radius: calc(2.4 * var(--r)); padding: 1vh 1.2vw; }
+  #qr-box { border-radius: calc(2.4 * var(--r)); border: 1.6vh solid var(--carta); }
+  #code:not(.message) { color: var(--segno); font-size: 3.3rem; font-weight: 850; letter-spacing: .06em; white-space: nowrap; }
+  #attesa { height: 1.2vh; }
+  #attesa div { background: var(--segno); }
+  .stato { font-weight: 600; }
+  #diagnosi-qr { border-radius: calc(2.4 * var(--r)); border: 1vh solid var(--carta); }
+  #avviso { background: #f7b733; color: #3b1408; }
+
+  /* Le icone del menu: le colora chi le usa. */
+  #apri-tv { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="3" y="5" width="18" height="12" rx="2"/%3E%3Cpath d="M8 21h8"/%3E%3C/svg%3E'); }
+  #apri-film { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="3" y="5" width="18" height="14" rx="2"/%3E%3Cpath d="M8 5v14M16 5v14M3 12h18"/%3E%3C/svg%3E'); }
+  #apri-sport { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Ccircle cx="12" cy="12" r="9"/%3E%3Cpath d="M12 8l4 3-1.5 4.5h-5L8 11zM12 3v5M20.5 9.5L16 11M17.5 19l-3-3.5M6.5 19l3-3.5M3.5 9.5L8 11"/%3E%3C/svg%3E'); }
+  #apri-youtube { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="2" y="5" width="20" height="14" rx="4"/%3E%3Cpath d="M10 9l5 3-5 3z" fill="%23000"/%3E%3C/svg%3E'); }
+  #apri-radio { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="3" y="9" width="18" height="11" rx="2"/%3E%3Cpath d="M6 9l11-5M14 13h4M14 16h4"/%3E%3Ccircle cx="8.5" cy="14.5" r="2.5"/%3E%3C/svg%3E'); }
+  #apri-giochi { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M7 7h10a5 5 0 015 5l-1 5a2.5 2.5 0 01-4.5 1L15 16H9l-1.5 2A2.5 2.5 0 013 17l-1-5a5 5 0 015-5z"/%3E%3Cpath d="M8 10v4M6 12h4M16 11v.1M18 13v.1"/%3E%3C/svg%3E'); }
+  #apri-browser { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Ccircle cx="12" cy="12" r="9"/%3E%3Cpath d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/%3E%3C/svg%3E'); }
+  #apri-impostazioni { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M4 7h10M18 7h2M4 17h2M10 17h10"/%3E%3Ccircle cx="16" cy="7" r="2"/%3E%3Ccircle cx="8" cy="17" r="2"/%3E%3C/svg%3E'); }
+  #spegni { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 3v9M6 6.5a8 8 0 1012 0"/%3E%3C/svg%3E'); }
+}
+
 /* --- Stile Carosello: colori pieni e strisce, come le sigle della TV degli anni Settanta --- */
 [data-stile=carosello] {
   --crema: #fff3da;
@@ -282,6 +418,16 @@ progress::-webkit-progress-value { background: #fff; }
   --ink: #3b1408;
   --surface: rgb(255 243 218 / .17);
 
+  --tondo: 5vh; --r: 1vh;
+  --carta: var(--crema); --su-carta: var(--ink); --nota-carta: #79482e; --numero: #b8390c; --numero-stella: #cf430d;
+  --riga: var(--crema); --su-riga: var(--ink); --nota-riga: #79482e; --ora: #b8390c;
+  --campo: var(--crema); --su-campo: var(--ink); --nota-campo: #79614a;
+  --fuoco: var(--senape); --su-fuoco: var(--ink); --bordo-fuoco: var(--crema); --segno: var(--senape);
+  --azione: var(--arancio); --su-azione: var(--crema);
+  --gruppo: rgb(0 0 0 / .24); --su-gruppo: var(--senape); --fascia: rgb(0 0 0 / .24);
+  --scuro: #2c1009; --su-scuro: var(--crema); --finto: #f5dca6; --su-finto: var(--mattone);
+  --resta: rgb(59 20 8 / .2); --passato: #cf430d; --passato-fuoco: var(--mattone); --velo: 6 48 47;
+
   #sfondo, body { background-color: var(--ottanio); }
   [data-schermo=canali] #sfondo { background-color: var(--mattone); }
   [data-schermo=canali][data-sezione=radio] #sfondo { background-color: #7a4309; }
@@ -289,10 +435,9 @@ progress::-webkit-progress-value { background: #fff; }
   [data-schermo=youtube] #sfondo { background-color: #9c2319; }
   [data-schermo=giochi] #sfondo { background-color: #56224a; }
   [data-schermo=spegnimento] #sfondo { background-color: #43210f; }
+  [data-schermo=guida] #sfondo { background-color: var(--mattone); }
 
   /* Le strisce: nella Home incorniciano canali e film, dove c'è posto fanno il sole nell'angolo. */
-  #strisce { position: fixed; inset: 0; overflow: hidden; display: none; contain: strict; }
-  #strisce i { position: absolute; }
   [data-schermo=home] #strisce {
     display: block;
     i { left: var(--da); right: 0; bottom: 0; top: var(--su); border: solid var(--colore); border-width: var(--alta) 0 0 2.8vh; border-top-left-radius: var(--curva); }
@@ -313,21 +458,7 @@ progress::-webkit-progress-value { background: #fff; }
   body:not([data-schermo=home], [data-schermo=youtube], [data-schermo=spegnimento], [data-schermo=partita], [data-schermo=video]) #strisce i { scale: .5; }
   [data-schermo=canali]:has(.riga:nth-child(9)) #strisce, [data-schermo=partite]:has(#partite-elenco > :nth-child(9)) #strisce,
   [data-schermo=giochi]:has(#giochi-elenco > :nth-child(6)) #strisce, [data-schermo=video]:has(#fondale.pronto) #strisce { display: none; }
-
-  h1 { font-size: 2.5rem; font-weight: 850; font-stretch: 118%; line-height: 1.1; }
-  .barra h1 { font-size: 2.2rem; }
-  #titoli-testo { min-width: 18.5vw; padding-inline: 1.5vw; }
-  h2 { font-weight: 750; font-stretch: 112%; }
-  button, input { border-radius: 5vh; }
-  button { font-weight: 600; }
-  button:focus { background: var(--senape); color: var(--ink); box-shadow: 0 0 0 .6vh var(--crema); }
-  input { background: var(--crema); color: var(--ink); padding-inline: 2.4vw; }
-  input::placeholder { color: #79614a; }
-  input:focus { box-shadow: 0 0 0 .9vh var(--senape); }
-  .scelta:not(:focus) { box-shadow: inset 0 0 0 .45vh var(--senape); }
-  :is([type=submit], #apri-liste, #titoli-fonti, #scheda-azioni button:only-child, #partita-servizi button, #vuoto-liste, #spegni-si):not(:focus) { background: var(--arancio); }
-  .targa { background: var(--crema); border-radius: 1.6vh; }
-  .targa.scura, .targa.testo { background: #2c1009; color: var(--crema); }
+  :is([data-schermo=guida], [data-schermo=diagnosi], [data-schermo=registro]) #strisce { display: none !important; }
 
   /* Home */
   #home .scena { left: 75vh; right: 5vw; top: 4vh; bottom: auto; height: 9.4vh; display: flex; align-items: center; gap: 1.6vw; color: var(--ink); white-space: nowrap; }
@@ -354,116 +485,203 @@ progress::-webkit-progress-value { background: #fff; }
   #file .anello { left: -1.1vh; top: -1.1vh; width: calc(var(--largo) + 2.2vh); height: calc(var(--alto) + 2.2vh); border: .9vh solid var(--senape); border-radius: 7vh 7vh 3vh 3vh; }
   #file .anello.film { width: calc(var(--film) * 2 / 3 + 2.2vh); height: calc(var(--film) + 2.2vh); border-radius: 2.6vh; }
   #home-vuota { max-width: 60vh; }
-  /* Le stesse icone in tutta la colonna, colorate da qui. */
-  #apri-tv { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="3" y="5" width="18" height="12" rx="2"/%3E%3Cpath d="M8 21h8"/%3E%3C/svg%3E'); }
-  #apri-film { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="3" y="5" width="18" height="14" rx="2"/%3E%3Cpath d="M8 5v14M16 5v14M3 12h18"/%3E%3C/svg%3E'); }
-  #apri-sport { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Ccircle cx="12" cy="12" r="9"/%3E%3Cpath d="M12 8l4 3-1.5 4.5h-5L8 11zM12 3v5M20.5 9.5L16 11M17.5 19l-3-3.5M6.5 19l3-3.5M3.5 9.5L8 11"/%3E%3C/svg%3E'); }
-  #apri-youtube { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="2" y="5" width="20" height="14" rx="4"/%3E%3Cpath d="M10 9l5 3-5 3z" fill="%23000"/%3E%3C/svg%3E'); }
-  #apri-radio { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Crect x="3" y="9" width="18" height="11" rx="2"/%3E%3Cpath d="M6 9l11-5M14 13h4M14 16h4"/%3E%3Ccircle cx="8.5" cy="14.5" r="2.5"/%3E%3C/svg%3E'); }
-  #apri-giochi { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M7 7h10a5 5 0 015 5l-1 5a2.5 2.5 0 01-4.5 1L15 16H9l-1.5 2A2.5 2.5 0 013 17l-1-5a5 5 0 015-5z"/%3E%3Cpath d="M8 10v4M6 12h4M16 11v.1M18 13v.1"/%3E%3C/svg%3E'); }
-  #apri-browser { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Ccircle cx="12" cy="12" r="9"/%3E%3Cpath d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/%3E%3C/svg%3E'); }
-  #apri-impostazioni { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M4 7h10M18 7h2M4 17h2M10 17h10"/%3E%3Ccircle cx="16" cy="7" r="2"/%3E%3Ccircle cx="8" cy="17" r="2"/%3E%3C/svg%3E'); }
-  #spegni { --icona: url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M12 3v9M6 6.5a8 8 0 1012 0"/%3E%3C/svg%3E'); }
-
-  /* Canali: una griglia di targhette. L'altezza delle righe è anche in channels.ts. */
-  #canali { padding-bottom: 0; }
-  #canali-pieno { gap: 2.4vh; }
-  #canali-messaggio:empty, #giochi-messaggio:empty { display: none; }
-  /* Il focus sporge: queste zone gli lasciano spazio e tagliano solo quello che scorre. */
-  :is(#categorie, .gruppi, .voci, #giochi-elenco, #elenco, .elenco) { margin: -1.2vh; padding: 1.2vh; }
-  :is(#categorie, .gruppi, .voci, #giochi-elenco) button { scroll-margin: 1.2vh; }
-  #categorie .scelta:not(:focus), .gruppi .scelta:not(:focus) { box-shadow: none; background: rgb(0 0 0 / .24); color: var(--senape); font-weight: 750; }
-  #categorie button:focus, .gruppi button:focus { background: var(--senape); }
-  .due { grid-template-columns: 1fr 3.6fr; }
-  .riga { height: 19.6vh; padding: 0 2.2vh 2.2vh 0; }
-  .canale { position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 1.6vh 1.8vh 5.4vh; border-radius: 2.6vh; background: var(--crema); color: var(--ink); }
-  .canale:focus { background: #fff; box-shadow: 0 0 0 1.1vh var(--senape); }
-  .canale .targa { width: 100%; height: 100%; padding: 0; background: none; border-radius: 1.2vh; }
-  .canale .targa.scura { background: #2c1009; padding: .6vh; }
-  .canale .nome, .canale .numero { position: absolute; bottom: 1.2vh; font-size: .95rem; font-weight: 750; }
-  .canale .numero { left: 1.8vh; width: auto; color: #b8390c; }
-  .canale .nome { left: calc(1.8vh + var(--cifre, 1.6em)); right: 1.8vh; }
-  .riga:has(.stella.on) .nome, .stelle .nome { right: 5vh; }
-  .canale .targa.testo { font-size: 1.7rem; }
-  .targa.testo { background: #f5dca6; color: var(--mattone); }
-  .stella { position: absolute; right: 3.4vh; bottom: 3.1vh; width: auto; font-size: 1.2rem; color: #cf430d; visibility: hidden; }
-  .stella.on, .stelle .stella { visibility: visible; }
-
-  /* Palinsesto */
-  [data-schermo=guida] #sfondo { background-color: var(--mattone); }
-  [data-schermo=guida] #strisce { display: none !important; }
-  progress::-webkit-progress-value { background: var(--senape); }
-  #canali-adesso { background: rgb(0 0 0 / .24); border-radius: 2.4vh; padding: 0 1.8vw; }
-  .canale:has(.in-onda:not(:empty)) { padding-bottom: 8.2vh; }
-  .canale:has(.in-onda:not(:empty)) .nome, .canale:has(.in-onda:not(:empty)) .numero { bottom: 4.3vh; }
-  .canale .in-onda { position: absolute; left: 1.8vh; right: 1.8vh; bottom: 1.2vh; font-size: .88rem; font-weight: 600; color: #79482e; }
-  .riga:has(.in-onda:not(:empty)) .stella { bottom: 6.2vh; }
   #home .scena:has(.in-onda) #home-nome { flex: none; max-width: 50%; }
   #home-stato.in-onda { flex: 0 1 auto; min-width: 0; }
-  #guida-nome { color: var(--senape); font-stretch: 108%; letter-spacing: -.01em; }
-  #guida-ora { color: var(--senape); }
-  .programma { border-radius: 2.2vh; }
-  button.programma { background: var(--crema); color: var(--ink); }
-  button.programma:focus { background: var(--senape); }
-  button.programma:not(:focus) progress { background: rgb(59 20 8 / .2); }
-  button.programma:not(:focus) progress::-webkit-progress-value { background: #cf430d; }
-  button.programma:focus progress::-webkit-progress-value { background: var(--mattone); }
+}
 
-  /* Film e serie */
-  .anello { border: .9vh solid var(--senape); border-radius: 2.6vh; }
-  .riquadro, .riquadro:focus { box-shadow: none; border-radius: 0; background: none; }
-  .riquadro.locandina .targa { border-radius: 1.6vh; }
-  .riquadro.locandina .testo { font-size: 1.2rem; }
-  .riquadro progress { background: rgb(44 16 9 / .75); }
-  .riquadro progress::-webkit-progress-value { background: var(--senape); }
-  #titoli-nome, #scheda-nome, #link-nome, #partita-nome { font-stretch: 112%; letter-spacing: -.01em; }
-  #titoli-nome { color: var(--senape); }
+/* --- Primo piano, Vetrina e Scaffale: menu in alto, file sotto, il nome dei canali fuori dalla targhetta --- */
+:is([data-stile=primopiano], [data-stile=vetrina], [data-stile=scaffale]) {
+  --quiet: rgb(255 255 255 / .8);
+  --surface: rgb(255 255 255 / .16);
+  --tondo: 1.2vh; --r: .7vh;
+  --carta: #fff; --su-carta: #141414; --nota-carta: var(--quiet); --numero: var(--quiet); --numero-stella: #fff;
+  --riga: rgb(255 255 255 / .14); --su-riga: #fff; --nota-riga: var(--quiet); --ora: #fff;
+  --campo: rgb(255 255 255 / .18); --su-campo: #fff; --nota-campo: rgb(255 255 255 / .8);
+  --fuoco: #fff; --su-fuoco: #141414; --bordo-fuoco: transparent; --segno: #fff;
+  --azione: rgb(255 255 255 / .28); --su-azione: #fff;
+  --gruppo: rgb(255 255 255 / .2); --su-gruppo: #fff; --fascia: rgb(0 0 0 / .22);
+  --scuro: #1b1c20; --su-scuro: #fff; --finto: #24262c; --su-finto: #fff;
+  --resta: rgb(255 255 255 / .3); --passato: #fff; --passato-fuoco: #141414;
 
-  /* La scheda: l'immagine del film riempie lo schermo, il testo sta a sinistra. */
-  #fondale { position: fixed; inset: 0; opacity: 0; transition: opacity .35s linear; }
-  #fondale img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
-  #fondale::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #06302f 12%, rgb(6 48 47 / .82) 38%, transparent 72%), linear-gradient(0deg, rgb(6 48 47 / .85), transparent 34%); }
-  :is([data-schermo=scheda], [data-schermo=link], [data-schermo=video]) #fondale.pronto { opacity: 1; }
-  #scheda > *, #link > * { max-width: 88vh; }
-  #scheda { justify-content: center; }
-  #scheda-nome { font-size: 3.4rem; }
-  #scheda-nota { color: var(--senape); font-weight: 650; }
-  #scheda-trama { max-width: none; font-size: 1.05rem; }
-  #scheda-immagine { visibility: hidden; position: absolute; right: 9vw; top: 14vh; }
-  .senza-fondale #scheda-immagine { visibility: visible; }
-  #scheda-immagine .targa { width: 48vh; height: 72vh; border-radius: 2.4vh; font-size: 2rem; padding: 2vh; text-align: center; }
-  #scheda-immagine .targa img { border-radius: inherit; }
-  #scheda-immagine .targa:not(.testo) { padding: 0; }
-  /* Una serie: la testa si stringe per far posto agli episodi. */
-  #scheda:has(#scheda-episodi button) {
-    justify-content: start; gap: 2.2vh; padding-bottom: 0;
-    #scheda-nome { font-size: 2.5rem; }
-    #scheda-trama { -webkit-line-clamp: 2; margin-top: .8vh; }
-    #scheda-nota { margin-top: .4vh; }
+  .due { gap: 2vw; }
+  .canale { padding: 0 0 5.8vh; border-radius: 0; }
+  .canale, .canale:focus { background: none; color: var(--text); box-shadow: none; }
+  .canale .targa { background: var(--carta); padding: 1.1vh; }
+  .canale .targa.testo { background: var(--finto); }
+  .canale:focus .targa { outline: .7vh solid var(--segno); outline-offset: .5vh; }
+  .canale .nome, .canale .numero { bottom: .2vh; }
+  .canale .numero { left: 0; }
+  .canale .nome { left: var(--cifre, 1.6em); right: 0; }
+  .canale:has(.in-onda:not(:empty)) { padding-bottom: 8.5vh; }
+  .canale:has(.in-onda:not(:empty)) .nome, .canale:has(.in-onda:not(:empty)) .numero { bottom: 3vh; }
+  .canale .in-onda { left: 0; right: 0; bottom: -.4vh; font-weight: 500; }
+  .riga:has(.stella.on) .nome, .stelle .nome { right: 3.4vh; }
+  .stella { right: 2.4vh; bottom: 2vh; }
+  .riga:has(.in-onda:not(:empty)) .stella { bottom: 4.8vh; }
+
+  #menu { gap: .3vw; margin-left: -1.1vw; align-items: center; animation: appare .3s linear backwards; }
+  #menu button { padding: 1.1vh 1.1vw; font-size: 1.02rem; font-weight: 600; line-height: 1.35; }
+  #menu button:focus { background: var(--fuoco); }
+  #file { position: absolute; left: 5vw; right: 0; animation: sale .42s var(--ease) backwards; }
+  #file h2 { height: 3.6vh; line-height: 3.6vh; margin-bottom: 1.6vh; }
+  #file .riquadro .targa { width: var(--largo); height: var(--alto); }
+  #file .riquadro .targa img { width: 66%; height: 70%; }
+  #file .riquadro.film { position: relative; }
+  #file .riquadro.film .targa img { width: 100%; height: 100%; object-fit: cover; }
+  .anello { border-width: .7vh; }
+  #file .anello { left: -1.3vh; top: -1.3vh; width: calc(var(--largo) + 2.6vh); height: calc(var(--alto) + 2.6vh); border-radius: calc(1.6 * var(--r) + 1.3vh); }
+  .riquadro progress { bottom: auto; top: calc(var(--alto) - 2.1vh); }
+  .locandina progress { top: auto; bottom: 1.2vh; }
+}
+/* Le ultime due voci del menu sono solo icone: il nome si legge accanto al resto quando ci si passa sopra. */
+:is([data-stile=vetrina], [data-stile=scaffale]) {
+  #menu button::before { content: ''; flex: none; width: 3.2vh; height: 3.2vh; background: currentColor; mask: var(--icona) center / contain no-repeat; }
+  #menu button { display: flex; align-items: center; gap: 1.2vh; }
+  #apri-impostazioni, #spegni { gap: 0 !important; font-size: 0 !important; }
+}
+
+/* --- Stile Primo piano: il nome di ciò che è scelto riempie lo schermo, il fondo ne prende il colore --- */
+[data-stile=primopiano] {
+  --velo: 24 22 52;
+  --tinta: 283;
+  #sfondo, body { background-color: oklch(.36 .1 var(--tinta)); }
+  body:is([data-schermo=canali], [data-schermo=guida], :has(#apri-tv:focus)) { --tinta: 258; }
+  body:is([data-schermo=titoli], [data-schermo=scheda], [data-schermo=link], :has(#apri-film:focus)) { --tinta: 310; }
+  body:is([data-schermo=canali][data-sezione=sport], [data-schermo=partite], [data-schermo=partita], :has(#apri-sport:focus)) { --tinta: 150; }
+  body:is([data-schermo=youtube], [data-schermo=spegnimento], :has(#apri-youtube:focus), :has(#spegni:focus)) { --tinta: 24; }
+  body:is([data-schermo=canali][data-sezione=radio], :has(#apri-radio:focus)) { --tinta: 55; }
+  body:is([data-schermo=giochi], :has(#apri-giochi:focus)) { --tinta: 340; }
+  body:has(#apri-browser:focus) { --tinta: 215; }
+
+  /* Il nome sta nello stesso punto nella Home e all'apertura del canale: passando dall'una all'altra resta fermo. */
+  #file { --largo: 23.4vh; --alto: 13.2vh; top: 51vh; }
+  #file section { height: 23vh; }
+  &:has(#fila-recenti[hidden]) #file { --largo: 39vh; --alto: 22vh; top: 56vh; }
+}
+
+/* --- Stile Vetrina: dietro a tutto c'è l'immagine del film, o il logo del canale --- */
+[data-stile=vetrina] {
+  --velo: 5 17 38;
+  #sfondo, body { background-color: #0b448d; }
+  #sfondo { background-image: linear-gradient(110deg, rgb(0 0 0 / .16), transparent 46%, rgb(255 255 255 / .13)); }
+  [data-schermo=home] #insegna { display: block; position: absolute; right: 5vw; top: 11vh; width: 84vh; height: 38vh; opacity: .5; }
+  #insegna img { width: 100%; height: 100%; object-fit: contain; object-position: 100% 50%; animation: appare .35s linear; }
+
+  [data-schermo=home] #fondale.pronto { opacity: 1; }
+  [data-schermo=home] #fondale img { object-position: 50% 15%; }
+  [data-schermo=home] #fondale::after { background: linear-gradient(90deg, rgb(var(--velo) / .92) 8%, rgb(var(--velo) / .6) 40%, transparent 68%), linear-gradient(0deg, rgb(var(--velo)) 22%, rgb(var(--velo) / .7) 46%, transparent 72%), linear-gradient(180deg, rgb(var(--velo) / .7), transparent 20%); }
+
+  #home .scena { top: 18vh; bottom: auto; right: 38vw; }
+  #home-nome { --scala: .62; }
+  #file { --largo: 26.7vh; --alto: 15vh; top: 50vh; display: flex; flex-direction: column; }
+  #file section { height: 22.6vh; }
+  #fila-film { order: -1; }
+  &:has(#fila-film[hidden]) #file { --largo: 39vh; --alto: 22vh; top: 60vh; }
+}
+
+/* --- Stile Scaffale: tutto in fila, col nome sotto --- */
+[data-stile=scaffale] {
+  --text: #f6f4ef;
+  --quiet: #c3c1bb;
+  --surface: #30343b;
+  --riga: #2c3036; --campo: #30343b;
+  --fuoco: #ffb02e; --su-fuoco: #231400; --segno: #ffb02e; --passato: #ffb02e; --passato-fuoco: #231400;
+  --azione: #4a505a; --gruppo: #30343b; --su-gruppo: #ffb02e; --fascia: #272a30;
+  --carta: #f2f0eb; --scuro: #353a42; --finto: #353a42; --velo: 20 21 25; --numero-stella: #ffb02e;
+  #sfondo, body { background-color: #1b1d22; }
+
+  .canale:focus .nome, #file .riquadro:focus .nome { color: var(--segno); font-weight: 750; }
+  #menu { gap: .6vw; margin-left: 0; }
+  #menu::before { content: 'Streambox'; margin-right: auto; font-size: 1.35rem; font-weight: 800; font-stretch: 112%; }
+  #menu button { padding: 1.1vh .95vw; font-size: .95rem; background: var(--surface); }
+  #menu button:not(#apri-impostazioni, #spegni)::before { display: none; }
+
+  #home .scena { bottom: 5vh; display: flex; align-items: baseline; gap: 1.6vw; white-space: nowrap; }
+  #home-nome { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-size: 1.5rem; color: var(--segno); }
+  #home-stato { margin: 0; min-width: 0; font-size: 1.1rem; }
+  #file { --largo: 23.1vh; --alto: 13vh; top: 15.4vh; }
+  #file section { margin-bottom: 2vh; }
+  #file h2 { font-size: 1.1rem; }
+  #file .riquadro { display: flex; flex-direction: column; }
+  #file .riquadro .nome { order: 1; display: block; width: var(--largo); height: 3.8vh; line-height: 3.8vh; margin-top: 1.1vh; text-align: left; font-size: .92rem; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &:has(#fila-recenti[hidden]) #file, &:has(#fila-film[hidden]) #file { --largo: 38vh; --alto: 21.4vh; }
+}
+
+/* --- Stile Mosaico: ogni sezione ha il suo colore, nella Home e quando ci si entra --- */
+[data-stile=mosaico] {
+  --quiet: rgb(255 255 255 / .88);
+  --surface: rgb(255 255 255 / .2);
+  --tondo: 2vh; --r: .9vh;
+  --carta: #fff; --su-carta: #1b1230; --nota-carta: #59506b; --numero: #b92d14; --numero-stella: #b92d14;
+  --riga: #fff; --su-riga: #1b1230; --nota-riga: #59506b; --ora: #b92d14;
+  --campo: #fff; --su-campo: #1b1230; --nota-campo: #655d76;
+  --fuoco: #ffc21a; --su-fuoco: #2b1500; --bordo-fuoco: #fff; --segno: #ffc21a;
+  --azione: rgb(0 0 0 / .3); --su-azione: #fff;
+  --gruppo: #fff; --su-gruppo: #1b1230; --fascia: rgb(0 0 0 / .2);
+  --scuro: #1b1230; --su-scuro: #fff; --finto: #e4e6fa; --su-finto: #10206b;
+  --resta: rgb(27 18 48 / .2); --passato: #b92d14; --passato-fuoco: #2b1500; --velo: 10 20 68;
+  --blu: #10206b; --tv: #dc3a19; --film: #ffc21a; --sport: #0f8548; --youtube: #d90f29; --radio: #8fd3ff; --giochi: #7a35e0;
+
+  #sfondo, body { background-color: var(--blu); }
+  :is([data-schermo=canali], [data-schermo=guida]) #sfondo { background-color: var(--tv); }
+  :is([data-schermo=canali][data-sezione=sport], [data-schermo=partite], [data-schermo=partita]) #sfondo { background-color: var(--sport); }
+  [data-schermo=canali][data-sezione=radio] #sfondo { background-color: var(--radio); }
+  [data-schermo=titoli] #sfondo { background-color: var(--film); }
+  [data-schermo=youtube] #sfondo { background-color: var(--youtube); }
+  [data-schermo=giochi] #sfondo { background-color: var(--giochi); }
+  /* Su giallo e celeste si scrive in scuro, e ciò che è scelto è scuro anche lui. */
+  [data-schermo=titoli], [data-schermo=canali][data-sezione=radio] {
+    --text: var(--scritta); --quiet: color-mix(in srgb, var(--scritta) 84%, transparent); --surface: color-mix(in srgb, var(--scritta) 14%, transparent);
+    --fuoco: var(--scritta); --su-fuoco: #fff; --segno: var(--scritta); --azione: var(--scritta); --gruppo: var(--scritta); --su-gruppo: #fff;
+    --fascia: color-mix(in srgb, var(--scritta) 12%, transparent);
   }
-  #scheda .voci { padding-bottom: 5vh; }
-  #scheda .voci button { padding-block: 1.3vh; scroll-margin-bottom: 5vh; }
-  #scheda .voci button, #link .voci button { background: rgb(6 48 47 / .82); color: var(--crema); }
-  #scheda-dove button:not(:focus) { background: var(--surface); }
+  [data-schermo=titoli] { --scritta: #2b1500; }
+  [data-schermo=canali][data-sezione=radio] { --scritta: #04264a; }
 
-  .voci button, .gioco { background: var(--crema); color: var(--ink); border-radius: 2.2vh; font-weight: 650; }
-  .voci button:focus, #scheda .voci button:focus, #link .voci button:focus, .gioco:focus { background: var(--senape); color: var(--ink); }
-  .voci small { opacity: 1; color: #79482e; font-weight: 600; }
-  .voci button:focus small { color: inherit; }
-  #scheda .voci button:not(:focus) small, #link .voci button:not(:focus) small { color: var(--quiet); }
-  .ora { color: #b8390c; }
-  button:focus .ora { color: inherit; }
-  .leggero:not(.scelta, :focus) { color: var(--crema); }
-  #servizi-elenco button { border-radius: 2.4vh; }
-  .elenco li { background: var(--surface); border-radius: 2.4vh; padding: 1vh 1.2vw; }
-  #qr-box { border-radius: 2.4vh; border: 1.6vh solid var(--crema); }
-  #code:not(.message) { color: var(--senape); font-size: 3.3rem; font-weight: 850; letter-spacing: .06em; white-space: nowrap; }
-  #attesa { height: 1.2vh; }
-  #attesa div { background: var(--senape); }
-  .stato { font-weight: 600; }
-  :is([data-schermo=diagnosi], [data-schermo=registro]) #strisce { display: none !important; }
-  #diagnosi-qr { border-radius: 2.4vh; border: 1vh solid var(--crema); }
-  #avviso { background: var(--senape); color: var(--ink); }
+  #menu { position: absolute; inset: 5vh 5vw; flex-wrap: wrap; align-content: flex-start; column-gap: 2vh; }
+  /* Va a capo dopo i primi due riquadri. */
+  #menu::before { content: ''; order: 2; flex: 0 0 100%; height: 2vh; }
+  #menu button { --su-colore: #fff; position: relative; overflow: hidden; flex: var(--parte) 1 0; order: 3; height: 23vh; display: flex; flex-direction: column; align-items: flex-start; padding: 2.4vh 2.6vh; border-radius: 2.4vh; background: var(--colore); color: var(--su-colore); font-size: 1.45rem; font-weight: 800; line-height: 1.08; text-align: left; white-space: normal; }
+  #menu button:focus { background: var(--colore); color: var(--su-colore); box-shadow: 0 0 0 .6vh var(--blu), 0 0 0 1.5vh #fff; }
+  #menu small { margin-top: .9vh; font-size: .9rem; font-weight: 600; line-height: 1.25; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  #menu button:is(#apri-tv, #apri-film) { order: 1; height: 33vh; }
+  #apri-tv { --colore: var(--tv); --parte: 5; }
+  #apri-film { --colore: var(--film); --parte: 7; }
+  #menu #apri-film, #menu #apri-film:focus { --su-colore: #2b1500; }
+  #apri-film small { max-width: 27vh; }
+  #apri-sport { --colore: var(--sport); --parte: 4; }
+  #apri-youtube { --colore: var(--youtube); --parte: 3; }
+  #apri-radio { --colore: var(--radio); --parte: 2.4; }
+  #menu #apri-radio { --su-colore: #04264a; }
+  #apri-giochi { --colore: var(--giochi); --parte: 3; }
+  &:has(#apri-tv[hidden]):has(#apri-film[hidden]) #menu button { height: 56vh; }
+  &:has(#apri-sport[hidden]):has(#apri-youtube[hidden]):has(#apri-radio[hidden]):has(#apri-giochi[hidden]) #menu button { height: 58vh; }
+  /* L'icona, grande e tenue, esce dall'angolo. */
+  :is(#apri-sport, #apri-youtube, #apri-radio, #apri-giochi)::after { content: ''; position: absolute; right: -2.5vh; bottom: -4.5vh; width: 19vh; height: 19vh; background: currentColor; opacity: .3; mask: var(--icona) center / contain no-repeat; }
+  #apri-tv::after { content: ''; position: absolute; right: 2.6vh; top: 2.4vh; width: 5.4vh; height: 5.4vh; background: currentColor; mask: var(--icona) center / contain no-repeat; }
+  .dentro { position: absolute; bottom: 2.4vh; right: 2.6vh; display: grid; grid-auto-flow: column; gap: 1.3vh; }
+  #apri-tv .dentro { left: 2.6vh; grid-auto-columns: 1fr; }
+  #apri-tv .targa { height: 11.4vh; padding: 1.4vh; font-size: .8rem; line-height: 1.1; text-align: center; }
+  #apri-film .targa { width: 18.8vh; height: 28.2vh; font-size: .95rem; padding: 1vh; text-align: center; }
+  #apri-film .targa:has(img) { padding: 0; }
+  #apri-film .targa img { object-fit: cover; }
+
+  #menu button:is(#apri-browser, #apri-impostazioni, #spegni) { --colore: #2b3fa8; --alto: calc((24vh - 2.8vh) / 3); position: absolute; right: 0; bottom: calc(var(--posto) * (var(--alto) + 1.4vh)); width: 25vh; height: var(--alto); flex-direction: row; align-items: center; gap: 1.4vh; padding: 0 2vh; border-radius: 1.8vh; font-size: .9rem; font-weight: 700; white-space: nowrap; }
+  &:has(#apri-browser[hidden]) #menu button:is(#apri-impostazioni, #spegni) { --alto: 11.3vh; }
+  :is(#apri-browser, #apri-impostazioni, #spegni)::before { content: ''; flex: none; width: 3.2vh; height: 3.2vh; background: currentColor; mask: var(--icona) center / contain no-repeat; }
+  #apri-browser { --posto: 2; }
+  #apri-impostazioni { --posto: 1; }
+  #spegni { --posto: 0; }
+
+  #home .scena { top: 64.2vh; bottom: auto; height: 5vh; display: flex; align-items: center; gap: 1.4vw; white-space: nowrap; }
+  #home-nome { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-size: 1.35rem; }
+  #home-stato { margin: 0; min-width: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; }
+  #file { --largo: 25vh; --alto: 24vh; position: absolute; left: calc(5vw - 2vh); right: calc(5vw + 25.4vh); top: 69vh; bottom: 0; padding: 2vh 0 0 2vh; overflow: clip; animation: sale .42s var(--ease) backwards; }
+  #file h2 { display: none; }
+  .fila { gap: 2vh; }
+  #file .riquadro .targa { width: var(--largo); height: var(--alto); border-radius: 2.4vh; }
+  #file .riquadro .targa img { width: 74%; height: 56%; }
+  #file .anello { left: -1.5vh; top: -1.5vh; width: calc(var(--largo) + 3vh); height: calc(var(--alto) + 3vh); border-color: #fff; border-radius: 3.6vh; }
 }
 
 /* --- Stile Televideo: fondo nero, numeri e nomi, colori pieni --- */

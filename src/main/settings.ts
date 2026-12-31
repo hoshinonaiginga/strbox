@@ -1,7 +1,7 @@
 // Scelte fatte nella schermata Impostazioni.
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { MENU_IDS, type MenuId, type Style } from '../shared/protocol.ts';
+import { MENU_IDS, STYLES, type MenuId, type Style } from '../shared/protocol.ts';
 import { log } from './log.ts';
 
 /** Legge un file JSON; se è rovinato lo mette da parte e parte da `fallback`. */
@@ -48,7 +48,7 @@ export class Settings {
   }
 
   get style(): Style {
-    return this.#saved.style === 'televideo' ? 'televideo' : 'carosello';
+    return STYLES.find((s) => s === this.#saved.style) ?? 'carosello';
   }
 
   set style(style: Style) {
