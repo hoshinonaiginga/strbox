@@ -4,7 +4,8 @@ Ogni versione con l'ultimo commit che la contiene. «Differenze» mostra tutto c
 
 | Versione | Cosa porta | Commit | Differenze |
 |---|---|---|---|
-| 1.7.0 | Altri quattro stili, telefono dello stesso colore, finestra privata (ancora da provare sul SOYO) | `main` | [1.6.1 → main](https://github.com/hoshinonaiginga/strbox/compare/18bcfaf...main) |
+| 1.7.1 | Fascia in basso sopra il video, la guida ricorda l'ora (ancora da provare sul SOYO) | `main` | [1.7.0 → main](https://github.com/hoshinonaiginga/strbox/compare/3581525...main) |
+| 1.7.0 | Altri quattro stili, telefono dello stesso colore, finestra privata | [`3581525`](https://github.com/hoshinonaiginga/strbox/tree/3581525) | [1.6.1 → 1.7.0](https://github.com/hoshinonaiginga/strbox/compare/18bcfaf...3581525) |
 | 1.6.1 | Chiudi finestra funziona anche col Blocco note di Windows 11 | [`18bcfaf`](https://github.com/hoshinonaiginga/strbox/tree/18bcfaf) | [1.6.0 → 1.6.1](https://github.com/hoshinonaiginga/strbox/compare/1d2c9e1...18bcfaf) |
 | 1.6.0 | Assistenza dal telefono: comandi di Windows, Diagnosi, riparazioni | [`1d2c9e1`](https://github.com/hoshinonaiginga/strbox/tree/1d2c9e1) | [1.5.0 → 1.6.0](https://github.com/hoshinonaiginga/strbox/compare/630ab64...1d2c9e1) |
 | 1.5.0 | Registro degli errori, Diagnosi con QR (ancora da provare sul SOYO) | [`630ab64`](https://github.com/hoshinonaiginga/strbox/tree/630ab64) | [1.4.0 → 1.5.0](https://github.com/hoshinonaiginga/strbox/compare/cbc76ff...630ab64) |

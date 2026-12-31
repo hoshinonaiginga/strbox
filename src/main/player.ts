@@ -1,5 +1,6 @@
 // Canale, radio o film in onda: apertura, cambio, errori. Non resta mai fermo su uno schermo nero.
-import type { NavAction, PlayerInfo } from '../shared/protocol.ts';
+import type { NavAction, PlayerInfo, Programme, Style } from '../shared/protocol.ts';
+import { banner, SCREEN, type Banner } from './banner.ts';
 import { log, logSeldom } from './log.ts';
 import { MpvMissing, type MpvEvent, type MpvLike } from './mpv.ts';
 
@@ -38,6 +39,9 @@ const TIMES: PlayerTimes = { start: 15_000, filmStart: 30_000, stall: 20_000, za
 const SEEK_SECONDS = 10;
 /** mpv spiega perché non riesce ad aprire un canale un attimo dopo aver detto che non ci riesce. */
 const WHY_MS = 300;
+/** Quanto resta la fascia sopra il video; con il programma c'è di più da leggere. */
+const BANNER_MS = { short: 3000, long: 5000 };
+const OVERLAY = 1;
 
 /** Un messaggio di mpv tradotto in un motivo, o null se non lo è. */
 export function whyFrom(text: string): string | null {
@@ -55,6 +59,15 @@ export function whyFrom(text: string): string | null {
 
 /** mpv scrive nomi di server che la pulizia del registro, da sola, non riconoscerebbe. */
 const hideHosts = (text: string) => text.replace(/\b(?:[\w-]+\.)+(?!(?:dll|so|exe)\b)[a-z]{2,}\b|\b\d+(?:\.\d+){3}\b/gi, '[server]');
+interface Track { type: string; id: number; lang?: string; title?: string }
+const LANGUAGES = new Intl.DisplayNames('it', { type: 'language' });
+function language({ id, lang, title }: Track): string {
+  try {
+    if (lang && lang !== 'und') return LANGUAGES.of(lang) ?? lang;
+  } catch { /* non è un codice di lingua */ }
+  return title || lang || String(id);
+}
+
 /** Dei film non si segna quale. */
 const label = (item: Playable) => (item.kind === 'film' ? 'Film' : item.name);
 
@@ -67,6 +80,7 @@ export class Player {
   #step = 0;
   #active = false;
   #playing = false;
+  #seeking = false;
   /** Brano o programma annunciato dalla radio. */
   #title: string | null = null;
   /** Cresce a ogni apertura: le risposte di quelle superate si ignorano. */
@@ -82,10 +96,13 @@ export class Player {
   #zapTimer: NodeJS.Timeout | undefined;
   #seenTimer: NodeJS.Timeout | undefined;
   #progressTimer: NodeJS.Timeout | undefined;
+  /** C'è finché la fascia è sullo schermo. */
+  #bannerTimer: NodeJS.Timeout | undefined;
   /** Canale guardato abbastanza a lungo da contare come visto. */
   onSeen: (id: string) => void = () => {};
-  /** Cosa c'è in onda su un canale, da scrivere sotto al suo nome. */
-  about: (id: string) => string | null = () => null;
+  /** Cosa c'è adesso e dopo su un canale, da scrivere nella fascia. */
+  about: (id: string) => { now?: Programme; next?: Programme } | null = () => null;
+  look: () => Style = () => 'carosello';
   /** A che punto è il film, in secondi; `duration` è 0 se non si conosce. Alla fine arriva `position` uguale a `duration`. */
   onProgress: (id: string, position: number, duration: number) => void = () => {};
 
@@ -119,11 +136,11 @@ export class Player {
     if (!this.#active) return;
     if (this.channel?.kind === 'film' && this.#playing) {
       switch (action) {
-        case 'left': this.#send(['osd-msg-bar', 'seek', -SEEK_SECONDS]); return;
-        case 'right': this.#send(['osd-msg-bar', 'seek', SEEK_SECONDS]); return;
-        case 'up': this.#send(['osd-msg', 'cycle', 'audio']); return;
-        case 'down': this.#send(['osd-msg', 'cycle', 'sub']); return;
-        case 'ok': this.#send(['osd-msg-bar', 'cycle', 'pause']); return;
+        case 'left': this.#seek(-SEEK_SECONDS); return;
+        case 'right': this.#seek(SEEK_SECONDS); return;
+        case 'up': this.#send(['no-osd', 'cycle', 'audio']); void this.#showTrack('audio'); return;
+        case 'down': this.#send(['no-osd', 'cycle', 'sub']); void this.#showTrack('sub'); return;
+        case 'ok': case 'playPause': this.#send(['no-osd', 'cycle', 'pause']); void this.#showFilm(); return;
       }
     }
     switch (action) {
@@ -133,6 +150,13 @@ export class Player {
       case 'ok': this.#showName(); break;
       case 'playPause': if (this.#playing) this.#send(['cycle', 'pause']); break;
     }
+  }
+
+  /** Solo a spostamento finito mpv sa dire dov'è: la fascia compare subito e poi si corregge. */
+  #seek(seconds: number): void {
+    this.#seeking = true;
+    this.#send(['no-osd', 'seek', seconds]);
+    void this.#showFilm();
   }
 
   #zap(step: number): void {
@@ -155,7 +179,7 @@ export class Player {
     this.#clearTimers();
     const attempt = ++this.#attempt;
     const film = channel.kind === 'film';
-    this.#playing = false;
+    this.#playing = this.#seeking = false;
     this.#title = null;
     this.#entry = null;
     this.#hint = { why: null };
@@ -174,7 +198,6 @@ export class Player {
       await this.#mpv.command(['loadfile', channel.url, 'replace'], (data) => {
         if (attempt === this.#attempt) this.#entry = (data as { playlist_entry_id?: number } | null)?.playlist_entry_id ?? null;
       });
-      this.#showName();
     })().catch((error: unknown) => {
       if (attempt !== this.#attempt) return;
       if (error instanceof MpvMissing) this.#fail('Manca mpv, il programma che riproduce i video.', 'manca mpv', false);
@@ -197,10 +220,15 @@ export class Player {
     const name = this.channel?.name;
     switch (e.event) {
       case 'playback-restart':
+        if (this.#playing && this.#seeking) {
+          this.#seeking = false;
+          void this.#showFilm();
+        }
         if (this.#started !== this.#entry || this.#playing) break;
         clearTimeout(this.#startTimer);
         this.#playing = true;
         if (this.channel?.kind === 'film') this.#filmStarted(this.channel);
+        this.#showName();
         this.#seenTimer = setTimeout(() => { if (this.channel) this.onSeen(this.channel.id); }, this.#times.seen);
         this.#notify();
         if (this.channel) void this.#logDecoder(label(this.channel));
@@ -247,7 +275,12 @@ export class Player {
     if (stopMpv && this.#playing && this.channel?.kind === 'film') void this.#markProgress(this.channel);
     this.#active = this.#playing = false;
     this.#entry = null;
-    if (stopMpv) this.#send(['stop']);
+    if (stopMpv) {
+      this.#hideBanner();
+      this.#send(['stop']);
+    }
+    clearTimeout(this.#bannerTimer);
+    this.#bannerTimer = undefined;
     this.#onChange({ channel: null, playing: false, step: 0, lastId, error, finished });
   }
 
@@ -259,14 +292,55 @@ export class Player {
     });
   }
 
+  /** Senza finestra del video, come con la radio, la fascia non si vede: il nome lo mostra già la nostra schermata. */
   #showName(): void {
-    // Senza finestra video il comando non fa nulla: il nome lo mostra già la nostra schermata.
-    if (!this.channel) return;
-    const film = this.channel.kind === 'film';
-    const about = film ? null : this.about(this.channel.id);
-    const text = `${film ? '' : `${this.#index + 1}  `}${this.channel.name}${about ? `\n${about}` : ''}`;
-    // C'è di più da leggere: resta di più.
-    this.#send(['show-text', text.replaceAll('$', () => '$$'), about ? 5000 : 3000]);
+    const { channel } = this;
+    if (!channel) return;
+    if (channel.kind === 'film') { this.#show({ name: channel.name }); return; }
+    const { now, next } = this.about(channel.id) ?? {};
+    const time = (ms: number) => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    this.#show({
+      name: `${this.#index + 1}   ${channel.name}`,
+      ...(now && { title: now.title, progress: { done: (Date.now() - now.start) / (now.end - now.start), from: time(now.start), to: time(now.end) } }),
+      ...(next && { next: { when: `Dopo, alle ${time(next.start)}`, title: next.title } }),
+    });
+  }
+
+  /** A che punto è il film, dopo uno spostamento o una pausa. */
+  async #showFilm(): Promise<void> {
+    const film = this.channel!;
+    const get = (name: string) => this.#mpv.command(['get_property', name]).catch(() => null);
+    const [position, duration, paused] = await Promise.all(['time-pos', 'duration', 'pause'].map(get));
+    if (this.channel !== film || !this.#playing) return;
+    const time = (s: number) => `${Math.floor(s / 3600)}:${new Date(s * 1000).toISOString().slice(14, 19)}`;
+    const known = typeof position === 'number' && typeof duration === 'number' && duration > 0;
+    this.#show({
+      name: `${film.name}${paused ? ' · In pausa' : ''}`,
+      ...(known && { progress: { done: position / duration, from: time(Math.max(0, position)), to: time(duration) } }),
+    });
+  }
+
+  /** La lingua appena scelta per l'audio o per i sottotitoli. */
+  async #showTrack(type: 'audio' | 'sub'): Promise<void> {
+    const film = this.channel!;
+    const get = (name: string) => this.#mpv.command(['get_property', name]).catch(() => null);
+    const [id, tracks] = await Promise.all([get(type === 'audio' ? 'aid' : 'sid'), get('track-list')]);
+    if (this.channel !== film || !this.#playing) return;
+    const track = (Array.isArray(tracks) ? tracks : []).find((t: Track) => t.type === type && t.id === id) as Track | undefined;
+    this.#show({ name: `${type === 'audio' ? 'Audio' : 'Sottotitoli'}: ${track ? language(track) : 'nessuno'}` });
+  }
+
+  #show(b: Banner): void {
+    clearTimeout(this.#bannerTimer);
+    this.#send(['osd-overlay', OVERLAY, 'ass-events', banner(b, this.look()), ...SCREEN]);
+    this.#bannerTimer = setTimeout(() => this.#hideBanner(), b.title || b.next ? BANNER_MS.long : BANNER_MS.short);
+  }
+
+  #hideBanner(): void {
+    if (!this.#bannerTimer) return;
+    clearTimeout(this.#bannerTimer);
+    this.#bannerTimer = undefined;
+    this.#send(['osd-overlay', OVERLAY, 'none', '']);
   }
 
   #filmStarted(film: Playable): void {

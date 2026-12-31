@@ -42,7 +42,7 @@ Alcuni canali si aprono solo se il programma si presenta in un certo modo. Le li
 
 ### Guida TV
 
-Sotto ogni canale c'è il programma in onda, e TV → Guida mostra adesso e dopo per tutti: su e giù cambiano canale, sinistra e destra l'ora, OK apre il canale. Con OK mentre si guarda, sopra il video compare «Adesso» e «Dopo».
+Sotto ogni canale c'è il programma in onda, e TV → Guida mostra adesso e dopo per tutti: su e giù cambiano canale, sinistra e destra l'ora, OK apre il canale. Con OK mentre si guarda compare in basso una fascia con il programma in onda, a che punto è e quello dopo. La stessa fascia si vede all'inizio di ogni canale e, nei film, quando ci si sposta, si mette in pausa o si cambia lingua.
 
 Il palinsesto viene da due raccolte pubbliche, iptv-epg.org e, per i canali che mancano, epgshare01.online: si riscarica ogni sei ore e ne resta una copia (`palinsesto.json` nella cartella dati) per quando internet manca. Vale per le liste in cui c'è Rai 1 e si abbina per nome: chi non si riconosce con certezza, come quasi tutte le TV locali, resta senza.
 
@@ -190,8 +190,8 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 31 | Telefono, scheda Tasti: usa la croce senza guardarla | Le quattro frecce e OK si prendono al primo colpo |
 | 32 | Film e serie: su dalle locandine, scegli una categoria, poi cerca un titolo | Solo titoli di quella categoria |
 | 33 | Sport → La tua fonte → Fonti: su una fonte dei film premi «Usa anche qui» | Compare in tutte e due le sezioni; Rimuovi la toglie solo da lì |
-| 34 | TV → Guida: giù di qualche canale, destra due volte, OK | Titoli e orari giusti; si apre il canale scelto; Indietro torna lì |
-| 35 | Mentre guardi Rai 1 premi OK | Sopra il video, il programma di adesso e quello dopo |
+| 34 | TV → Guida: giù di qualche canale, destra due volte, OK | Titoli e orari giusti; si apre il canale scelto, con quello che c'è adesso; Indietro torna alla stessa ora della guida |
+| 35 | Mentre guardi Rai 1 premi OK; poi, in un film, destra e OK | In basso una fascia con il programma di adesso e quello dopo; nel film, a che punto è |
 | 36 | Apri Browser: usa Ricarica, Zoom, Pagina giù, Pagina indietro dalla scheda Browser | Fanno quello che dicono; Chiudi torna a Streambox |
 | 37 | YouTube: apri un video, premi Schermo intero due volte, poi lascialo andare tre minuti | Si riduce e si ingrandisce; non si ferma |
 | 38 | Impostazioni → Diagnosi | Tutto verde, o un motivo comprensibile per ciò che non lo è |

@@ -59,7 +59,9 @@ await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, fo
   });
 
   await step('Guida TV: righe allineate alla stessa ora, avanti e indietro, mai due focus', async () => {
-    await tv.evaluate(() => document.querySelector('#apri-guida').focus());
+    // Dalla casella di ricerca, con le frecce come dal divano.
+    await key('right');
+    await focusIs('Guida');
     await key('ok');
     await lineIs('Rai 1');
     await textIs('guida-ora', 'Adesso');
@@ -96,6 +98,16 @@ await bench({ port: 8811, pages }, async ({ app, tv, phone, step, wait, shot, fo
     await textIs('video-titolo', 'L\'Eredità, fino alle').catch(async () => { throw new Error(await tv.locator('#video').innerHTML()); });
     await key('back');
     await lineIs('Rai 1');
+    await key('right');
+    await textIs('guida-nome', 'Tg1');
+    await key('ok');
+    await onAir('Rai 1');
+    await key('back');
+    await lineIs('Rai 1');
+    await textIs('guida-nome', 'Tg1');
+    await textIs('guida-nota', 'Rai 1 · Alle');
+    await key('left');
+    await textIs('guida-ora', 'Adesso');
     for (let i = 0; i < 3; i++) await key('down');
     await lineIs('La7');
     await key('ok');

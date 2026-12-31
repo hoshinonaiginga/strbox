@@ -182,11 +182,13 @@ onShow((screen) => {
   focusRow(index);
 });
 
-/** Fine di un canale aperto da qui: si torna sull'ultimo guardato. */
+/** Fine di un canale aperto da qui: si torna dov'era la guida, o su quello che c'è adesso se nel frattempo si è cambiato canale. */
 export function backToListings(lastId: string | null, error: string | null): void {
   const i = channels.findIndex((c) => c.id === lastId);
-  if (i >= 0) index = i;
-  from = null;
+  if (i >= 0 && i !== index) {
+    index = i;
+    from = null;
+  }
   show('guida');
   message.textContent = error ?? '';
 }

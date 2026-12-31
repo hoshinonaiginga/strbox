@@ -168,16 +168,12 @@ export class TvGuide {
     return channels.length ? { channels: channels.filter((c) => this.#saved.listings[c.key]).length, at: this.#saved.at } : null;
   }
 
-  /** Adesso e dopo, da scrivere sopra il video. */
-  line(id: string, now = Date.now()): string | null {
+  /** Adesso e dopo su un canale; null se non se ne sa nulla. */
+  onAir(id: string, now = Date.now()): { now?: Programme; next?: Programme } | null {
     const key = italian(this.#channels()).find((c) => c.id === id)?.key;
-    const list = key ? this.#saved.listings[key]?.filter((p) => p.end > now) : undefined;
-    const [first, second] = list ?? [];
+    const [first, second] = (key && this.#saved.listings[key]?.filter((p) => p.end > now)) || [];
     if (!first) return null;
-    const time = (p: Programme) => new Date(p.start).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-    const next = (p: Programme) => `Dopo ${time(p)}: ${p.title}`;
-    if (first.start > now) return next(first);
-    return `Adesso: ${first.title}${second ? `\n${next(second)}` : ''}`;
+    return first.start > now ? { next: first } : { now: first, next: second };
   }
 
   /** La lista dei canali è cambiata: si avvisa solo se cambia chi ha il palinsesto, non per una stella. */

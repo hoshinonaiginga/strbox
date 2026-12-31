@@ -26,6 +26,8 @@ class FakeMpv implements MpvLike {
     return args[0] === 'get_property' ? this.values[args[1] as string] ?? null : null;
   }
   quit() {}
+  /** L'ultima fascia mandata sopra il video; vuota se è stata tolta. */
+  banner = () => String(this.sent.findLast((a) => a[0] === 'osd-overlay')?.[3] ?? '');
   loaded = () => this.sent.filter((a) => a[0] === 'loadfile').map((a) => a[1]);
 }
 
@@ -157,11 +159,27 @@ test('film: frecce spostano, lingua e sottotitoli, ripresa, punto segnato, fine 
   assert.equal(mpv.loaded().length, 1, 'un film solo non si cambia');
   mpv.onEvent({ event: 'playback-restart' });
   assert.ok(mpv.sent.some((a) => a[0] === 'sub-add'));
+  mpv.sent = [];
   for (const k of ['left', 'right', 'up', 'down', 'ok'] as const) player.key(k);
-  assert.deepEqual(mpv.sent.slice(-5).map((a) => a.slice(1)), [['seek', -10], ['seek', 10], ['cycle', 'audio'], ['cycle', 'sub'], ['cycle', 'pause']]);
-  mpv.values = { 'time-pos': 80, duration: 90 };
+  assert.deepEqual(mpv.sent.filter((a) => a[0] === 'no-osd').map((a) => a.slice(1)), [['seek', -10], ['seek', 10], ['cycle', 'audio'], ['cycle', 'sub'], ['cycle', 'pause']]);
+  mpv.values = { 'time-pos': 80, duration: 90, pause: true, sid: 2, 'track-list': [{ type: 'audio', id: 2, lang: 'eng' }, { type: 'sub', id: 2, lang: 'ita' }] };
+  player.key('ok');
+  await tick();
+  assert.match(mpv.banner(), /film · In pausa.*0:01:20.*0:01:30/s);
+  player.key('right');
+  await tick();
+  mpv.values = { ...mpv.values, 'time-pos': 85, pause: false };
+  mpv.onEvent({ event: 'playback-restart' });
+  await tick();
+  assert.match(mpv.banner(), /film\n.*0:01:25/s, 'a spostamento finito il punto è quello nuovo');
+  player.key('down');
+  await tick();
+  assert.match(mpv.banner(), /Sottotitoli: italiano$/);
+  player.key('up');
+  await tick();
+  assert.match(mpv.banner(), /Audio: nessuno$/);
   await tick(30);
-  assert.deepEqual(marks[0], [80, 90]);
+  assert.deepEqual(marks[0], [85, 90]);
   mpv.onEvent({ event: 'end-file', playlist_entry_id: 1, reason: 'eof' });
   assert.deepEqual([last().channel, last().error, last().finished], [null, null, true]);
   assert.deepEqual(marks.at(-1), [1, 1]);
@@ -194,4 +212,20 @@ test('come va il video: dati di quello che è in onda, niente se non c\'è; dei 
   mpv.onEvent({ event: 'playback-restart' });
   assert.equal(await player.vitals(), 'Film: solo audio, 5 secondi di scorta');
   player.stop();
+});
+
+test('fascia sopra il video: compare a canale partito e con OK, poi si toglie; mai comandi dai titoli', async () => {
+  const { mpv, player } = setup();
+  const now = Date.now();
+  const programme = (title: string, start: number) => ({ start: now + start, end: now + start + 60_000, title, note: '', description: '' });
+  player.about = (id) => (id === 'uno' ? { now: programme('Un {\\an8}titolo 🎬', -30_000), next: programme('Poi', 30_000) } : null);
+  player.play(queue, 0);
+  await tick();
+  assert.equal(mpv.banner(), '', 'non prima dell\'immagine');
+  mpv.onEvent({ event: 'playback-restart' });
+  assert.match(mpv.banner(), /1 {3}uno.*Un \\\{\\\u2060an8}titolo\n.*Dopo, alle \d\d:\d\d\n.*Poi$/s);
+  player.key('up');
+  assert.match(mpv.banner(), /2 {3}due$/, 'di questo non si conosce il programma');
+  player.key('back');
+  assert.deepEqual(mpv.sent.slice(-2), [['osd-overlay', 1, 'none', ''], ['stop']]);
 });

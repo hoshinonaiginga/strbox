@@ -148,7 +148,8 @@ async function run(): Promise<void> {
     if (info.error) void connection.check();
     server.broadcastState();
   });
-  player.about = (id) => guide.line(id);
+  player.about = (id) => guide.onAir(id);
+  player.look = () => settings.style;
   player.onSeen = (id) => { if (library.find([id]).length > 0) library.addRecent(id); };
   let film: { title: Title; video: string; next: string | null } | null = null;
   player.onProgress = (id, position, duration) => { if (film?.video === id) progress.mark(film.title, id, position, duration, film.next); };
