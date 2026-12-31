@@ -151,7 +151,7 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 
 ## App per il telefono
 
-`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV si sceglie un campo, usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller, apre sulla TV i collegamenti condivisi dalle altre app e, dalla versione 5, manda la Diagnosi con WhatsApp o quello che si vuole. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
+`android/crea.sh` crea `android/Streambox.apk` (servono Java e due pacchetti dell'SDK Android, spiegati nel file). È la stessa pagina del browser, e in più trova da sola la TV, apre la tastiera quando sulla TV ci si ferma su un campo, o si preme OK sopra (passandoci con le frecce no), usa i tasti del volume del telefono per il volume della TV, si mette in orizzontale quando fa da controller, apre sulla TV i collegamenti condivisi dalle altre app e, dalla versione 5, manda la Diagnosi con WhatsApp o quello che si vuole. Per aggiornarla serve sempre la stessa `android/chiave.jks`, che non va in git: senza, l'app va tolta e installata da capo.
 
 ## Prove pratiche
 
@@ -174,7 +174,7 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 15 | Guarda un episodio fino in fondo | Parte da solo quello dopo |
 | 16 | Sport: scegli una partita, segui una squadra | Orari giusti; la squadra compare in «Le tue squadre» |
 | 17 | Home → Spegni → Spegni | Il SOYO si spegne entro pochi secondi |
-| 18 | Impostazioni → Windows → Chiudi Streambox | Compare il desktop di Windows |
+| 18 | Impostazioni → Windows → Chiudi Streambox, due OK | Al primo chiede conferma, al secondo compare il desktop di Windows |
 | 19 | Dall'app di YouTube: un video → Condividi → Streambox | Il video parte sulla TV a schermo intero, senza pubblicità |
 | 20 | Mentre va, condividine un altro; poi Indietro due volte | Parte il secondo; Indietro torna al primo, poi a Streambox |
 | 21 | Condividi un video con Streambox chiuso sul telefono da un po' | L'app si apre, si collega e il video parte |
@@ -207,11 +207,16 @@ A chi guarda senza account YouTube a volte manda solo il primo minuto e poi scri
 | 48 | In Vetrina passa piano da un film all'altro, poi in fretta | Lo sfondo cambia con il film e non va a scatti |
 | 49 | Telefono: sette tocchi di fila su «Collegato come…», poi da Chrome condividi una pagina con Streambox | Il telefono chiede dove aprirla; «In una finestra privata» la apre sulla TV, e il telecomando funziona |
 | 50 | Chiudi, riapri la stessa pagina in privato; poi altri sette tocchi e condividi ancora | La seconda volta il sito non si ricorda di te; alla fine si apre subito, senza domande |
+| 51 | TV → su, destra: passa sulla ricerca e vai su Guida. Poi torna sulla ricerca e premi OK | Passando la tastiera del telefono non si apre; con OK sì |
+| 52 | Cerca un canale, OK, poi Indietro | Tornano tutti i canali, e sei su quello trovato; un altro Indietro porta alla Home |
+| 53 | Usa i tasti senza guardare il telefono, poi stacca il Wi-Fi del telefono e riprova | A ogni tasto una vibrazione leggera; senza collegamento niente |
+| 54 | Impostazioni → Liste → Canali TV: OK una volta su Rimuovi, poi spostati | Chiede «Sicuro?» e spostandoti non toglie niente |
 
 ## Sviluppo
 
 - `npm run typecheck` controlla i tipi, `npm test` esegue i test veloci.
 - `test/e2e-giochi.mjs` prova la sezione Giochi con RetroArch vero e giochi liberi; come si lancia è scritto nel file.
+- `test/e2e-divano.mjs` prova che un tasto premuto per sbaglio non faccia danni e quando si apre la tastiera del telefono.
 - `npm run test:e2e` prova l'app vera con mpv, un telefono simulato e canali, add-on e siti finti creati al momento; richiede Playwright, mpv, ffmpeg e Firefox ESR (`STREAMBOX_BROWSER` dice dov'è), che non sono tra le dipendenze.
 
 | Cartella | Contenuto |

@@ -232,10 +232,21 @@ secret.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDe
 const nativeApp = (window as { StreamboxApp?: { keyboard(show: boolean): void; game?(on: boolean): void; share?(text: string): void; bars?(color: string, light: boolean): void } }).StreamboxApp;
 
 function nativeKeyboard(show: boolean): void {
+  clearTimeout(keyboardTimer);
   if (!nativeApp) return;
   if (show) box.focus();
   else box.blur();
   nativeApp.keyboard(show);
+}
+
+/** Con le frecce si passa sopra una casella per andare altrove: la tastiera si apre solo se ci si ferma. */
+const STOPPED_MS = 700;
+let keyboardTimer: number | undefined;
+let lastArrow = -Infinity;
+function fieldOpened(): void {
+  clearTimeout(keyboardTimer);
+  if (performance.now() - lastArrow > STOPPED_MS) nativeKeyboard(true);
+  else keyboardTimer = window.setTimeout(() => nativeKeyboard(true), STOPPED_MS);
 }
 
 /** Dopo Esegui e Cerca si scrive: la casella si prepara appena la finestra di Windows è davanti. */
@@ -345,7 +356,8 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
       : s.watching.kind === 'diretta' ? `${s.watching.name}: su e giù cambiano canale`
         : `${s.watching.name}: sinistra e destra spostano di 10 secondi, su cambia lingua, giù i sottotitoli`;
   }
-  if (opened || closed) nativeKeyboard(opened);
+  if (opened) fieldOpened();
+  else if (closed) nativeKeyboard(false);
   sendButton.textContent = mode === 'pc' ? 'Invia' : 'OK';
   for (const b of document.querySelectorAll<HTMLButtonElement>('#pc-keys button, #p-help [data-key]:not([data-key=home])')) b.disabled = mode !== 'pc' || s.page !== null;
   help.setWindow(mode === 'pc');
@@ -354,6 +366,8 @@ function applyState(s: Extract<ServerMessage, { t: 'state' }>): void {
 }
 
 function updateSendButton(): void {
+  // Senza niente da scrivere resta un solo OK, quello tra le frecce.
+  sendButton.classList.toggle('via', mode === 'none');
   sendButton.disabled = !ready || mode === 'none' || pending !== null;
 }
 
@@ -428,8 +442,10 @@ document.addEventListener('mousedown', (e) => {
 // --- Tasti ---
 
 let repeatTimer: number | undefined;
+const ARROWS: Key[] = ['up', 'down', 'left', 'right'];
 
 function pressKey(key: Key): boolean {
+  if (ARROWS.includes(key)) lastArrow = performance.now();
   return ready && send({ t: 'key', key });
 }
 
@@ -444,10 +460,16 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-key], [
   const press = () => (key ? pressKey(key) : pressBrowser(browser!));
   // Una pagina è un salto più grande di una freccia: tenendo premuto si va più piano.
   const every = key ? 120 : 400;
+  /** OK su una casella vuota della TV vuol dire «voglio scrivere»: apre la tastiera, e lo può fare solo il tocco intero. */
+  let toWrite = false;
   button.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     stopRepeat();
-    if (!press() || !('repeat' in button.dataset)) return;
+    toWrite = key === 'ok' && ready && mode === 'field' && !box.value;
+    const sent = toWrite || press();
+    // Senza guardare il telefono si sente che il tasto è partito; prima del primo tocco il browser non lo permette.
+    if (sent && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10);
+    if (toWrite || !sent || !('repeat' in button.dataset)) return;
     const again = () => {
       if (press()) repeatTimer = window.setTimeout(again, every);
     };
@@ -455,7 +477,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-key], [
   });
   for (const type of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(type, stopRepeat);
   // Attivazione senza dito (lettore di schermo, tastiera): nessun pointerdown prima.
-  button.addEventListener('click', (e) => { if (e.detail === 0) press(); });
+  button.addEventListener('click', (e) => {
+    if (e.detail === 0) press();
+    else if (toWrite) { box.focus(); nativeKeyboard(true); }
+    toWrite = false;
+  });
 }
 document.addEventListener('visibilitychange', stopRepeat);
 document.addEventListener('contextmenu', (e) => { if (!(e.target as Element).matches('input, textarea')) e.preventDefault(); });

@@ -239,6 +239,9 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await focusIs('Rimuovi');
       await shot(tv, 'tv-fonti-sport');
       await key('ok');
+      await focusIs('Sicuro? Premi ancora OK');
+      await phone.waitForTimeout(450);
+      await key('ok');
       await focusIs('Usa anche qui');
       await goTo('apri-film');
       await focusIs('riquadro Film 1');
@@ -415,6 +418,9 @@ await bench({ port: part === 'altro' ? 8901 : 8900, pages, env: (site) => ({ STR
       await focusOn('#titoli-fonti');
       await key('ok');
       await tv.evaluate(() => document.querySelector('[data-source="tmdb"]').focus());
+      await key('ok');
+      await focusIs('Sicuro? Premi ancora OK');
+      await phone.waitForTimeout(450);
       await key('ok');
       await wait(async () => !(await tv.locator('#fonti-elenco').innerText()).includes('TMDB'), 'TMDB tolto');
     });

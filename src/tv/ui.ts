@@ -64,6 +64,22 @@ export function button(label: string, click: () => void): HTMLButtonElement {
   return b;
 }
 
+export const SURE = 'Sicuro? Premi ancora OK';
+/** Due OK attaccati sono uno solo premuto male. */
+const DOUBLE_MS = 400;
+/** Per i pulsanti che cancellano o chiudono: il primo OK chiede, il secondo fa. Spostandosi la domanda sparisce. */
+export function careful(label: string, question: string, act: () => void): HTMLButtonElement {
+  let asked = 0;
+  const b = button(label, () => {
+    if (!asked) {
+      asked = performance.now();
+      b.textContent = question;
+    } else if (performance.now() - asked > DOUBLE_MS) act();
+  });
+  b.addEventListener('blur', () => { asked = 0; b.textContent = label; });
+  return b;
+}
+
 /** Elemento più vicino nella direzione scelta: lo spostamento laterale pesa di più. */
 function neighbour(from: HTMLElement, dir: Direction): HTMLElement | null {
   const a = from.getBoundingClientRect();

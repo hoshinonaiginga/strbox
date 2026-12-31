@@ -2,7 +2,7 @@
 import { STYLES, type MenuId, type SettingsInfo, type Style } from '../shared/protocol.ts';
 import { openSection } from './channels.ts';
 import { openSources } from './sources.ts';
-import { $, button, currentScreen, nav, onShow, show, tv } from './ui.ts';
+import { $, button, careful, currentScreen, nav, onShow, show, tv } from './ui.ts';
 
 const box = $('impostazioni-voci');
 let settings: SettingsInfo;
@@ -59,7 +59,7 @@ function draw(): void {
     row('Problemi', button('Diagnosi', () => show('diagnosi'))),
     row('Windows',
       ...(settings.openAtLogin === null ? [] : [choice("Apri Streambox all'accensione", settings.openAtLogin, startup(!settings.openAtLogin))]),
-      button('Chiudi Streambox', () => tv.quit())),
+      careful('Chiudi Streambox', 'Per riaprirlo si riavvia la scatoletta. Premi ancora OK', () => tv.quit())),
   );
   const notes = [
     `Streambox ${settings.version}. Trame, locandine e «Dove si vede» in italiano: TMDB, con dati di JustWatch.`,

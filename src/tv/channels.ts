@@ -6,7 +6,7 @@ import { backHome } from './home.ts';
 import { backToListings } from './listings.ts';
 import { plate, tint } from './logo.ts';
 import { setName } from './scene.ts';
-import { $, button, currentScreen, nav, onBack, onMove, onShow, open, restoreFocus, scrollStart, show, televideo, tv, type ScreenId } from './ui.ts';
+import { $, button, careful, currentScreen, nav, onBack, onMove, onShow, open, restoreFocus, scrollStart, show, SURE, televideo, tv, type ScreenId } from './ui.ts';
 
 const SECTIONS: Record<Section, { title: string; search: string; empty: string }> = {
   tv: { title: 'TV', search: 'Cerca un canale', empty: 'Per vedere i canali serve una lista m3u.' },
@@ -64,9 +64,16 @@ $('scegli-preferiti').addEventListener('click', () => {
   if (choosing && shown.length > 0) focusRow(index);
 });
 onBack(() => {
-  if (currentScreen() !== 'canali' || !choosing) return false;
-  setChoosing(false);
-  drawRows();
+  if (currentScreen() !== 'canali') return false;
+  if (choosing) {
+    setChoosing(false);
+    drawRows();
+    return true;
+  }
+  if (!search.value) return false;
+  // Prima si torna a tutti i canali, restando su quello trovato.
+  clearSearch();
+  if (shown.length > 0) focusRow(index);
   return true;
 });
 
@@ -258,6 +265,12 @@ function filter(keepId?: string): void {
       : 'Ancora nessun preferito. Su un canale premi la freccia destra e poi OK sulla stella.';
 }
 
+function clearSearch(): void {
+  const keep = shown[index]?.id;
+  $<HTMLFormElement>('cerca-form').reset();
+  filter(keep);
+}
+
 function drawCategories(): void {
   const groups = [...new Set(library.channels.map((c) => c.group))];
   const items: [string, string][] = [[ALL, 'Tutti'], [FAVORITES, 'Preferiti'], ...groups.map((g): [string, string] => [`gruppo:${g}`, g])];
@@ -314,7 +327,7 @@ export function openSection(next: Section, lists = false): void {
     $('canali-nessuna-testo').textContent = empty;
     index = 0;
     renderLibrary(all);
-  }
+  } else if (search.value) clearSearch(); // Una ricerca di ieri nasconderebbe gli altri canali.
   open(lists ? 'liste' : 'canali');
   // Si parte dai canali e non dalla ricerca: con l'app sul telefono la tastiera si aprirebbe subito.
   if (!lists && shown.length > 0 && document.activeElement === search) focusRow(index);
@@ -356,20 +369,19 @@ function drawLists(): void {
     const detail = document.createElement('small');
     detail.textContent = `${l.count} ${section === 'radio' ? 'radio' : 'canali'} · aggiornata il ${new Date(l.updatedAt).toLocaleDateString('it-IT')}`;
     text.append(l.name, detail);
-    const act = (label: string, name: string, click: () => void) => {
-      const b = button(label, click);
-      b.dataset.list = l.id;
-      b.dataset.action = name;
-      return b;
-    };
+    const refresh = button('Aggiorna', () => void work('Aggiorno…', () => tv.refreshList(l.id), 'Lista aggiornata.'));
+    refresh.dataset.action = 'aggiorna';
+    const remove = careful('Rimuovi', SURE, () => { listMessage.textContent = ''; tv.removeList(l.id); });
+    remove.dataset.action = 'rimuovi';
+    refresh.dataset.list = remove.dataset.list = l.id;
     li.append(
       text,
-      act('Aggiorna', 'aggiorna', () => void work('Aggiorno…', () => tv.refreshList(l.id), 'Lista aggiornata.')),
-      act('Rimuovi', 'rimuovi', () => { listMessage.textContent = ''; tv.removeList(l.id); }),
+      refresh,
+      remove,
     );
     return li;
   }));
-  if (list) (document.querySelector<HTMLElement>(`[data-list="${list}"][data-action="${action}"]`) ?? source).focus();
+  if (list) (document.querySelector<HTMLElement>(`[data-list="${list}"][data-action="${action}"]`) ?? $('liste-indietro')).focus();
 }
 
 // --- Aggiornamenti dal processo principale ---

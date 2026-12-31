@@ -105,7 +105,7 @@ const about: Record<string, () => string> = {
   'apri-sport': () => 'Le partite di oggi e dei prossimi giorni',
   'apri-youtube': () => 'Cerca un video dal telefono',
   'apri-radio': () => (count.radio ? `${count.radio} radio` : 'Aggiungi la prima lista'),
-  'apri-giochi': () => 'Dal NES alla PlayStation 2, col telefono come controller',
+  'apri-giochi': () => 'Il telefono fa da controller',
   'apri-browser': () => 'Apre internet sul PC',
   'apri-impostazioni': () => 'Stile, liste, telefoni, Windows',
   spegni: () => 'Spegne la scatoletta',

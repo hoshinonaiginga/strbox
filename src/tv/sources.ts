@@ -1,6 +1,6 @@
 // Fonti di Film e serie e di Sport: add-on, liste e siti incollati dal telefono.
 import type { LibraryInfo, Place, SourceInfo } from '../shared/protocol.ts';
-import { $, button, currentScreen, nav, open, tv } from './ui.ts';
+import { $, button, careful, currentScreen, nav, open, SURE, tv } from './ui.ts';
 
 const TEXTS: Record<Place, { title: string; hint: string }> = {
   film: { title: 'Fonti di Film e serie', hint: 'Indirizzo di un add-on di Stremio, o chiave di TMDB per le trame in italiano' },
@@ -56,13 +56,13 @@ function draw(): void {
     text.append(name, small);
     li.append(text);
     if (act) {
-      const b = button(label, act);
+      const b = label === 'Rimuovi' ? careful(label, SURE, act) : button(label, act);
       b.dataset.source = id;
       li.append(b);
     }
     return li;
   }));
-  if (focused && currentScreen() === 'fonti') (document.querySelector<HTMLElement>(`[data-source="${focused}"]`) ?? input).focus();
+  if (focused && currentScreen() === 'fonti') (document.querySelector<HTMLElement>(`[data-source="${focused}"]`) ?? $('fonti-indietro')).focus();
 }
 
 form.addEventListener('submit', (e) => {

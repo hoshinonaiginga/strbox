@@ -83,7 +83,7 @@ Per annullare: `netplwiz`, rimetti la spunta, e riaccendi la voce del punto 1.
 
 Servono una tastiera e un mouse, solo la prima volta.
 
-1. Collega TV e corrente, accendi. Se compare Streambox, chiudilo da Impostazioni → Windows → Chiudi Streambox.
+1. Collega TV e corrente, accendi. Se compare Streambox, chiudilo da Impostazioni → Windows → Chiudi Streambox (due volte OK).
 2. In Windows: Impostazioni → Rete e Internet → Wi-Fi, scegli la rete e scrivi la password. Con il cavo di rete questo passo non serve.
 3. Apri le proprietà di quella rete e scegli **Rete privata**. Windows parte da «pubblica», e lì il telefono non riesce a collegarsi.
 4. Impostazioni → Sistema → Audio: come uscita scegli la TV.

@@ -2,6 +2,7 @@
 
 Non richieste, da valutare insieme.
 
+- Guida TV raggiungibile dalla Home. Ora servono quattro tasti: OK su TV, su, destra, OK.
 - Radio in sottofondo: continua a suonare mentre si gira tra le altre sezioni. Ora Indietro la ferma.
 - Giochi: secondo telefono come giocatore 2. Ora due telefoni comandano lo stesso personaggio.
 - Giochi: fermare la partita in un punto qualsiasi e riprenderla da lì, anche dove il gioco non fa salvare.

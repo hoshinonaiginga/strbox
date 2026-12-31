@@ -1,6 +1,6 @@
 // Schermata "Telefoni": abbinamento e telefoni già abbinati.
 import type { PhonesInfo } from '../shared/protocol.ts';
-import { $, currentScreen, nav, onShow, show, tv } from './ui.ts';
+import { $, careful, currentScreen, nav, onShow, show, SURE, tv } from './ui.ts';
 
 /** Il guaio per cui nessun telefono si può collegare. */
 let problem: string | null = null;
@@ -56,11 +56,8 @@ export function renderPhones(info: PhonesInfo): void {
     const status = document.createElement('small');
     status.textContent = d.connected ? 'Collegato' : `Abbinato il ${new Date(d.pairedAt).toLocaleDateString('it-IT')}`;
     text.append(d.name, status);
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = 'Rimuovi';
+    const remove = careful('Rimuovi', SURE, () => tv.revoke(d.id));
     remove.dataset.device = d.id;
-    remove.addEventListener('click', () => tv.revoke(d.id));
     li.append(text, remove);
     return li;
   }));

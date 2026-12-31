@@ -407,6 +407,13 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await phone.getByText('Collegato come').waitFor();
   });
 
+  /** Rimuovi vuole due OK, non attaccati. */
+  const sure = async () => {
+    await key('ok');
+    await focusIs('Sicuro? Premi ancora OK');
+    await phone.waitForTimeout(450);
+    await key('ok');
+  };
   await step('tolta la lista non restano canali; tolto il telefono non comanda più', async () => {
     await key('ok');
     await tv.locator('#canali').waitFor();
@@ -414,20 +421,21 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await key('ok');
     await tv.locator('#liste').waitFor();
     await tv.evaluate(() => document.querySelector('[data-action="rimuovi"]').focus());
-    await key('ok');
-    await phone.getByText('Scrivi sulla TV: Indirizzo della lista').waitFor();
+    await sure();
+    await focusIs('Indietro');
     await key('back');
     await focusIs('Aggiungi una lista');
     await key('back');
     await focusIs('TV');
     await tv.evaluate(() => document.querySelector('#apri-impostazioni').focus());
     await key('ok');
+    await tv.locator('#impostazioni').waitFor();
     await tv.evaluate(() => [...document.querySelectorAll('#impostazioni-voci button')].find((b) => b.textContent === 'Collega o rimuovi').focus());
     await key('ok');
     await focusIs('Indietro');
     await key('up');
     await focusIs('Rimuovi');
-    await key('ok');
+    await sure();
     await phone.getByText('Telefono non abbinato').waitFor();
     await phone.reload();
     await phone.getByText('Telefono non abbinato').waitFor();

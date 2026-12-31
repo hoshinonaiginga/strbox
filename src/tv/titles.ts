@@ -5,7 +5,7 @@ import { openDetail, resumeVideo } from './detail.ts';
 import { plate } from './logo.ts';
 import { myServices } from './settings.ts';
 import { openSources } from './sources.ts';
-import { $, button, currentScreen, onMove, onShow, open, scrollStart, tv } from './ui.ts';
+import { $, button, currentScreen, onBack, onMove, onShow, open, scrollStart, tv } from './ui.ts';
 
 interface Row {
   key: string | null;
@@ -244,6 +244,15 @@ search.addEventListener('input', () => {
   arriving = false;
   clearTimeout(typing);
   typing = setTimeout(() => void load(), SEARCH_MS);
+});
+// Dopo una ricerca, Indietro riporta prima ai cataloghi.
+onBack(() => {
+  if (currentScreen() !== 'titoli' || !search.value) return false;
+  clearTimeout(typing);
+  form.reset();
+  arriving = true;
+  void load();
+  return true;
 });
 form.addEventListener('submit', (e) => {
   e.preventDefault();
