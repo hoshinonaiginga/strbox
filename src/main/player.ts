@@ -28,6 +28,8 @@ export interface PlayerTimes {
   filmStart: number;
   /** Tempo massimo fermo ad aspettare dati a canale già partito. */
   stall: number;
+  /** Un canale che si interrompe si riapre da solo; se ricapita entro questo tempo è guasto davvero. */
+  again: number;
   /** Quanto resta aperta la guida sopra il video se non si tocca più niente. */
   browse: number;
   /** Quanto si deve guardare un canale perché finisca nei recenti: chi salta di canale in canale non li riempie. */
@@ -36,7 +38,7 @@ export interface PlayerTimes {
   progress: number;
 }
 
-const TIMES: PlayerTimes = { start: 15_000, filmStart: 30_000, stall: 20_000, browse: 8000, seen: 20_000, progress: 5000 };
+const TIMES: PlayerTimes = { start: 15_000, filmStart: 30_000, stall: 20_000, again: 60_000, browse: 8000, seen: 20_000, progress: 5000 };
 const SEEK_SECONDS = 10;
 /** mpv spiega perché non riesce ad aprire un canale un attimo dopo aver detto che non ci riesce. */
 const WHY_MS = 300;
@@ -82,6 +84,8 @@ export class Player {
   #index = 0;
   #step = 0;
   #active = false;
+  /** Quando si è riaperto da solo il canale in onda. */
+  #reopened = -Infinity;
   #playing = false;
   #seeking = false;
   /** Brano o programma annunciato dalla radio. */
@@ -131,6 +135,7 @@ export class Player {
     this.#index = index;
     this.#step = 0;
     this.#active = true;
+    this.#reopened = -Infinity;
     this.#open();
   }
 
@@ -203,6 +208,7 @@ export class Player {
     if (step === 0) return;
     this.#index = index;
     this.#step = step;
+    this.#reopened = -Infinity;
     this.#showName();
     this.#open();
   }
@@ -291,12 +297,14 @@ export class Player {
         if (e.playlist_entry_id !== this.#entry) break;
         // Il canale rimanda a un'altra playlist: si segue quella.
         if (e.reason === 'redirect') this.#entry = e.playlist_insert_id;
-        else if (e.reason === 'error') this.#fail(`«${name}» non è disponibile in questo momento.`, 'non si apre');
+        else if (e.reason !== 'eof' && e.reason !== 'error') break;
         else if (e.reason === 'eof' && this.channel?.kind === 'film') {
           this.onProgress(this.channel.id, 1, 1);
           this.#playing = false;
           this.#end(null, true, true);
-        } else if (e.reason === 'eof') this.#fail(`«${name}» ha smesso di trasmettere.`, 'ha smesso di trasmettere');
+        } else if (this.#reopen()) break;
+        else if (e.reason === 'eof') this.#fail(`«${name}» ha smesso di trasmettere.`, 'ha smesso di trasmettere');
+        else if (e.reason === 'error') this.#fail(`«${name}» non è disponibile in questo momento.`, 'non si apre');
         break;
       case 'property-change':
         if (e.name === 'metadata/by-key/icy-title') {
@@ -308,10 +316,20 @@ export class Player {
         if (e.name !== 'paused-for-cache') break;
         clearTimeout(this.#stallTimer);
         if (e.data === true && this.#playing) {
-          this.#stallTimer = setTimeout(() => this.#fail(`«${name}» si è interrotto.`, 'si è interrotto'), this.#times.stall);
+          this.#stallTimer = setTimeout(() => { if (!this.#reopen()) this.#fail(`«${name}» si è interrotto.`, 'si è interrotto'); }, this.#times.stall);
         }
         break;
     }
+  }
+
+  /** Un canale già in onda che si interrompe, di solito per un vuoto di rete, si riapre una volta da solo. */
+  #reopen(): boolean {
+    const { channel } = this;
+    if (!channel || channel.kind === 'film' || !this.#playing || Date.now() - this.#reopened < this.#times.again) return false;
+    this.#reopened = Date.now();
+    log('canale', `${label(channel)}: interrotto, si riapre da solo`);
+    this.#open();
+    return true;
   }
 
   #fail(error: string, why: string, stopMpv = true): void {

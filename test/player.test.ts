@@ -77,6 +77,10 @@ test('canale che si blocca a metà; una breve attesa invece è tollerata', async
   assert.equal(last().playing, true);
   mpv.onEvent({ event: 'property-change', name: 'paused-for-cache', data: true });
   await tick(80);
+  assert.deepEqual([last().channel?.name, last().error, mpv.loaded().length], ['uno', null, 2], 'la prima volta si riapre da solo');
+  mpv.onEvent({ event: 'playback-restart' });
+  mpv.onEvent({ event: 'property-change', name: 'paused-for-cache', data: true });
+  await tick(80);
   assert.match(last().error!, /«uno» si è interrotto/);
 });
 
@@ -116,6 +120,9 @@ test('le frecce sfogliano i canali e quello in onda resta; si cambia solo con OK
   mpv.onEvent({ event: 'playback-restart' });
   assert.match(mpv.banner(), /Premi OK per cambiare\n/);
   mpv.onEvent({ event: 'end-file', playlist_entry_id: 2, reason: 'error' });
+  await tick();
+  assert.deepEqual([last().channel?.name, chosen()], ['due', 'tre'], 'mentre il canale si riapre da solo la guida resta');
+  mpv.onEvent({ event: 'end-file', playlist_entry_id: 3, reason: 'error' });
   assert.deepEqual([last().channel, last().browse], [null, null]);
 });
 
@@ -300,4 +307,24 @@ test('fascia sopra il video: compare a canale partito e con OK, poi si toglie; m
   assert.match(mpv.banner(), /2 {3}due$/, 'di questo non si conosce il programma');
   player.key('back');
   assert.deepEqual(mpv.sent.slice(-2), [['osd-overlay', 1, 'none', ''], ['stop']]);
+});
+
+test('canale che cade: si riapre una volta da solo, poi lo dice; passato del tempo ci riprova', async () => {
+  const { mpv, player, last } = setup({ again: 40 });
+  const drop = (reason: string) => mpv.onEvent({ event: 'end-file', playlist_entry_id: mpv.entry, reason });
+  player.play(queue, 0);
+  await tick();
+  mpv.onEvent({ event: 'playback-restart' });
+  drop('eof');
+  await tick();
+  assert.deepEqual([last().channel?.name, last().playing, mpv.loaded().length], ['uno', false, 2]);
+  mpv.onEvent({ event: 'playback-restart' });
+  await tick(50);
+  drop('error');
+  await tick();
+  assert.equal(mpv.loaded().length, 3, 'era andato bene per un po\': si riprova');
+  mpv.onEvent({ event: 'playback-restart' });
+  drop('eof');
+  assert.match(last().error!, /«uno» ha smesso di trasmettere/);
+  assert.equal(mpv.loaded().length, 3);
 });

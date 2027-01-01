@@ -4,7 +4,8 @@ Ogni versione con l'ultimo commit che la contiene. «Differenze» mostra tutto c
 
 | Versione | Cosa porta | Commit | Differenze |
 |---|---|---|---|
-| 1.8.0 | Guida da sfogliare sopra il video, Sport diviso per sport, Giochi con tutte le console, Fonti solo in Impostazioni | `main` | [1.7.3 → main](https://github.com/hoshinonaiginga/strbox/compare/ffb24e9...main) |
+| 1.8.1 | Un canale che si interrompe si riapre da solo una volta; se mpv si pianta viene chiuso e si riparte | `main` | [1.8.0 → main](https://github.com/hoshinonaiginga/strbox/compare/fe14554...main) |
+| 1.8.0 | Guida da sfogliare sopra il video, Sport diviso per sport, Giochi con tutte le console, Fonti solo in Impostazioni | [`fe14554`](https://github.com/hoshinonaiginga/strbox/tree/fe14554) | [1.7.3 → 1.8.0](https://github.com/hoshinonaiginga/strbox/compare/ffb24e9...fe14554) |
 | 1.7.3 | Tastiera del telefono solo con OK, vibrazione anche in silenzioso (app 7) | [`ffb24e9`](https://github.com/hoshinonaiginga/strbox/tree/ffb24e9) | [1.7.2 → 1.7.3](https://github.com/hoshinonaiginga/strbox/compare/4c495bb...ffb24e9) |
 | 1.7.2 | Uso da divano: tastiera solo quando serve, vibrazione, conferme | [`4c495bb`](https://github.com/hoshinonaiginga/strbox/tree/4c495bb) | [1.7.1 → 1.7.2](https://github.com/hoshinonaiginga/strbox/compare/b67f640...4c495bb) |
 | 1.7.1 | Fascia in basso sopra il video, la guida ricorda l'ora | [`b67f640`](https://github.com/hoshinonaiginga/strbox/tree/b67f640) | [1.7.0 → 1.7.1](https://github.com/hoshinonaiginga/strbox/compare/3581525...b67f640) |

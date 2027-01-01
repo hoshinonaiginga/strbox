@@ -7,6 +7,8 @@ import { delimiter, join } from 'node:path';
 import { log } from './log.ts';
 
 const START_TIMEOUT_MS = 8000;
+/** mpv risponde subito a ogni comando: se tace così a lungo si è piantato, e la sua finestra coprirebbe tutto. */
+const REPLY_TIMEOUT_MS = 8000;
 
 export type MpvEvent = { event: string } & Record<string, unknown>;
 
@@ -51,7 +53,7 @@ export class Mpv implements MpvLike {
   #child: ChildProcess | null = null;
   #socket: Socket | null = null;
   #starting: Promise<void> | null = null;
-  #replies = new Map<number, { resolve: (data: unknown) => void; reject: (e: Error) => void; onReply?: (data: unknown) => void }>();
+  #replies = new Map<number, { resolve: (data: unknown) => void; reject: (e: Error) => void; onReply?: (data: unknown) => void; late: NodeJS.Timeout }>();
   #nextId = 1;
   /** Lo si sta chiudendo noi. */
   #leaving = false;
@@ -81,7 +83,14 @@ export class Mpv implements MpvLike {
         return;
       }
       const id = this.#nextId++;
-      this.#replies.set(id, { resolve, reject, onReply });
+      const child = this.#child;
+      const late = setTimeout(() => {
+        log('video', 'mpv non risponde più: lo si chiude', true);
+        // Le altre risposte in attesa non arriveranno: un avviso basta.
+        for (const r of this.#replies.values()) clearTimeout(r.late);
+        child?.kill('SIGKILL');
+      }, REPLY_TIMEOUT_MS);
+      this.#replies.set(id, { resolve, reject, onReply, late });
       this.#socket.write(`${JSON.stringify({ command: args, request_id: id })}\n`);
     });
   }
@@ -170,6 +179,7 @@ export class Mpv implements MpvLike {
     const reply = this.#replies.get(msg.request_id ?? -1);
     if (!reply) return;
     this.#replies.delete(msg.request_id!);
+    clearTimeout(reply.late);
     if (msg.error === 'success') {
       reply.onReply?.(msg.data);
       reply.resolve(msg.data);
@@ -185,7 +195,10 @@ export class Mpv implements MpvLike {
     this.#socket = null;
     const waiting = [...this.#replies.values()];
     this.#replies.clear();
-    for (const r of waiting) r.reject(new Error('mpv si è chiuso'));
+    for (const r of waiting) {
+      clearTimeout(r.late);
+      r.reject(new Error('mpv si è chiuso'));
+    }
     this.onExit();
   }
 }

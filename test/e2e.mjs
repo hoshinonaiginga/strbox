@@ -260,6 +260,17 @@ await bench({ port: 8899, pages }, async ({ app, tv, phone, context, step, wait,
     await onAir('Prova Due');
   });
 
+  await step('mpv piantato con il video davanti: viene chiuso da solo, e i canali ripartono', async () => {
+    if (!linux) return;
+    execFileSync('pkill', ['-STOP', '-f', `input-ipc-server=${work}/dati/`]);
+    await key('back');
+    await rowIs('Prova Due');
+    await phone.waitForTimeout(8000);
+    await wait(() => !windowOpen(), 'finestra video chiusa');
+    await key('ok');
+    await onAir('Prova Due');
+  });
+
   await step('Home mentre si guarda: video chiuso e menu', async () => {
     await key('home');
     await focusIs('TV');
