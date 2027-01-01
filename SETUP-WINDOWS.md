@@ -57,7 +57,7 @@ Il 30/12/2026 alle 17:30 la voce non c'era più, senza che si sappia il motivo. 
 
 ### EasyProxy si apre da solo
 
-All'ingresso in Windows con l'utente `tvgen` parte anche EasyProxy, ridotto a icona, da una voce «EasyProxy» nello stesso avvio automatico, senza permessi di amministratore. Si avvia da `C:\Users\tvgen\Downloads\EasyProxy-windows-amd64`: se la cartella si sposta o si cancella, la voce va rifatta.
+All'ingresso in Windows con l'utente `tvgen` parte anche EasyProxy, ridotto a icona, da una voce «EasyProxy» nello stesso avvio automatico, senza permessi di amministratore. All'inizio si avviava da `C:\Users\tvgen\Downloads\EasyProxy-windows-amd64`; poi Riccardo ha spostato la cartella fuori da Downloads (nuovo percorso da annotare). La voce deve indicare il percorso nuovo: a ogni spostamento va rifatta.
 
 Per sospenderla da Windows: Impostazioni → App → Avvio. Per toglierla del tutto:
 
@@ -65,11 +65,13 @@ Per sospenderla da Windows: Impostazioni → App → Avvio. Per toglierla del tu
 Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name EasyProxy
 ```
 
-## Da fare: entrare in Windows senza password
+## Annotate l'1/1/2027
 
-Deciso da Riccardo il 29/12/2026, non ancora fatto. Chiunque accenda il SOYO entrerà nel suo account Microsoft. Windows conserva la password in un'area protetta del PC, che un amministratore può leggere.
+### Si entra in Windows senza password
 
-I grandi aggiornamenti di Windows possono azzerarlo: in quel caso si rifà. Serve una tastiera collegata al SOYO.
+Fatto da Riccardo. Chiunque accenda il SOYO entra nel suo account Microsoft. Windows conserva la password in un'area protetta del PC, che un amministratore può leggere.
+
+I grandi aggiornamenti di Windows possono azzerarlo: in quel caso si rifà così, con una tastiera collegata al SOYO.
 
 1. Impostazioni → Account → Opzioni di accesso. Sotto «Impostazioni aggiuntive» spegni la voce che consente solo Windows Hello per gli account Microsoft.
 2. Premi Windows+R, scrivi `netplwiz`, Invio.
@@ -78,6 +80,18 @@ I grandi aggiornamenti di Windows possono azzerarlo: in quel caso si rifà. Serv
 5. Riavvia: si deve arrivare a Streambox senza toccare nulla.
 
 Per annullare: `netplwiz`, rimetti la spunta, e riaccendi la voce del punto 1.
+
+### Avvisi del firewall spenti sulle reti private
+
+Fatto da Riccardo. A ogni riavvio wireproxy si apre da una nuova cartella temporanea: per Windows è ogni volta un programma nuovo, e l'avviso del firewall tornava sempre. È spento solo l'avviso, e solo sulle reti private: il firewall resta acceso e le regole, compresa «Streambox telecomando», valgono come prima.
+
+Da ricordare: sulla rete di casa un programma nuovo che aspetta collegamenti da altri dispositivi viene bloccato senza dirlo. Se qualcosa non si raggiunge, telefono compreso, si controllano a mano le regole del firewall.
+
+Per annullare (admin):
+
+```powershell
+Set-NetFirewallProfile -Profile Private -NotifyOnListen True
+```
 
 ## Quando il SOYO cambia casa
 
